@@ -1,0 +1,20 @@
+import { Image } from "expo-image";
+import React from "react";
+import { scale } from "react-native-size-matters";
+
+interface LogoProps {
+  logoWidth: number;
+  logoHeight: number;
+}
+
+const Logo = ({ logoWidth, logoHeight }: LogoProps) => {
+  return (
+    <Image
+      source={require("@/assets/logo2.png")}
+      style={{ width: scale(logoWidth), height: scale(logoHeight) }}
+      resizeMode="contain"
+    />
+  );
+};
+
+export default Logo;
