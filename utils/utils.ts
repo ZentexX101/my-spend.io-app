@@ -5,6 +5,8 @@ export const handleError = (error: any) => {
     message = error.response.data.message;
   } else if (error.message) {
     message = error.message;
+  } else if (error.response?.data?.error) {
+    message = error.response.data.error;
   }
   return { success: false, message };
 };

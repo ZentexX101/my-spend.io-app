@@ -31,7 +31,7 @@ api.interceptors.response.use(
 
     // only attempt refresh on 401 (not network error)
     // Network errors have no response object
-    if (error.respone?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
       try {
         const refreshToken = await SecureStore.getItemAsync("refreshToken");
@@ -43,8 +43,7 @@ api.interceptors.response.use(
         const newAccessToken = refreshRes.data?.data?.accessToken;
         if (newAccessToken) {
           await SecureStore.setItemAsync("token", newAccessToken);
-          originalRequest.headers.Authorization = `Bearer ${newAccessToken}
-            `;
+          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
           return api(originalRequest);
         } else {
           throw new Error("No access token in refresh response");
