@@ -12,7 +12,7 @@ const Logo = ({ logoWidth, logoHeight }: LogoProps) => {
     <Image
       source={require("@/assets/logo2.png")}
       style={{ width: scale(logoWidth), height: scale(logoHeight) }}
-      resizeMode="contain"
+      contentFit="contain"
     />
   );
 };

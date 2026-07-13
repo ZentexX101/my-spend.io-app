@@ -1,0 +1,183 @@
+import { MaterialIcons } from "@expo/vector-icons";
+import {
+  ActivityIndicator,
+  Modal,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+
+export type AlertType = "error" | "success" | "warning" | "info";
+
+//AlertDialog component's props types
+export interface AlertDialogProps {
+  visible: boolean;
+  onClose: () => void;
+  message: string;
+  type?: AlertType;
+  title?: string;
+  confirmText?: string;
+  cancelText?: string;
+  onConfirm?: () => void;
+  onCancel?: () => void;
+  showCancel?: boolean;
+  loading?: boolean;
+}
+
+// a object to controll the style of each alertType
+const alertConfig: Record<
+  AlertType,
+  {
+    icon: keyof typeof MaterialIcons.glyphMap;
+    iconBg: string;
+    iconColor: string;
+  }
+> = {
+  error: { icon: "error-outline", iconBg: "#FEE2E2", iconColor: "#DC2626" },
+  success: {
+    icon: "check-circle-outline",
+    iconBg: "#D1FAE5",
+    iconColor: "#059669",
+  },
+  warning: { icon: "warning-amber", iconBg: "#FEF3C7", iconColor: "#D97706" },
+  info: { icon: "info-outline", iconBg: "#DBEAFE", iconColor: "#2563EB" },
+};
+
+//default titiles for the types if the title is not given through props
+
+const defaultTitles: Record<AlertType, string> = {
+  error: "Error",
+  success: "Success",
+  warning: "Warning",
+  info: "Information",
+};
+
+//alert dialog component
+export const AlertDialog = ({
+  visible,
+  onClose,
+  type = "info",
+  title,
+  message,
+  confirmText = "OK",
+  cancelText = "Cancel",
+  onConfirm,
+  onCancel,
+  showCancel = false,
+  loading = false,
+}: AlertDialogProps) => {
+  const config = alertConfig[type];
+  const displayTitle = title || defaultTitles[type];
+  if (!visible) return null;
+  return (
+    // Alert Modal
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+      statusBarTranslucent
+    >
+      <View className="flex-1 bg-black/50 items-center justify-center px-6">
+        <View className="w-full max-w-sm bg-white rounded-2xl overflow-hidden shadow-xl">
+          {/*header component */}
+          <AlertHeader title={displayTitle} config={config} />
+
+          {/* alert body */}
+          <AlertBody message={message} />
+
+          {/* Button Component */}
+          <AlertButtons
+            showCancel={showCancel}
+            loading={loading}
+            config={config}
+            cancelText={cancelText}
+            confirmText={confirmText}
+            onCancel={onCancel || onClose}
+            onConfirm={onConfirm || onClose}
+          />
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+// ==================== Sub Components ====================
+
+//alert header
+const AlertHeader = ({ title, config }: { title: string; config: any }) => (
+  <View className="items-center pt-6 pb-4 px-6">
+    <View
+      className="w-14 h-14 rounded-full items-center justify-center mb-4"
+      style={{ backgroundColor: config.iconBg }}
+    >
+      <MaterialIcons name={config.icon} size={32} color={config.iconColor} />
+    </View>
+    <Text className="text-lg font-semibold text-gray-900 text-center">
+      {title}
+    </Text>
+  </View>
+);
+
+//alert message body
+
+const AlertBody = ({ message }: { message: string }) => (
+  <View className="px-6 pb-5">
+    <Text className="text-[14px] text-gray-600 text-center leading-5">
+      {message}
+    </Text>
+  </View>
+);
+
+//alert button section
+interface AlertButtonsProps {
+  showCancel: boolean;
+  loading: boolean;
+  config: any;
+  cancelText: string;
+  confirmText: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}
+
+const AlertButtons = ({
+  showCancel,
+  loading,
+  config,
+  cancelText,
+  confirmText,
+  onCancel,
+  onConfirm,
+}: AlertButtonsProps) => (
+  <View className="flex-row border-t border-gray-100">
+    {showCancel && (
+      <TouchableOpacity
+        onPress={onCancel}
+        className="flex-1 py-4 items-center border-r border-gray-100 active:bg-gray-50"
+        disabled={loading}
+        activeOpacity={0.7}
+      >
+        <Text className="text-[15px] font-medium text-gray-600">
+          {cancelText}
+        </Text>
+      </TouchableOpacity>
+    )}
+    <TouchableOpacity
+      onPress={onConfirm}
+      className="flex-1 py-4 items-center active:bg-gray-50"
+      disabled={loading}
+      activeOpacity={0.7}
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color={config.iconColor} />
+      ) : (
+        <Text
+          className="text-[15px] font-semibold"
+          style={{ color: config.iconColor }}
+        >
+          {confirmText}
+        </Text>
+      )}
+    </TouchableOpacity>
+  </View>
+);

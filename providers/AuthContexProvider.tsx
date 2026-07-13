@@ -14,6 +14,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 import { User } from "../types/User";
@@ -41,7 +42,11 @@ interface AuthContextType {
   }>;
   signOut: () => Promise<void>;
   checkAuthState: () => Promise<void>;
-  setSession: (nextUser: User | null, jwt: string | null) => Promise<void>;
+  setSession: (
+    nextUser: User | null,
+    jwt: string | null,
+    refreshToken?: string | null,
+  ) => Promise<void>;
   setUser: React.Dispatch<React.SetStateAction<User | null>>;
   setUserToken: React.Dispatch<React.SetStateAction<string | null>>;
   updateUser: (updatedUser: User) => Promise<void>;
@@ -59,7 +64,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const useAuth = (): AuthContextType => {
   const ctx = useContext(AuthContext);
   if (!ctx)
-    throw new Error("useAuth muse be used within an AuthContextProvider");
+    throw new Error("useAuth must be used within an AuthContextProvider");
 
   return ctx;
 };
@@ -86,6 +91,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       scopes: ["profile", "email"],
     });
     checkAuthState();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   //session for managing the user's login and logout state scenarios
@@ -185,88 +191,91 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
 
   ///sign in with email and password
 
-  const signIn = async (credentials: { email: string; password: string }) => {
-    try {
-      const response = await api.post("/auth/login", credentials);
-      const { data } = response;
+  const signIn = useCallback(
+    async (credentials: { email: string; password: string }) => {
+      try {
+        const response = await api.post("/auth/login", credentials);
+        const { data } = response;
 
-      // extract token,refresh token,and user response
-      const token = data?.data?.token || data?.token;
-      const refreshToken = data?.data?.refreshToken || data?.refreshToken;
-      const userData = data?.data?.user || data?.user || data?.data;
+        // extract token,refresh token,and user response
+        const token = data?.data?.token || data?.token;
+        const refreshToken = data?.data?.refreshToken || data?.refreshToken;
+        const userData = data?.data?.user || data?.user || data?.data;
 
-      if (token && userData) {
-        if (!userData.isVerified) {
-          return {
-            success: false,
-            requiresVerification: true,
-            data: { token, user: userData },
-            message: "Please verify your email address",
-          };
-        }
-        await setSession(userData, token, refreshToken);
-        return { success: true, data: data };
-      } else {
-        return {
-          success: false,
-          message: "invalid response from server",
-        };
-      }
-    } catch (error: any) {
-      if (isAxiosError(error)) {
-        if (error.response) {
-          const status = error.response.status;
-          const data = error.response.data;
-
-          //handle 401 (invalid credentials)
-          if (status === 401) {
+        if (token && userData) {
+          if (!userData.isVerified) {
             return {
               success: false,
-              message: "invalid email or password",
-              status: 401,
+              requiresVerification: true,
+              data: { token, user: userData },
+              message: "Please verify your email address",
             };
           }
-          // Try to extract message from various formats
-          let msg = "Something went wrong. Please try again.";
+          await setSession(userData, token, refreshToken);
+          return { success: true, data: data };
+        } else {
+          return {
+            success: false,
+            message: "invalid response from server",
+          };
+        }
+      } catch (error: any) {
+        if (isAxiosError(error)) {
+          if (error.response) {
+            const status = error.response.status;
+            const data = error.response.data;
 
-          if (typeof data === "string") {
-            // Try to extract from HTML error like "Error: Invalid email or password."
-            const match = data.match(/Error:\s*([^<.\n]+)/i);
-            if (match && match[1]) {
-              msg = match[1].trim();
+            //handle 401 (invalid credentials)
+            if (status === 401) {
+              return {
+                success: false,
+                message: "invalid email or password",
+                status: 401,
+              };
             }
-          } else if (data && typeof data === "object") {
-            const errData = data as { message?: string; error?: string };
-            if (errData.message) {
-              msg = errData.message;
-            } else if (errData.error) {
-              msg = errData.error;
+            // Try to extract message from various formats
+            let msg = "Something went wrong. Please try again.";
+
+            if (typeof data === "string") {
+              // Try to extract from HTML error like "Error: Invalid email or password."
+              const match = data.match(/Error:\s*([^<.\n]+)/i);
+              if (match && match[1]) {
+                msg = match[1].trim();
+              }
+            } else if (data && typeof data === "object") {
+              const errData = data as { message?: string; error?: string };
+              if (errData.message) {
+                msg = errData.message;
+              } else if (errData.error) {
+                msg = errData.error;
+              }
             }
+            return {
+              success: false,
+              message: msg,
+              status,
+            };
           }
-          return {
-            success: false,
-            message: msg,
-            status,
-          };
+          if (error.request) {
+            return {
+              success: false,
+              message: "Network error. Check connection.",
+            };
+          }
         }
-        if (error.request) {
-          return {
-            success: false,
-            message: "Network error. Check connection.",
-          };
-        }
+        //if not server related error
+        return {
+          success: false,
+          message: error.message || "Unexpected error. Try again.",
+        };
       }
-      //if not server related error
-      return {
-        success: false,
-        message: error.message || "Unexpected error. Try again.",
-      };
-    }
-  };
+    },
+    [setSession],
+  );
 
   // sign in google oath api (google sign in pop up)
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = useCallback(async () => {
     try {
       await GoogleSignin.hasPlayServices({
         showPlayServicesUpdateDialog: true,
@@ -336,17 +345,17 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
         };
       }
     }
-  };
+  }, [setSession]);
 
   //signout
-  const signOut = async (): Promise<void> => {
+  const signOut = useCallback(async (): Promise<void> => {
     try {
       await Promise.all([GoogleSignin.signOut(), setSession(null, null)]);
     } catch (error) {
       console.error("Error signing out:", error);
       await setSession(null, null);
     }
-  };
+  }, [setSession]);
 
   // Update user in both React state and AsyncStorage cache
   const updateUser = useCallback(async (updatedUser: User) => {
@@ -354,20 +363,34 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
     await AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(updatedUser));
   }, []);
 
-  const value: AuthContextType = {
-    isAuthenticated,
-    isLoading,
-    user,
-    userToken,
-    signIn,
-    signInWithGoogle,
-    signOut,
-    checkAuthState,
-    setSession,
-    setUser,
-    setUserToken,
-    updateUser,
-  };
+  const value: AuthContextType = useMemo(
+    () => ({
+      isAuthenticated,
+      isLoading,
+      user,
+      userToken,
+      signIn,
+      signInWithGoogle,
+      signOut,
+      checkAuthState,
+      setSession,
+      setUser,
+      setUserToken,
+      updateUser,
+    }),
+    [
+      isAuthenticated,
+      isLoading,
+      user,
+      userToken,
+      signIn,
+      signInWithGoogle,
+      signOut,
+      checkAuthState,
+      setSession,
+      updateUser,
+    ],
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
