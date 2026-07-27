@@ -14,7 +14,7 @@ export default function Index() {
     checkOnboarding();
   }, []);
 
-  // reading asyncstorage is not  done yet
+  // asyncstorage reading is still not done yet
   if (seen === undefined) {
     return null;
   }
