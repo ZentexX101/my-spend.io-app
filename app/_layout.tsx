@@ -10,6 +10,8 @@ export default function RootLayout() {
     "HelveticaNeue-Bold": require("@/assets/fonts/HelveticaNeue-Bold.otf"),
     "PlusJakartaSans-Regular": require("@/assets/fonts/PlusJakartaSans-Regular.ttf"),
     "PlusJakartaSans-SemiBold": require("@/assets/fonts/PlusJakartaSans-SemiBold.ttf"),
+    "Manrope-Bold": require("@/assets/fonts/Manrope-Bold.ttf"),
+    "PlusJakartaSans-medium-500": require("@/assets/fonts/PlusJakartaSans-Medium.ttf"),
   });
   useEffect(() => {
     if (fontsLoaded) SplashScreen.hideAsync();
@@ -20,6 +22,7 @@ export default function RootLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="welcome" />
       <Stack.Screen name="index" />
+      <Stack.Screen name="sign-in" />
     </Stack>
   );
 }

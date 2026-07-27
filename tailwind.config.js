@@ -7,11 +7,18 @@ module.exports = {
     extend: {
       colors: {
         primaryGreen: "#00A46B",
+        primaryBlack: "#212121",
+        primaryGray: "#545454",
+        inputFieldLabel: "#363636",
+        inputField: "#F0F5F4",
+        inputFieldBorder: "#ECECEC",
       },
       fontFamily: {
         "HelveticaNeue-Bold": ["HelveticaNeue-Bold"],
         "PlusJakartaSans-Regular": ["PlusJakartaSans-Regular"],
         "PlusJakartaSans-SemiBold": ["PlusJakartaSans-SemiBold"],
+        "Manrope-Bold": ["Manrope-Bold"],
+        "PlusJakartaSans-medium-500": ["PlusJakartaSans-medium-500"],
       },
     },
   },

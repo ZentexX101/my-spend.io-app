@@ -11,7 +11,11 @@ const Logo = ({ logoWidth, logoHeight }: LogoProps) => {
   return (
     <Image
       source={require("@/assets/logo2.png")}
-      style={{ width: scale(logoWidth), height: scale(logoHeight) }}
+      style={{
+        width: scale(logoWidth),
+        height: scale(logoHeight),
+        alignSelf: "center",
+      }}
       contentFit="contain"
     />
   );

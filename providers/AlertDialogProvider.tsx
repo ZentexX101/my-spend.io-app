@@ -149,8 +149,8 @@ export const AlertDialogProvider = ({
         message={options.message}
         confirmText={options.confirmText}
         cancelText={options.cancelText}
-        onConfirm={handleConfirm} // আপডেট করা র্যাপার ফাংশন
-        onCancel={handleCancel} // আপডেট করা র্যাপার ফাংশন
+        onConfirm={handleConfirm}
+        onCancel={handleCancel}
         showCancel={options.showCancel}
       />
     </AlertDialogContext.Provider>
