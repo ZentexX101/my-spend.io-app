@@ -1,3 +1,4 @@
+import CommonButton from "@/components/CommonButton";
 import Logo from "@/components/ui/Logo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
@@ -6,7 +7,6 @@ import {
   Animated,
   Image,
   Text,
-  TouchableOpacity,
   useAnimatedValue,
   useWindowDimensions,
   View,
@@ -198,7 +198,7 @@ const Welcome = () => {
                     marginTop: -32,
                   }}
                 >
-                  <Text className="font-HelveticaNeue-Bold text-2xl text-gray-900 text-center mb-2">
+                  <Text className="font-PlusJakartaSans-medium-500 text-2xl text-gray-900 text-center mb-2">
                     {item.title}
                   </Text>
                   <Text className="text-base font-PlusJakartaSans-Regular text-gray-500 text-center leading-6">
@@ -211,15 +211,13 @@ const Welcome = () => {
           {/* pagination  */}
           <View className="mb-6">{renderPagination()}</View>
           {/* Next/Get Started Button */}
-          <TouchableOpacity
-            onPress={handleNext}
-            className="bg-primaryGreen rounded-xl py-4 items-center"
-            activeOpacity={0.8}
-          >
-            <Text className="text-white text-lg font-PlusJakartaSans-SemiBold">
-              {isLastSlide ? "Get Started" : "Next"}
-            </Text>
-          </TouchableOpacity>
+
+          <CommonButton
+            onPressFunc={handleNext}
+            condition={isLastSlide}
+            activeText="Get Started"
+            inactiveText="Next"
+          />
         </View>
       </SafeAreaView>
     </View>

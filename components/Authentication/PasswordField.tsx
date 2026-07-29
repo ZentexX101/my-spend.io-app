@@ -33,7 +33,7 @@ const PasswordField: React.FC<PasswordFieldProps> = ({
       </Text>
       <View style={{ position: "relative" }}>
         <TextInput
-          className="rounded-md font-PlusJakartaSans-medium-500 text-[12px] bg-inputField h-12 border border-inputFieldBorder mb-2"
+          className="rounded-md font-PlusJakartaSans-medium-500 text-[12px] bg-inputField h-12 border border-inputFieldBorder mb-2 text-primaryBlack"
           value={password}
           editable={!isLoading && !isResending}
           ref={passwordInputRef}
@@ -47,7 +47,7 @@ const PasswordField: React.FC<PasswordFieldProps> = ({
         />
         <TouchableOpacity
           onPress={() => setShowPassWord(!showPassword)}
-          style={{ position: "absolute", right: 16, top: 17 }}
+          style={{ position: "absolute", right: 16, top: 10 }}
         >
           <Ionicons
             name={showPassword ? "eye-off-outline" : "eye-outline"}

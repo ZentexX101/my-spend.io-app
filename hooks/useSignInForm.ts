@@ -158,6 +158,5 @@ export const useSignInForm = () => {
     billing_cycle,
     handleSignIn,
     handleResendVerification,
-    router,
   };
 };
