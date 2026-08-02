@@ -25,6 +25,7 @@ const SocialLogins = ({ planName, billingCycle }: SocialLoginsProps) => {
     setIsLoading(true);
     try {
       const result = await signInWithGoogle();
+      console.log(JSON.stringify(result, null, 2));
       if (result.success) {
         const userData = result.data;
         const validPlans = ["tierOne", "tierTwo", "tierThree"];

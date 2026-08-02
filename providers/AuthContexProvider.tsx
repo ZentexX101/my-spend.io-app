@@ -300,7 +300,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       const response = await googleLogin(idToken);
 
       if (response.success) {
-        const { data } = response;
+        const data = response.data;
         const token = data?.data?.token || data?.token;
         const refreshToken = data?.data?.refreshToken || data?.refreshToken;
         const userData = data?.user || data?.data?.user;
@@ -327,7 +327,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       } else {
         return {
           success: false,
-          message: response.message || "Google login failed",
+          message: response?.message || "Google login failed",
         };
       }
     } catch (error: any) {

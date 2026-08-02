@@ -8,10 +8,11 @@ interface PasswordFieldProps {
   setPassword: Dispatch<SetStateAction<string>>;
   showPassword: boolean;
   isLoading: boolean;
-  isResending: boolean;
+  isResending?: boolean;
   passwordInputRef: RefObject<TextInput | null>;
-  unverifiedUserData: UnverifiedUserData | null;
-  setUnverifiedUserData: Dispatch<SetStateAction<UnverifiedUserData | null>>;
+  confirmPasswordInputRef?: RefObject<TextInput | null>;
+  unverifiedUserData?: UnverifiedUserData | null;
+  setUnverifiedUserData?: Dispatch<SetStateAction<UnverifiedUserData | null>>;
   setShowPassWord: Dispatch<SetStateAction<boolean>>;
 }
 
@@ -25,6 +26,7 @@ const PasswordField: React.FC<PasswordFieldProps> = ({
   unverifiedUserData,
   setUnverifiedUserData,
   setShowPassWord,
+  confirmPasswordInputRef,
 }) => {
   return (
     <View>
@@ -41,9 +43,11 @@ const PasswordField: React.FC<PasswordFieldProps> = ({
           onChangeText={(text) => {
             setPassword(text);
             //clear unverified state when email changes
-            if (unverifiedUserData) setUnverifiedUserData(null);
+            if (unverifiedUserData && setUnverifiedUserData)
+              setUnverifiedUserData(null);
           }}
-          returnKeyType="done"
+          onSubmitEditing={() => confirmPasswordInputRef?.current?.focus()}
+          returnKeyType={confirmPasswordInputRef ? "next" : "done"}
         />
         <TouchableOpacity
           onPress={() => setShowPassWord(!showPassword)}

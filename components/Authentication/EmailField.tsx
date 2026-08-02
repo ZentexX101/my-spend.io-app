@@ -8,11 +8,11 @@ export interface UnverifiedUserData {
 interface EmailFieldProps {
   email: string;
   setEmail: Dispatch<SetStateAction<string>>;
-  unverifiedUserData: UnverifiedUserData | null;
-  setUnverifiedUserData: Dispatch<SetStateAction<UnverifiedUserData | null>>;
+  unverifiedUserData?: UnverifiedUserData | null;
+  setUnverifiedUserData?: Dispatch<SetStateAction<UnverifiedUserData | null>>;
   passwordInputRef: RefObject<TextInput | null>;
   isLoading: boolean;
-  isResending: boolean;
+  isResending?: boolean;
 }
 
 const EmailField: React.FC<EmailFieldProps> = ({
@@ -22,7 +22,7 @@ const EmailField: React.FC<EmailFieldProps> = ({
   setUnverifiedUserData,
   passwordInputRef,
   isLoading,
-  isResending,
+  isResending = false,
 }) => {
   return (
     <View>
@@ -35,7 +35,8 @@ const EmailField: React.FC<EmailFieldProps> = ({
         onChangeText={(text) => {
           setEmail(text);
           //clear unverified state when email changes
-          if (unverifiedUserData) setUnverifiedUserData(null);
+          if (unverifiedUserData && setUnverifiedUserData)
+            setUnverifiedUserData(null);
         }}
         keyboardType="email-address"
         autoCapitalize="none"
