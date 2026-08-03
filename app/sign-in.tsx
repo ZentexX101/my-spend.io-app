@@ -1,4 +1,5 @@
 import AuthFooter from "@/components/Authentication/AuthFooter";
+import AuthHeader from "@/components/Authentication/AuthHeader";
 import Divider from "@/components/Authentication/Divider";
 import EmailField from "@/components/Authentication/EmailField";
 import ForgetPassButton from "@/components/Authentication/ForgetPassButton";
@@ -16,7 +17,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Text,
   TextInput,
   View,
 } from "react-native";
@@ -58,13 +58,12 @@ const SignInScreen = () => {
             <View className="items-center  mb-6">
               <Logo logoHeight={36} logoWidth={153} />
             </View>
-            <Text className="text-lg font-PlusJakartaSans-Bold-700 text-primaryBlack mb-2">
-              Sign In
-            </Text>
-            <Text className="font-PlusJakartaSans-Regular text-[12px] text-primaryGray mb-6 leading-[18px]">
-              Sign in to access all Myspend.io features and simplify your
-              finances.
-            </Text>
+
+            <AuthHeader
+              title="Sign In"
+              subtitle="Sign in to access all Myspend.io features and simplify your
+              finances."
+            />
 
             <View style={{ flex: 1 }}>
               <EmailField

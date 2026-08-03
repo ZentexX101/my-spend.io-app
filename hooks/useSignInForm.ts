@@ -2,6 +2,7 @@
 
 import { useAuth } from "@/providers/AuthContexProvider";
 import api from "@/utils/api";
+import { isValidEmail } from "@/utils/validators/emailValidator";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { useAlertDialog } from "./useAlertDialog";
@@ -54,8 +55,8 @@ export const useSignInForm = () => {
     }
 
     //validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+
+    if (!isValidEmail(email)) {
       showError("Please enter a valid email address", "Invalid Email");
       return;
     }

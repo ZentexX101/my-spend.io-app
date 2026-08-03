@@ -1,4 +1,5 @@
 import AuthFooter from "@/components/Authentication/AuthFooter";
+import AuthHeader from "@/components/Authentication/AuthHeader";
 import ConfirmPasswordField from "@/components/Authentication/ConfirmPasswordField";
 import Divider from "@/components/Authentication/Divider";
 import EmailField from "@/components/Authentication/EmailField";
@@ -56,12 +57,11 @@ const SignUpScreen = () => {
             <View className="items-center  mb-6">
               <Logo logoHeight={36} logoWidth={153} />
             </View>
-            <Text className="text-lg font-PlusJakartaSans-Bold-700 text-primaryBlack mb-2">
-              Create Account
-            </Text>
-            <Text className="font-PlusJakartaSans-Regular text-[12px] text-primaryGray mb-6 leading-[18px]">
-              Create a Myspend.io account To access all Myspend.io features
-            </Text>
+
+            <AuthHeader
+              title="Create Account"
+              subtitle=" Create a Myspend.io account To access all Myspend.io features"
+            />
             <View style={{ flex: 1 }}>
               <EmailField
                 email={email}
