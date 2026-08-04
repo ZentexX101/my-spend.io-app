@@ -1,10 +1,11 @@
 import api from "@/utils/api";
+import { getErrorMessage } from "@/utils/errrorHandler";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useAlertDialog } from "./useAlertDialog";
 
-export const useForgotPassword = ({ email }: { email: string }) => {
+export const useForgotPassword = () => {
   const router = useRouter();
   const { showError } = useAlertDialog();
 
@@ -27,6 +28,10 @@ export const useForgotPassword = ({ email }: { email: string }) => {
           JSON.stringify(responseData);
         showError(message);
       }
+    },
+    onError: (error: unknown) => {
+      const message = getErrorMessage(error);
+      showError(message);
     },
   });
 };

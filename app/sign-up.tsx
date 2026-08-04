@@ -60,7 +60,7 @@ const SignUpScreen = () => {
 
             <AuthHeader
               title="Create Account"
-              subtitle=" Create a Myspend.io account To access all Myspend.io features"
+              subtitle="Create a Myspend.io account To access all Myspend.io features"
             />
             <View style={{ flex: 1 }}>
               <EmailField

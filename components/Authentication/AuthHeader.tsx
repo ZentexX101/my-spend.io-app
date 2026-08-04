@@ -9,10 +9,10 @@ interface AuthHeaderProps {
 const AuthHeader: React.FC<AuthHeaderProps> = ({ title, subtitle }) => {
   return (
     <View>
-      <Text className="text-lg font-PlusJakartaSans-Bold-700 text-primaryBlack mb-2">
+      <Text className="text-lg font-PlusJakartaSans-Bold-700 text-primaryBlack mb-2 ">
         {title}
       </Text>
-      <Text className="font-PlusJakartaSans-Regular text-[12px] text-primaryGray mb-6 leading-[18px]">
+      <Text className="font-PlusJakartaSans-Regular text-[12px] text-primaryGray mb-6 leading-[18px] ">
         {subtitle}
       </Text>
     </View>

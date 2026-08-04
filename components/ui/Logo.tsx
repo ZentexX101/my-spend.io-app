@@ -3,11 +3,11 @@ import React from "react";
 import { scale } from "react-native-size-matters";
 
 interface LogoProps {
-  logoWidth: number;
-  logoHeight: number;
+  logoWidth?: number;
+  logoHeight?: number;
 }
 
-const Logo = ({ logoWidth, logoHeight }: LogoProps) => {
+const Logo = ({ logoWidth = 153, logoHeight = 36 }: LogoProps) => {
   return (
     <Image
       source={require("@/assets/logo2.png")}

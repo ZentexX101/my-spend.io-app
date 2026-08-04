@@ -30,7 +30,7 @@ const PasswordField: React.FC<PasswordFieldProps> = ({
 }) => {
   return (
     <View>
-      <Text className="text-[12px] font-PlusJakartaSans-medium-500 text-inputFieldLabel mb-[6px]">
+      <Text className="text-[12px] font-PlusJakartaSans-medium-500 text-inputFieldLabel mb-[6px] ">
         Password
       </Text>
       <View style={{ position: "relative" }}>

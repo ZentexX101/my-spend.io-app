@@ -61,8 +61,7 @@ const SignInScreen = () => {
 
             <AuthHeader
               title="Sign In"
-              subtitle="Sign in to access all Myspend.io features and simplify your
-              finances."
+              subtitle="Sign in to access all Myspend.io features and simplify your finances."
             />
 
             <View style={{ flex: 1 }}>

@@ -25,7 +25,7 @@ const ConfirmPasswordField: React.FC<ConfirmPasswordFieldProps> = ({
       </Text>
       <View style={{ position: "relative" }}>
         <TextInput
-          className="rounded-md font-PlusJakartaSans-medium-500 text-[12px] bg-inputField h-12 border border-inputFieldBorder mb-2 text-primaryBlack"
+          className="rounded-md font-PlusJakartaSans-medium-500 text-[12px] bg-inputField h-12 border  border-inputFieldBorder mb-2 text-primaryBlack"
           value={confirmPassword}
           editable={!isLoading}
           ref={confirmPasswordInputRef}
