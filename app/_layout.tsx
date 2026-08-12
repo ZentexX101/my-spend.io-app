@@ -1,6 +1,7 @@
 import "@/global.css";
 import { AlertDialogProvider } from "@/providers/AlertDialogProvider";
 import { AuthContextProvider } from "@/providers/AuthContexProvider";
+import { QueryProvider } from "@/providers/QueryProvider";
 import { useFonts } from "expo-font";
 import { SplashScreen, Stack } from "expo-router";
 import { useEffect } from "react";
@@ -20,15 +21,17 @@ export default function RootLayout() {
 
   if (!fontsLoaded) return null;
   return (
-    <AuthContextProvider>
-      <AlertDialogProvider>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="welcome" />
-          <Stack.Screen name="index" />
-          <Stack.Screen name="sign-in" />
-          <Stack.Screen name="sign-up" />
-        </Stack>
-      </AlertDialogProvider>
-    </AuthContextProvider>
+    <QueryProvider>
+      <AuthContextProvider>
+        <AlertDialogProvider>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="welcome" />
+            <Stack.Screen name="index" />
+            <Stack.Screen name="sign-in" />
+            <Stack.Screen name="sign-up" />
+          </Stack>
+        </AlertDialogProvider>
+      </AuthContextProvider>
+    </QueryProvider>
   );
 }

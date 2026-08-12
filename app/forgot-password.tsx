@@ -40,31 +40,31 @@ const ForgetPasswordScreen = () => {
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
-            flexGrow: 1,
-            justifyContent: "center",
+            flex: 1,
           }}
         >
-          <View>
+          <View style={{ paddingHorizontal: 16 }}>
             {/* logo */}
-            <View className="items-center  mb-12">
+            <View className="items-center  mb-12" style={{ marginTop: 120 }}>
               <Logo />
             </View>
 
             {/* card */}
             <View
-              className="rounded-2xl border border-inputFieldBorder bg-white py-10 shadow-white"
+              className="rounded-2xl border border-inputFieldBorder bg-white py-10 shadow-black px-4 "
               style={{
                 shadowOffset: { width: 0, height: 4 },
                 shadowOpacity: 0.05,
                 shadowRadius: 12.5,
-                elevation: 3,
+                elevation: 1,
               }}
             >
               <AuthHeader
                 title="Forget Password"
-                subtitle="Enter your email, and we'll send you simple steps to reset your
-                password."
+                subtitle="Enter your email, and we'll send you simple steps to reset your password."
+                needDivider={true}
               />
+
               <EmailField
                 setEmail={setEmail}
                 email={email}

@@ -14,9 +14,9 @@ export const useForgotPassword = () => {
       const response = await api.post("/auth/forgot-password", data);
       return response.data;
     },
-    onSuccess: async (responseData) => {
+    onSuccess: async (responseData, variables) => {
       if (responseData?.success) {
-        await AsyncStorage.setItem("reset_email", email);
+        await AsyncStorage.setItem("reset_email", variables.email);
         setTimeout(() => {
           router.push("/otp");
         }, 500);
