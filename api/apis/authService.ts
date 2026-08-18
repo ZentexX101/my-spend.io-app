@@ -27,3 +27,19 @@ export const googleLogin = async (code: string | null) => {
     return handleError(error);
   }
 };
+
+// ..................
+// otp page api calls
+// ..................
+export const verifyOtp = async (data: { email: string; otp: string }) => {
+  const response = await api.post("/auth/verify-otp", data);
+  return response.data;
+};
+
+export const resendOtp = async (email: string) => {
+  const response = await api.post("/auth/forgot-password", {
+    email,
+  });
+
+  return response.data;
+};

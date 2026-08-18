@@ -1,7 +1,10 @@
 //helper function for getting the error message
 import { isAxiosError } from "axios";
 
-export const getErrorMessage = (error: unknown): string => {
+export const getErrorMessage = (
+  error: unknown,
+  fallbackMessage = "Something went wrong.",
+): string => {
   if (isAxiosError(error)) {
     const data = error.response?.data;
 
@@ -43,7 +46,7 @@ export const getErrorMessage = (error: unknown): string => {
     return error;
   }
 
-  return "Something went wrong.";
+  return fallbackMessage;
 };
 
 // some extar helper function
