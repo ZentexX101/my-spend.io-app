@@ -44,7 +44,7 @@ export const useOtp = () => {
       ) {
         showSuccess("OTP resent to your email");
 
-        setOtp(Array(6).fill(""));
+        setOtp(Array(OTP_LENGTH).fill(""));
 
         inputRefs.current[0]?.focus();
       } else {

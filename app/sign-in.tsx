@@ -99,10 +99,9 @@ const SignInScreen = () => {
             {/* sign in button */}
             <CommonButton
               onPressFunc={handleSignIn}
-              disabledCondition1={isLoading}
               disabledCondition2={isResending}
-              activeText="Signing In..."
-              inactiveText="Sign In"
+              buttonText="Sign In"
+              showLoadingIndicator
               condition={isLoading}
             />
             <Divider />

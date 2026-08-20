@@ -31,6 +31,7 @@ export const googleLogin = async (code: string | null) => {
 // ..................
 // otp page api calls
 // ..................
+
 export const verifyOtp = async (data: { email: string; otp: string }) => {
   const response = await api.post("/auth/verify-otp", data);
   return response.data;

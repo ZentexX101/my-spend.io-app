@@ -91,14 +91,14 @@ const SignUpScreen = () => {
                 number. No spaces.
               </Text>
             </View>
-            {/* sign in button */}
+            {/* sign up button */}
             <CommonButton
               onPressFunc={handleSignUp}
-              disabledCondition1={loading}
-              activeText="Creating..."
-              inactiveText="Create Account"
+              buttonText="Create Account"
               condition={loading}
+              showLoadingIndicator
             />
+
             <Divider />
             <SocialLogins planName={plan_name} billingCycle={billing_cycle} />
             <PrivacyAndTerms />

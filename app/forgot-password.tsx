@@ -73,7 +73,13 @@ const ForgetPasswordScreen = () => {
                 onSubmitEditing={handleSend}
                 returnKeyType="send"
               />
-              <CommonButton onPressFunc={handleSend} buttonText="Send" />
+              {/* otp send button to email */}
+              <CommonButton
+                onPressFunc={handleSend}
+                condition={isPending}
+                buttonText="Send"
+                showLoadingIndicator
+              />
             </View>
           </View>
         </ScrollView>

@@ -1,5 +1,5 @@
 import React from "react";
-import { Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
 interface CommonButtonProps {
   onPressFunc: () => void;
   buttonText?: string;
@@ -8,6 +8,7 @@ interface CommonButtonProps {
   inactiveText?: string;
   disabledCondition1?: boolean;
   disabledCondition2?: boolean;
+  showLoadingIndicator?: boolean;
 }
 const CommonButton: React.FC<CommonButtonProps> = ({
   onPressFunc,
@@ -15,27 +16,43 @@ const CommonButton: React.FC<CommonButtonProps> = ({
   condition,
   activeText,
   inactiveText,
+  showLoadingIndicator = false,
   disabledCondition1,
   disabledCondition2,
 }) => {
-  const renderText = () => {
-    if (buttonText) return buttonText;
+  const isDisabled = condition || disabledCondition1 || disabledCondition2;
+  const renderContent = () => {
+    // API call pending showing spinner
+    if (condition && showLoadingIndicator) {
+      return <ActivityIndicator size="small" color="#FFFFFF" />;
+    }
+
+    //if only button text is needed
+    if (buttonText) {
+      return buttonText;
+    }
+
+    // different button text shown based on condition
     return condition ? activeText : inactiveText;
   };
-  const isDisabled = Boolean(disabledCondition1 || disabledCondition2);
+  const content = renderContent();
   return (
     <View>
       <TouchableOpacity
         onPress={onPressFunc}
+        disabled={isDisabled}
+        activeOpacity={0.8}
         className={`rounded-xl py-4 items-center ${
           isDisabled ? "opacity-50 bg-gray-400" : "opacity-100 bg-primaryGreen"
         }`}
-        activeOpacity={0.8}
-        disabled={isDisabled}
       >
-        <Text className="text-white text-lg font-PlusJakartaSans-SemiBold">
-          {renderText()}
-        </Text>
+        {typeof content === "string" ? (
+          <Text className="text-white text-lg font-PlusJakartaSans-SemiBold">
+            {renderContent()}
+          </Text>
+        ) : (
+          renderContent()
+        )}
       </TouchableOpacity>
     </View>
   );
