@@ -15,7 +15,7 @@ interface AlertOptions {
 export interface AlertDialogContextType {
   showAlert: (options: AlertOptions) => void;
   showSuccess: (message: string, title?: string) => void;
-  showError: (message: string, title?: string) => void;
+  showError: (message: string, title?: string, onConfirm?: () => void) => void;
   showInfo: (message: string, title?: string) => void;
   showWarning: (message: string, title?: string) => void;
   showConfirm: (message: string, onConfirm: () => void, title?: string) => void;
@@ -57,8 +57,8 @@ export const AlertDialogProvider = ({
   }, []);
 
   const showError = useCallback(
-    (message: string, title?: string) => {
-      showAlert({ type: "error", message, title: title || "Error" });
+    (message: string, title?: string, onConfirm?: () => void) => {
+      showAlert({ type: "error", message, title: title || "Error", onConfirm });
     },
     [showAlert],
   );

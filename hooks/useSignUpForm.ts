@@ -1,4 +1,5 @@
 import { register } from "@/api/apis/authService";
+import { getErrorMessage } from "@/utils/errrorHandler";
 import { isValidEmail } from "@/utils/validators/emailValidator";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -84,7 +85,10 @@ export const useSignUpForm = () => {
         router.replace("/sign-in");
       }
     } catch (err: any) {
-      showError(err.message || "Something went wrong", "Registration Error");
+      showError(
+        getErrorMessage(err) || "Something went wrong",
+        "Registration Error",
+      );
     } finally {
       setLoading(false);
     }

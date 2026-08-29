@@ -43,7 +43,9 @@ const CommonButton: React.FC<CommonButtonProps> = ({
         disabled={isDisabled}
         activeOpacity={0.8}
         className={`rounded-xl py-4 items-center ${
-          isDisabled ? "opacity-50 bg-gray-400" : "opacity-100 bg-primaryGreen"
+          isDisabled
+            ? "opacity-50 bg-primaryGreen"
+            : "opacity-100 bg-primaryGreen"
         }`}
       >
         {typeof content === "string" ? (

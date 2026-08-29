@@ -1,14 +1,13 @@
 import api from "@/utils/api";
-import { handleError } from "@/utils/utils";
-import * as SecureStore from "expo-secure-store";
+import { getErrorMessage } from "@/utils/errrorHandler";
 
 //Register user
-export const register = async (userData) => {
+export const register = async (userData: any) => {
   try {
     const response = await api.post("/auth/register", JSON.stringify(userData));
     return { success: true, data: response.data, status: response.status };
   } catch (error) {
-    return { success: false, message: handleError(error).message };
+    return { success: false, message: getErrorMessage(error) };
   }
 };
 
@@ -19,12 +18,9 @@ export const googleLogin = async (code: string | null) => {
   }
   try {
     const { data } = await api.get("/auth/google", { params: { code } });
-    if (data?.token || data?.data?.token) {
-      await SecureStore.setItemAsync("token", data.token || data.data.token);
-    }
     return { success: true, data };
   } catch (error: any) {
-    return handleError(error);
+    return { success: false, message: getErrorMessage(error) };
   }
 };
 

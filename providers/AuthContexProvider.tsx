@@ -1,6 +1,7 @@
 import { googleLogin } from "@/api/apis/authService";
 import { getUserProfile } from "@/api/apis/userService";
 import api from "@/utils/api";
+import { getErrorMessage } from "@/utils/errrorHandler";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   GoogleSignin,
@@ -300,7 +301,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       const response = await googleLogin(idToken);
 
       if (response.success) {
-        const data = response.data;
+        const data = response?.data;
         const token = data?.data?.token || data?.token;
         const refreshToken = data?.data?.refreshToken || data?.refreshToken;
         const userData = data?.user || data?.data?.user;
@@ -341,7 +342,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
         console.error("Google Sign-In Error:", error);
         return {
           success: false,
-          message: error.message || "Google sign in failed",
+          message: getErrorMessage(error, "Google sign in failed"),
         };
       }
     }
