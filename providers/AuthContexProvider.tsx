@@ -148,7 +148,11 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       try {
         const freshUser = await getUserProfile();
         if (freshUser) {
-          await setSession(freshUser, token);
+          const latestToken = await SecureStore.getItemAsync(
+            STORAGE_KEYS.token,
+          );
+
+          await setSession(freshUser, latestToken);
         } else {
           await setSession(null, null);
         }

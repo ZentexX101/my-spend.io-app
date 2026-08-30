@@ -2,6 +2,7 @@
 
 import { useAuth } from "@/providers/AuthContexProvider";
 import api from "@/utils/api";
+import { getErrorMessage } from "@/utils/errrorHandler";
 import { isValidEmail } from "@/utils/validators/emailValidator";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -25,27 +26,6 @@ export const useSignInForm = () => {
   } | null>(null);
   const [isResending, setIsResending] = useState<boolean>(false);
   const { showError, showSuccess } = useAlertDialog();
-
-  // Helper function to extract error message from multiple various response formats
-  const parseErrorMessage = (
-    error: any,
-    fallback: string = "Something Went wrong",
-  ): string => {
-    const data = error?.response?.data || error?.data;
-
-    //check for html error
-    if (typeof data === "string") {
-      const match = data.match(/Error:\s*([^<.\n]+)/i);
-      if (match && match[1]) {
-        return match[1].trim();
-      }
-    }
-    if (data?.message) return data.message;
-    if (data?.error) return data.error;
-    if (error?.message && !error.message.includes("status code"))
-      return error.message;
-    return fallback;
-  };
 
   //sign in handle function
   const handleSignIn = async () => {
@@ -85,7 +65,7 @@ export const useSignInForm = () => {
         showError(message, "Login Failed");
       }
     } catch (error: any) {
-      const message = parseErrorMessage(
+      const message = getErrorMessage(
         error,
         "Invalid email or password. Please try again.",
       );
@@ -135,7 +115,8 @@ export const useSignInForm = () => {
       }
     } catch (error: any) {
       console.error("Resend verification error", error);
-      const message = parseErrorMessage(
+
+      const message = getErrorMessage(
         error,
         "Failed to send verification email",
       );
