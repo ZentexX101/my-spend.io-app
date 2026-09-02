@@ -1,6 +1,32 @@
 //helper function for getting the error message
 import { isAxiosError } from "axios";
 
+// html type error message handler
+const extractHtmlErrorMessage = (html: string): string => {
+  // If the server sends an Express-style HTML error page,
+  // prefer the message inside the <pre> block.
+  const preMatch = html.match(/<pre\b[^>]*>([\s\S]*?)<\/pre>/i);
+  const content = preMatch?.[1] ?? html;
+
+  // Prefer text after "Error:" or "Message:".
+  const labelledMessage = content.match(
+    /(?:error|message)\s*:\s*([\s\S]*?)(?:<br\s*\/?>|\r?\n|$)/i,
+  );
+
+  const message = labelledMessage?.[1] ?? content;
+
+  // Remove HTML tags and common HTML entities before showing the message.
+  return message
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/\s+/g, " ")
+    .trim();
+};
+
+// global errorMessage handler function
 export const getErrorMessage = (
   error: unknown,
   fallbackMessage = "Something went wrong.",
@@ -9,23 +35,13 @@ export const getErrorMessage = (
     const data = error.response?.data;
 
     if (typeof data === "string") {
-      if (data.includes("Error:")) {
-        const match = data.match(/Error:\s*([^<.\n\r]+)/i);
+      const htmlMessage = extractHtmlErrorMessage(data);
 
-        if (match?.[1]) {
-          return match[1].trim();
-        }
+      if (htmlMessage) {
+        return htmlMessage;
       }
 
-      if (data.includes("<title>")) {
-        const match = data.match(/<title>([^<]+)<\/title>/);
-
-        if (match?.[1]) {
-          return match[1].trim();
-        }
-      }
-
-      return data;
+      return fallbackMessage;
     }
 
     if (data?.message) return data.message;

@@ -1,10 +1,11 @@
-//axios interceptor
+// utils/api.ts
+// axios interceptor
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import axios from "axios";
+import axios, { InternalAxiosRequestConfig } from "axios";
 import * as SecureStore from "expo-secure-store";
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
+import { notifySessionExpired } from "./authEvent";
 
-// creating an api instance
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -14,60 +15,107 @@ const api = axios.create({
   },
 });
 
-// requesting attach access token from securestore
+// These endpoints work before a user has an access token.
+const PUBLIC_AUTH_ENDPOINTS = new Set([
+  "/auth/login",
+  "/auth/register",
+  "/auth/google",
+  "/auth/forgot-password",
+  "/auth/verify-otp",
+  "/auth/resend-email-verification",
+  "/auth/refresh-token",
+]);
 
+const getRequestPath = (url?: string) => (url ?? "").split("?")[0];
+
+const isPublicAuthRequest = (url?: string) =>
+  PUBLIC_AUTH_ENDPOINTS.has(getRequestPath(url));
+
+type RetryableRequestConfig = InternalAxiosRequestConfig & {
+  _retry?: boolean;
+};
+
+// Add token only to protected API calls.
 api.interceptors.request.use(async (config) => {
+  if (isPublicAuthRequest(config.url)) {
+    return config;
+  }
+
   const token = await SecureStore.getItemAsync("token");
+
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+
   return config;
 });
 
-// auto refresh on 401
+// Refresh only when a protected API rejects an expired access token.
 api.interceptors.response.use(
-  (res) => res,
+  (response) => response,
   async (error) => {
-    const originalRequest = error.config;
+    const originalRequest = error.config as RetryableRequestConfig | undefined;
+    const isProtectedRequest =
+      originalRequest && !isPublicAuthRequest(originalRequest.url);
 
-    // only attempt refresh on 401 (not network error)
-    // Network errors have no response object
     if (
-      error.response?.status === 401 &&
-      originalRequest &&
-      !originalRequest._retry
+      error.response?.status !== 401 ||
+      !originalRequest ||
+      !isProtectedRequest ||
+      originalRequest._retry
     ) {
-      originalRequest._retry = true;
-      try {
-        const refreshToken = await SecureStore.getItemAsync("refreshToken");
-        const refreshRes = await axios.post(
-          `${API_BASE_URL}/auth/refresh-token`,
-          refreshToken ? { refreshToken } : {},
-          { headers: { "Content-Type": "application/json" } },
-        );
-        const newAccessToken = refreshRes.data?.data?.accessToken;
-        if (newAccessToken) {
-          await SecureStore.setItemAsync("token", newAccessToken);
-          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-          return api(originalRequest);
-        } else {
-          throw new Error("No access token in refresh response");
-        }
-      } catch (refreshError: any) {
-        // only logout if refresh endpoint returned 401/403(invalid refresh token)
-        // Do not logout on network errors(offline mode)
-        const refreshStatus = refreshError.response?.status;
-        if (refreshStatus === 401 || refreshStatus === 403) {
-          await SecureStore.deleteItemAsync("token");
-          await SecureStore.deleteItemAsync("refreshToken");
-          await AsyncStorage.removeItem("user");
-        } else {
-          // network error or other issue dont logout user might be offline
-        }
-        return Promise.reject(refreshError);
-      }
+      return Promise.reject(error);
     }
-    return Promise.reject(error);
+
+    originalRequest._retry = true;
+
+    const refreshToken = await SecureStore.getItemAsync("refreshToken");
+
+    // No refresh token means this session cannot be renewed.
+    if (!refreshToken) {
+      await Promise.all([
+        SecureStore.deleteItemAsync("token"),
+        SecureStore.deleteItemAsync("refreshToken"),
+        AsyncStorage.removeItem("user"),
+      ]);
+      notifySessionExpired();
+      return Promise.reject(error);
+    }
+
+    try {
+      // Raw axios prevents this request from entering this interceptor again.
+      const refreshResponse = await axios.post(
+        `${API_BASE_URL}/auth/refresh-token`,
+        { refreshToken },
+        { headers: { "Content-Type": "application/json" } },
+      );
+
+      const newAccessToken = refreshResponse.data?.data?.accessToken;
+
+      if (!newAccessToken) {
+        throw new Error("Refresh response has no access token");
+      }
+
+      await SecureStore.setItemAsync("token", newAccessToken);
+      originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+
+      // Retry the original protected request once with the new token.
+      return api(originalRequest);
+    } catch (refreshError: any) {
+      const refreshStatus = refreshError.response?.status;
+
+      if (refreshStatus === 401 || refreshStatus === 403) {
+        await Promise.all([
+          SecureStore.deleteItemAsync("token"),
+          SecureStore.deleteItemAsync("refreshToken"),
+          AsyncStorage.removeItem("user"),
+        ]);
+        notifySessionExpired();
+      }
+
+      // Return the original request's error, not the refresh-request error.
+      return Promise.reject(error);
+    }
   },
 );
 

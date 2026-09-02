@@ -19,6 +19,7 @@ import {
   useState,
 } from "react";
 import { User } from "../types/User";
+import { setSessionExpiredHandler } from "@/utils/authEvent";
 // Google auth configuration
 const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
 
@@ -134,6 +135,17 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
     [],
   );
 
+  // global logout function variable update in authEvent.ts file
+  useEffect(() => {
+    setSessionExpiredHandler(() => {
+      setSession(null, null);
+    });
+
+    return () => {
+      setSessionExpiredHandler(null);
+    };
+  }, [setSession]);
+
   // this function check whether the user login or not and call sesstion to update the state
 
   const checkAuthState = useCallback(async () => {
@@ -225,6 +237,10 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
           };
         }
       } catch (error: any) {
+        console.log("URL:", error.config?.url);
+        console.log("BASE URL:", error.config?.baseURL);
+        console.log("STATUS:", error.response?.status);
+        console.log("DATA:", error.response?.data);
         if (isAxiosError(error)) {
           if (error.response) {
             const status = error.response.status;
