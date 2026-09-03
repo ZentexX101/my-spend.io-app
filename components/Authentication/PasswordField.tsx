@@ -1,7 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import React, { Dispatch, RefObject, SetStateAction } from "react";
 import { Text, TextInput, TouchableOpacity, View } from "react-native";
-import { UnverifiedUserData } from "./EmailField";
 
 interface PasswordFieldProps {
   password: string;
@@ -11,8 +10,8 @@ interface PasswordFieldProps {
   isResending?: boolean;
   passwordInputRef: RefObject<TextInput | null>;
   confirmPasswordInputRef?: RefObject<TextInput | null>;
-  unverifiedUserData?: UnverifiedUserData | null;
-  setUnverifiedUserData?: Dispatch<SetStateAction<UnverifiedUserData | null>>;
+  unverifiedEmail?: string | null;
+  setUnverifiedEmail?: Dispatch<SetStateAction<string | null>>;
   setShowPassWord: Dispatch<SetStateAction<boolean>>;
 }
 
@@ -23,8 +22,8 @@ const PasswordField: React.FC<PasswordFieldProps> = ({
   isLoading,
   isResending,
   passwordInputRef,
-  unverifiedUserData,
-  setUnverifiedUserData,
+  unverifiedEmail,
+  setUnverifiedEmail,
   setShowPassWord,
   confirmPasswordInputRef,
 }) => {
@@ -43,8 +42,7 @@ const PasswordField: React.FC<PasswordFieldProps> = ({
           onChangeText={(text) => {
             setPassword(text);
             //clear unverified state when email changes
-            if (unverifiedUserData && setUnverifiedUserData)
-              setUnverifiedUserData(null);
+            if (unverifiedEmail && setUnverifiedEmail) setUnverifiedEmail(null);
           }}
           onSubmitEditing={() => confirmPasswordInputRef?.current?.focus()}
           returnKeyType={confirmPasswordInputRef ? "next" : "done"}

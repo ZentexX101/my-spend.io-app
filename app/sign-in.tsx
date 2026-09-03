@@ -68,8 +68,8 @@ const SignInScreen = () => {
               <EmailField
                 email={email}
                 setEmail={setEmail}
-                unverifiedUserData={unverifiedUserData}
-                setUnverifiedUserData={setUnverifiedUserData}
+                unverifiedEmail={unverifiedEmail}
+                setUnverifiedEmail={setUnverifiedEmail}
                 passwordInputRef={passwordInputRef}
                 isLoading={isLoading}
                 isResending={isResending}
@@ -81,8 +81,8 @@ const SignInScreen = () => {
                 isLoading={isLoading}
                 isResending={isResending}
                 passwordInputRef={passwordInputRef}
-                unverifiedUserData={unverifiedUserData}
-                setUnverifiedUserData={setUnverifiedUserData}
+                unverifiedEmail={unverifiedEmail}
+                setUnverifiedEmail={setUnverifiedEmail}
                 setShowPassWord={setShowPassWord}
               />
               <ForgetPassButton
@@ -92,7 +92,7 @@ const SignInScreen = () => {
               <ResendVerifyButton
                 isLoading={isLoading}
                 isResending={isResending}
-                unverifiedUserData={unverifiedUserData}
+                unverifiedEmail={unverifiedEmail}
                 handleResendVerification={handleResendVerification}
               />
             </View>

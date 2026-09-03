@@ -1,23 +1,22 @@
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
-import { UnverifiedUserData } from "./EmailField";
 
 interface ResendVerifyButtonProps {
   isResending: boolean;
   isLoading: boolean;
-  unverifiedUserData: UnverifiedUserData | null;
+  unverifiedEmail?: string | null;
   handleResendVerification: () => Promise<void>;
 }
 const ResendVerifyButton: React.FC<ResendVerifyButtonProps> = ({
-  unverifiedUserData,
+  unverifiedEmail,
   isResending,
   handleResendVerification,
   isLoading,
 }) => {
   return (
     <View>
-      {unverifiedUserData && (
+      {unverifiedEmail && (
         <TouchableOpacity
           className={`rounded-lg py-4 items-center mb-3 ${isResending ? "bg-amber-400" : "bg-amber-500"}`}
           onPress={handleResendVerification}

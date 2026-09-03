@@ -1,15 +1,11 @@
 import React, { Dispatch, RefObject, SetStateAction } from "react";
 import { ReturnKeyTypeOptions, Text, TextInput, View } from "react-native";
 
-export interface UnverifiedUserData {
-  token: string;
-  user: any;
-}
 interface EmailFieldProps {
   email: string;
   setEmail: Dispatch<SetStateAction<string>>;
-  unverifiedUserData?: UnverifiedUserData | null;
-  setUnverifiedUserData?: Dispatch<SetStateAction<UnverifiedUserData | null>>;
+  unverifiedEmail?: string | null;
+  setUnverifiedEmail?: Dispatch<SetStateAction<string | null>>;
   passwordInputRef?: RefObject<TextInput | null>;
   isLoading?: boolean;
   isResending?: boolean;
@@ -21,8 +17,8 @@ interface EmailFieldProps {
 const EmailField: React.FC<EmailFieldProps> = ({
   email,
   setEmail,
-  unverifiedUserData,
-  setUnverifiedUserData,
+  unverifiedEmail,
+  setUnverifiedEmail,
   passwordInputRef,
   isLoading = false,
   isResending = false,
@@ -41,8 +37,7 @@ const EmailField: React.FC<EmailFieldProps> = ({
         onChangeText={(text) => {
           setEmail(text);
           //clear unverified state when email changes
-          if (unverifiedUserData && setUnverifiedUserData)
-            setUnverifiedUserData(null);
+          if (unverifiedEmail && setUnverifiedEmail) setUnverifiedEmail(null);
         }}
         keyboardType="email-address"
         autoCapitalize="none"
