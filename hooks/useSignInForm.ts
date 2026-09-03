@@ -20,10 +20,7 @@ export const useSignInForm = () => {
 
   const [showPassword, setShowPassWord] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [unverifiedUserData, setUnverifiedUserData] = useState<{
-    token: string;
-    user: any;
-  } | null>(null);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [isResending, setIsResending] = useState<boolean>(false);
   const { showError, showSuccess } = useAlertDialog();
 
@@ -42,7 +39,7 @@ export const useSignInForm = () => {
     }
     setIsLoading(true);
     //clear any previous unverified state
-    setUnverifiedUserData(null);
+    setUnverifiedEmail(null);
     try {
       const result = await signIn({ email, password });
       if (result.success) {
@@ -56,10 +53,7 @@ export const useSignInForm = () => {
           router.replace("/(tabs)/home");
         }
       } else if (result.requiresVerification) {
-        setUnverifiedUserData({
-          token: result.data.token,
-          user: result.data.user,
-        });
+        setUnverifiedEmail(email);
       } else {
         const message = result.message || "invalid email or password";
         showError(message, "Login Failed");
@@ -78,8 +72,7 @@ export const useSignInForm = () => {
 
   //resend verification
   const handleResendVerification = async () => {
-    const userEmail = unverifiedUserData?.user?.email;
-    const userToken = unverifiedUserData?.token;
+    const userEmail = unverifiedEmail;
 
     if (!userEmail) {
       showError("Missing email address", "Error");
@@ -95,15 +88,10 @@ export const useSignInForm = () => {
       const isSuccess = response?.data?.success || response?.status === 200;
 
       if (isSuccess) {
-        const serializedUser = unverifiedUserData?.user
-          ? JSON.stringify(unverifiedUserData.user)
-          : "";
-
         router.push({
           pathname: "/verify-email",
           params: {
-            token: userToken || "",
-            user: serializedUser,
+            email: userEmail,
             plan_name: plan_name || "",
             billing_cycle: billing_cycle || "",
           },
@@ -134,8 +122,8 @@ export const useSignInForm = () => {
     setShowPassWord,
     isLoading,
     isResending,
-    unverifiedUserData,
-    setUnverifiedUserData,
+    unverifiedEmail,
+    setUnverifiedEmail,
     plan_name,
     billing_cycle,
     handleSignIn,

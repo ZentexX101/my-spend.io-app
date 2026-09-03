@@ -26,8 +26,8 @@ const SignInScreen = () => {
   const {
     email,
     setEmail,
-    unverifiedUserData,
-    setUnverifiedUserData,
+    unverifiedEmail,
+    setUnverifiedEmail,
     isLoading,
     isResending,
     password,
