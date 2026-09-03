@@ -28,8 +28,12 @@ const PUBLIC_AUTH_ENDPOINTS = new Set([
 
 const getRequestPath = (url?: string) => (url ?? "").split("?")[0];
 
-const isPublicAuthRequest = (url?: string) =>
-  PUBLIC_AUTH_ENDPOINTS.has(getRequestPath(url));
+const isPublicAuthRequest = (url?: string) => {
+  const path = getRequestPath(url);
+  return (
+    PUBLIC_AUTH_ENDPOINTS.has(path) || path.startsWith("/user/isVerified/")
+  );
+};
 
 type RetryableRequestConfig = InternalAxiosRequestConfig & {
   _retry?: boolean;

@@ -99,6 +99,7 @@ const SignInScreen = () => {
             {/* sign in button */}
             <CommonButton
               onPressFunc={handleSignIn}
+              disabledCondition1={Boolean(unverifiedEmail)}
               disabledCondition2={isResending}
               buttonText="Sign In"
               showLoadingIndicator

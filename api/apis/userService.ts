@@ -36,3 +36,48 @@ export const updateUserProfile = async (
     throw error;
   }
 };
+
+// user email verification result
+type VerificationResult =
+  | { isVerified: false }
+  | {
+      isVerified: true;
+      token: string;
+      refreshToken: string;
+      user: User;
+    };
+
+export const checkUserVerification = async (
+  email: string,
+): Promise<VerificationResult> => {
+  const response = await api.get(
+    `/user/isVerified/${encodeURIComponent(email)}`,
+    {
+      headers: {
+        "x-myspend-client": process.env.EXPO_PUBLIC_APP_CLIENT_NAME,
+        "x-myspend-app-secret": process.env.EXPO_PUBLIC_APP_ACCESS_SECRET,
+      },
+    },
+  );
+
+  const data = response.data?.data ?? response.data;
+
+  if (!data?.isVerified) {
+    return { isVerified: false };
+  }
+
+  const token = data.token ?? data.accessToken;
+  const refreshToken = data.refreshToken;
+  const user = data.user;
+
+  if (!token || !refreshToken || !user) {
+    throw new Error("Verified response is missing session data.");
+  }
+
+  return {
+    isVerified: true,
+    token,
+    refreshToken,
+    user,
+  };
+};

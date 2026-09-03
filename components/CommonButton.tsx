@@ -50,10 +50,10 @@ const CommonButton: React.FC<CommonButtonProps> = ({
       >
         {typeof content === "string" ? (
           <Text className="text-white text-lg font-PlusJakartaSans-SemiBold">
-            {renderContent()}
+            {content}
           </Text>
         ) : (
-          renderContent()
+          content
         )}
       </TouchableOpacity>
     </View>

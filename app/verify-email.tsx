@@ -9,21 +9,18 @@ import { Text, View } from "react-native";
 
 const VerifyEmailScreen = () => {
   const router = useRouter();
-  const { token, user, plan_name, billing_cycle, email } =
-    useLocalSearchParams<{
-      token: string;
-      user: string;
-      plan_name: string;
-      billing_cycle: string;
-      email: string;
-    }>();
+  const { email, plan_name, billing_cycle } = useLocalSearchParams<{
+    email: string;
+    plan_name: string;
+    billing_cycle: string;
+  }>();
   const { setSession } = useAuth();
   const [isVerified, setIsVerified] = useState(false);
   const [polling, setPolling] = useState(true);
   const { showError } = useAlertDialog();
   useEffect(() => {
-    if (!token) {
-      showError("Missing verification token.", "Verification Error", () =>
+    if (!email) {
+      showError("Missing verification email.", "Verification Error", () =>
         router.replace("/sign-in"),
       );
       return;
