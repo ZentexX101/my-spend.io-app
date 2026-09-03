@@ -241,53 +241,17 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
         console.log("BASE URL:", error.config?.baseURL);
         console.log("STATUS:", error.response?.status);
         console.log("DATA:", error.response?.data);
-        if (isAxiosError(error)) {
-          if (error.response) {
-            const status = error.response.status;
-            const data = error.response.data;
+        const status = isAxiosError(error) ? error.response?.status : undefined;
 
-            //handle 401 (invalid credentials)
-            if (status === 401) {
-              return {
-                success: false,
-                message: "invalid email or password",
-                status: 401,
-              };
-            }
-            // Try to extract message from various formats
-            let msg = "Something went wrong. Please try again.";
-
-            if (typeof data === "string") {
-              // Try to extract from HTML error like "Error: Invalid email or password."
-              const match = data.match(/Error:\s*([^<.\n]+)/i);
-              if (match && match[1]) {
-                msg = match[1].trim();
-              }
-            } else if (data && typeof data === "object") {
-              const errData = data as { message?: string; error?: string };
-              if (errData.message) {
-                msg = errData.message;
-              } else if (errData.error) {
-                msg = errData.error;
-              }
-            }
-            return {
-              success: false,
-              message: msg,
-              status,
-            };
-          }
-          if (error.request) {
-            return {
-              success: false,
-              message: "Network error. Check connection.",
-            };
-          }
-        }
-        //if not server related error
         return {
           success: false,
-          message: error.message || "Unexpected error. Try again.",
+          status,
+          message: getErrorMessage(
+            error,
+            status === 401
+              ? "Invalid email or password."
+              : "Unable to sign in. Please try again.",
+          ),
         };
       }
     },
