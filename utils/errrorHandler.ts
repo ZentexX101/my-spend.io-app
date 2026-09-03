@@ -51,7 +51,7 @@ export const getErrorMessage = (
       return "Network error. Please check your internet connection.";
     }
 
-    return error.message;
+    return fallbackMessage;
   }
 
   if (error instanceof Error) {

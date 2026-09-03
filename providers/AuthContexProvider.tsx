@@ -220,14 +220,6 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
         const userData = data?.data?.user || data?.user || data?.data;
 
         if (token && userData) {
-          if (!userData.isVerified) {
-            return {
-              success: false,
-              requiresVerification: true,
-              data: { token, user: userData },
-              message: "Please verify your email address",
-            };
-          }
           await setSession(userData, token, refreshToken);
           return { success: true, data: data };
         } else {
@@ -243,15 +235,22 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
         console.log("DATA:", error.response?.data);
         const status = isAxiosError(error) ? error.response?.status : undefined;
 
+        const message = getErrorMessage(
+          error,
+          status === 401
+            ? "Invalid email or password."
+            : "Unable to sign in. Please try again.",
+        );
+
+        const requiresVerification =
+          status === 403 &&
+          message.toLowerCase().includes("email verification required");
+
         return {
           success: false,
           status,
-          message: getErrorMessage(
-            error,
-            status === 401
-              ? "Invalid email or password."
-              : "Unable to sign in. Please try again.",
-          ),
+          message,
+          requiresVerification,
         };
       }
     },
