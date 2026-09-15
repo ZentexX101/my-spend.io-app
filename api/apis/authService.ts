@@ -40,3 +40,15 @@ export const resendOtp = async (email: string) => {
 
   return response.data;
 };
+
+// ..................
+// reset passoword page api calls
+// ..................
+
+export const resetPassword = async (data: {
+  email: string;
+  newPassword: string;
+}) => {
+  const response = await api.put("/auth/reset-password", data);
+  return response.data;
+};

@@ -3,6 +3,7 @@ import React, { Dispatch, RefObject, SetStateAction } from "react";
 import { Text, TextInput, TouchableOpacity, View } from "react-native";
 
 interface PasswordFieldProps {
+  label?: string;
   password: string;
   setPassword: Dispatch<SetStateAction<string>>;
   showPassword: boolean;
@@ -26,11 +27,12 @@ const PasswordField: React.FC<PasswordFieldProps> = ({
   setUnverifiedEmail,
   setShowPassWord,
   confirmPasswordInputRef,
+  label = "Password",
 }) => {
   return (
     <View>
       <Text className="text-[12px] font-PlusJakartaSans-medium-500 text-inputFieldLabel mb-[6px] ">
-        Password
+        {label}
       </Text>
       <View style={{ position: "relative" }}>
         <TextInput
