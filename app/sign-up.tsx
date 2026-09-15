@@ -39,18 +39,23 @@ const SignUpScreen = () => {
   } = useSignUpForm();
   const passwordInputRef = useRef<TextInput>(null);
   const confirmPasswordInputRef = useRef<TextInput>(null);
+
   return (
     <SafeAreaView edges={["top", "left", "right"]} className="flex-1 bg-white">
       <KeyboardAvoidingView
         keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
       >
         <ScrollView
           showsVerticalScrollIndicator={false}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 16 }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingHorizontal: 16,
+            paddingBottom: 24,
+          }}
         >
           <View className="mt-16">
             {/* logo */}

@@ -42,7 +42,7 @@ const OtpScreen = () => {
     <SafeAreaView edges={["top", "left", "right"]} className="flex-1 bg-white">
       <KeyboardAvoidingView
         keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
       >
         <ScrollView
@@ -50,9 +50,10 @@ const OtpScreen = () => {
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
-            flex: 1,
-            marginTop: 200,
+            flexGrow: 1,
+            paddingTop: 200,
             alignItems: "center",
+            paddingBottom: 24,
           }}
         >
           {/* card */}

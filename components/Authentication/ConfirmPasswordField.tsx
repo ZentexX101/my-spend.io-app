@@ -8,6 +8,7 @@ interface ConfirmPasswordFieldProps {
   isLoading: boolean;
   setShowConfirmPassword: Dispatch<SetStateAction<boolean>>;
   confirmPasswordInputRef: RefObject<TextInput | null>;
+  onFocus?: () => void;
 }
 
 const ConfirmPasswordField: React.FC<ConfirmPasswordFieldProps> = ({
@@ -17,6 +18,7 @@ const ConfirmPasswordField: React.FC<ConfirmPasswordFieldProps> = ({
   isLoading,
   setShowConfirmPassword,
   confirmPasswordInputRef,
+  onFocus,
 }) => {
   return (
     <View>
@@ -33,6 +35,7 @@ const ConfirmPasswordField: React.FC<ConfirmPasswordFieldProps> = ({
           onChangeText={(text) => {
             setConfirmPassword(text);
           }}
+          onFocus={onFocus}
           returnKeyType="done"
         />
         <TouchableOpacity

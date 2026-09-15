@@ -21,7 +21,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 const ResetPasswordScreen = () => {
   const router = useRouter();
   const { showError } = useAlertDialog();
-
+  const scrollRef = useRef<ScrollView>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -96,17 +96,18 @@ const ResetPasswordScreen = () => {
   return (
     <SafeAreaView edges={["top", "left", "right"]} className="flex-1 bg-white">
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
         style={{ flex: 1 }}
       >
         <ScrollView
+          ref={scrollRef}
           showsVerticalScrollIndicator={false}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ flexGrow: 1 }}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
         >
-          <View className="flex-1 px-5 pt-10">
+          <View className="flex-1 items-center justify-center px-5">
             <View className="mb-10 items-center">
               <Logo logoHeight={36} logoWidth={153} />
             </View>
@@ -144,6 +145,11 @@ const ResetPasswordScreen = () => {
                 setShowConfirmPassword={setShowConfirmPassword}
                 isLoading={isPending}
                 confirmPasswordInputRef={confirmPasswordRef}
+                onFocus={() => {
+                  setTimeout(() => {
+                    scrollRef.current?.scrollToEnd({ animated: true });
+                  }, 150);
+                }}
               />
 
               <View className="mt-8">

@@ -24,6 +24,7 @@ const PUBLIC_AUTH_ENDPOINTS = new Set([
   "/auth/verify-otp",
   "/auth/resend-email-verification",
   "/auth/refresh-token",
+  "/auth/reset-password",
 ]);
 
 const getRequestPath = (url?: string) => (url ?? "").split("?")[0];

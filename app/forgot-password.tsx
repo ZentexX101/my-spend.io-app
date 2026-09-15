@@ -32,7 +32,7 @@ const ForgetPasswordScreen = () => {
     <SafeAreaView edges={["top", "left", "right"]} className="flex-1 bg-white">
       <KeyboardAvoidingView
         keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
       >
         <ScrollView
@@ -40,7 +40,8 @@ const ForgetPasswordScreen = () => {
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
-            flex: 1,
+            flexGrow: 1,
+            paddingBottom: 24,
           }}
         >
           <View style={{ paddingHorizontal: 16 }}>
