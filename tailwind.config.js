@@ -13,6 +13,7 @@ module.exports = {
         inputField: "#F0F5F4",
         inputFieldBorder: "#ECECEC",
         dividerLine: "#C8C8C8",
+        lightPrimaryGreen: "#EAFFF5",
       },
       fontFamily: {
         "HelveticaNeue-Bold": ["HelveticaNeue-Bold"],

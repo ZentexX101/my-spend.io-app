@@ -1,13 +1,19 @@
+import IncomeIcon from "@/assets/icons/onboarding/healthicons_low-income-level-outline.svg";
+import WalletIcon from "@/assets/icons/onboarding/hugeicons_wallet-01.svg";
+import CardIcon from "@/assets/icons/onboarding/ion_card-outline.svg";
+import RocketIcon from "@/assets/icons/onboarding/mingcute_rocket-line.svg";
+import BellIcon from "@/assets/icons/onboarding/solar_bell-linear.svg";
 import CommonButton from "@/components/CommonButton";
-import { Feather, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import React, { ReactElement } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { SvgProps } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface FeatureOption {
   id: string;
   label: string;
-  icon: ReactElement<{ color?: string }>;
+  icon: ReactElement<SvgProps>;
 }
 
 interface InterestedFeaturesProps {
@@ -20,27 +26,27 @@ const FEATURES: FeatureOption[] = [
   {
     id: "income",
     label: "Income tracking",
-    icon: <MaterialCommunityIcons name="cash-plus" size={16} />,
+    icon: <IncomeIcon width={16} height={16} />,
   },
   {
     id: "expense",
     label: "Expense tracking",
-    icon: <Ionicons name="wallet-outline" size={16} />,
+    icon: <WalletIcon width={16} height={16} />,
   },
   {
     id: "loan",
     label: "Loan management",
-    icon: <Ionicons name="card-outline" size={16} />,
+    icon: <CardIcon width={16} height={16} />,
   },
   {
     id: "subscription",
     label: "Subscription tracker",
-    icon: <Feather name="bell" size={16} />,
+    icon: <BellIcon width={16} height={16} />,
   },
   {
     id: "warranty",
     label: "Product warranty tracking",
-    icon: <Ionicons name="shield-checkmark-outline" size={16} />,
+    icon: <RocketIcon width={16} height={16} />,
   },
 ];
 
@@ -70,12 +76,12 @@ const InterestedFeatures = ({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 24 }}
       >
-        <Text className="mb-2 text-center font-PlusJakartaSans-Bold-700 text-xl text-primaryBlack">
-          Which features interest you most?
+        <Text className="mb-2 text-center font-PlusJakartaSans-SemiBold text-xl text-primaryBlack">
+          {"Which Features Interest You the\n Most?"}
         </Text>
 
-        <Text className="mb-8 text-center font-PlusJakartaSans-Regular text-sm leading-5 text-primaryGray">
-          Choose the features you want to use in MySpend.
+        <Text className="mb-6 text-center font-PlusJakartaSans-Regular text-sm leading-5 text-primaryGray">
+          {"Pick your favorites\n we’ll tailor SpendeePlus to fit your needs"}
         </Text>
 
         <View className="gap-3">
@@ -106,8 +112,8 @@ const InterestedFeatures = ({
                 </View>
 
                 <Text
-                  className={`flex-1 font-PlusJakartaSans-medium-500 text-sm ${
-                    isSelected ? "text-white" : "text-primaryBlack"
+                  className={`flex-1 font-PlusJakartaSans-Regular text-sm ${
+                    isSelected ? "text-white" : "text-inputFieldLabel"
                   }`}
                 >
                   {feature.label}
@@ -120,18 +126,21 @@ const InterestedFeatures = ({
             );
           })}
         </View>
-      </ScrollView>
 
-      <View
-        style={{ paddingBottom: Math.max(insets.bottom + 10, 20) }}
-        className="pt-4"
-      >
-        <CommonButton
-          onPressFunc={onContinue}
-          buttonText="Continue"
-          disabledCondition1={selectedFeatures.length === 0}
-        />
-      </View>
+        {/* Button remains directly below the feature cards. */}
+        <View
+          style={{
+            paddingBottom: Math.max(insets.bottom + 10, 20),
+            marginTop: 32,
+          }}
+        >
+          <CommonButton
+            onPressFunc={onContinue}
+            buttonText="Continue"
+            disabledCondition1={selectedFeatures.length === 0}
+          />
+        </View>
+      </ScrollView>
     </View>
   );
 };

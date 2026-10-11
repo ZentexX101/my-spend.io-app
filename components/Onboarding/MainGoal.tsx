@@ -1,18 +1,20 @@
 import CommonButton from "@/components/CommonButton";
-import {
-  Feather,
-  FontAwesome5,
-  Ionicons,
-  MaterialCommunityIcons,
-} from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import React, { ReactElement } from "react";
+import { SvgProps } from "react-native-svg";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import FinanceIcon from "@/assets/icons/onboarding/carbon_finance.svg";
+import BellIcon from "@/assets/icons/onboarding/solar_bell-linear.svg";
+import CardIcon from "@/assets/icons/onboarding/ion_card-outline.svg";
+import CutIcon from "@/assets/icons/onboarding/tabler_cut.svg";
+import NoteIcon from "@/assets/icons/onboarding/hugeicons_note.svg";
+import PenIcon from "@/assets/icons/onboarding/lucide_pen-line.svg";
 
 interface GoalOption {
   id: string;
   label: string;
-  icon: ReactElement<{ color?: string }>;
+  icon: ReactElement<SvgProps>;
 }
 
 interface MainGoalProps {
@@ -25,32 +27,32 @@ const GOALS: GoalOption[] = [
   {
     id: "all-finances",
     label: "View all my finances in one place",
-    icon: <MaterialCommunityIcons name="bank-outline" size={16} />,
+    icon: <FinanceIcon width={16} height={16} />,
   },
   {
     id: "subscriptions",
     label: "Track subscriptions and avoid unwanted charges",
-    icon: <Feather name="bell" size={16} />,
+    icon: <BellIcon width={16} height={16} />,
   },
   {
     id: "loans",
     label: "Manage loans and payments",
-    icon: <Ionicons name="card-outline" size={16} />,
+    icon: <CardIcon width={16} height={16} />,
   },
   {
     id: "reduce-expenses",
     label: "Reduce unnecessary expenses",
-    icon: <Feather name="scissors" size={16} />,
+    icon: <CutIcon width={16} height={16} />,
   },
   {
     id: "daily-tracking",
-    label: "Track daily expenses and income",
-    icon: <FontAwesome5 name="file-invoice-dollar" size={16} />,
+    label: "Track daily expenses & Income",
+    icon: <NoteIcon width={16} height={16} />,
   },
   {
     id: "other",
     label: "Other",
-    icon: <Feather name="edit-3" size={16} />,
+    icon: <PenIcon width={16} height={16} />,
   },
 ];
 
@@ -78,12 +80,14 @@ const MainGoal = ({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 24 }}
       >
-        <Text className="mb-2 text-center font-PlusJakartaSans-Bold-700 text-xl text-primaryBlack">
-          {"What's your main goal with MySpend?"}
+        <Text className="mb-2 text-center font-PlusJakartaSans-SemiBold text-xl text-primaryBlack ">
+          {"What's Your Main Goal With\nMy Spend.io?"}
         </Text>
 
-        <Text className="mb-8 text-center font-PlusJakartaSans-Regular text-sm leading-5 text-primaryGray">
-          {"Choose one or more goals. We'll personalize your experience."}
+        <Text className="mb-6 text-center font-PlusJakartaSans-Regular text-sm leading-5 text-primaryGray">
+          {
+            "Tell us what you’re aiming for we’ll show you the\ntools to get there"
+          }
         </Text>
 
         <View className="gap-3">
@@ -104,7 +108,7 @@ const MainGoal = ({
                 }`}
               >
                 <View
-                  className={`mr-3 h-9 w-9 items-center justify-center rounded-full ${
+                  className={`mr-3 h-9 w-9 items-center justify-center rounded-full  ${
                     isSelected ? "bg-white" : "bg-primaryGreen"
                   }`}
                 >
@@ -114,8 +118,8 @@ const MainGoal = ({
                 </View>
 
                 <Text
-                  className={`flex-1 font-PlusJakartaSans-medium-500 text-sm ${
-                    isSelected ? "text-white" : "text-primaryBlack"
+                  className={`flex-1 font-PlusJakartaSans-Regular text-sm ${
+                    isSelected ? "text-white" : "text-inputFieldLabel"
                   }`}
                 >
                   {goal.label}
@@ -128,18 +132,19 @@ const MainGoal = ({
             );
           })}
         </View>
+        <View
+          style={{
+            paddingBottom: Math.max(insets.bottom + 10, 20),
+            marginTop: 32,
+          }}
+        >
+          <CommonButton
+            onPressFunc={onContinue}
+            buttonText="Continue"
+            disabledCondition1={selectedGoals.length === 0}
+          />
+        </View>
       </ScrollView>
-
-      <View
-        style={{ paddingBottom: Math.max(insets.bottom + 10, 20) }}
-        className="pt-4"
-      >
-        <CommonButton
-          onPressFunc={onContinue}
-          buttonText="Continue"
-          disabledCondition1={selectedGoals.length === 0}
-        />
-      </View>
     </View>
   );
 };

@@ -17,15 +17,28 @@ export const getUserProfile = async (): Promise<User> => {
   }
 };
 
-// user profile update
+// Updates the authenticated user's profile.
 export const updateUserProfile = async (
   payload: Partial<User>,
 ): Promise<User> => {
   try {
-    const response = await api.patch<{ data: User }>(
-      "/user/update-profile",
-      payload,
-    );
+    const response = await api.patch<{
+      success?: boolean;
+      message?: string;
+      data?: User;
+    }>("/user/update-profile", payload);
+
+    // Converts a backend success:false response into a mutation error.
+    if (response.data.success === false) {
+      throw new Error(
+        response.data.message || "Failed to update onboarding information.",
+      );
+    }
+
+    if (!response.data.data) {
+      throw new Error("Updated user data was not returned by the server.");
+    }
+
     return response.data.data;
   } catch (error) {
     console.error(

@@ -10,6 +10,7 @@ import SocialLogins from "@/components/SocialLogin";
 import Logo from "@/components/ui/Logo";
 import { useSignUpForm } from "@/hooks/useSignUpForm";
 import React, { useRef } from "react";
+import { useRouter } from "expo-router";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -17,6 +18,7 @@ import {
   Text,
   TextInput,
   View,
+  TouchableOpacity,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -37,6 +39,7 @@ const SignUpScreen = () => {
     plan_name,
     billing_cycle,
   } = useSignUpForm();
+  const router = useRouter();
   const passwordInputRef = useRef<TextInput>(null);
   const confirmPasswordInputRef = useRef<TextInput>(null);
 
@@ -103,6 +106,26 @@ const SignUpScreen = () => {
               condition={loading}
               showLoadingIndicator
             />
+            {/* Temporary button for onboarding UI testing */}
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => router.push("/onboarding")}
+              className="mt-3 items-center justify-center py-2"
+            >
+              <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryGreen">
+                Preview onboarding
+              </Text>
+            </TouchableOpacity>
+            {/* Temporary button for free trial UI testing */}
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => router.push("/onboarding?preview=trial")}
+              className="items-center justify-center py-2"
+            >
+              <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryGreen">
+                Preview free trial
+              </Text>
+            </TouchableOpacity>
 
             <Divider />
             <SocialLogins planName={plan_name} billingCycle={billing_cycle} />
