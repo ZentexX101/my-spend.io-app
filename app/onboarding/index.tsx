@@ -7,9 +7,10 @@ import type { OnboardingFormData } from "@/types/Onboarding";
 import { useEffect, useState } from "react";
 import { BackHandler, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 
 const OnboardingScreen = () => {
+  const router = useRouter();
   const { preview } = useLocalSearchParams<{ preview?: string }>();
   // Controls which onboarding screen is currently visible.
   // const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -57,11 +58,13 @@ const OnboardingScreen = () => {
 
   const handleStartTrial = () => {
     // Trial activation and home navigation will be added with subscription screens.
+    router.replace("/home");
     console.log("Start free trial");
   };
 
   const handleSeePlans = () => {
     // Plan navigation will be added after the subscription plan screen exists.
+    router.replace("/home");
     console.log("See all plans");
   };
 

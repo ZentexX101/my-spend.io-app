@@ -1,0 +1,28 @@
+// Preview data and feature configuration for the Home dashboard.
+import AddIcon from "@/assets/icons/home/add.svg";
+import AlertIcon from "@/assets/icons/home/alert.svg";
+import ExpenseIcon from "@/assets/icons/home/expense.svg";
+import IncomeIcon from "@/assets/icons/home/income.svg";
+import LoanIcon from "@/assets/icons/home/loan.svg";
+import ProductIcon from "@/assets/icons/home/product.svg";
+import ReportIcon from "@/assets/icons/home/report.svg";
+import SubscriptionIcon from "@/assets/icons/home/subscription.svg";
+import type { HomeFeature } from "@/types/Home";
+
+export const HOME_FEATURES: HomeFeature[] = [
+  { id: "expense", label: "Expense", icon: ExpenseIcon },
+  { id: "income", label: "Income", icon: IncomeIcon },
+  { id: "product", label: "Product", icon: ProductIcon },
+  { id: "subscription", label: "Subscription", icon: SubscriptionIcon },
+  { id: "loan", label: "Loan", icon: LoanIcon },
+  { id: "report", label: "Report", icon: ReportIcon },
+  { id: "alert", label: "Alert", icon: AlertIcon },
+  { id: "add", label: "Add", icon: AddIcon },
+];
+
+export const HOME_PREVIEW = {
+  balance: "$4,500",
+  income: "+$5,000",
+  expense: "-$500",
+  dateRange: "Oct 05, 2025 - Nov 05, 2025",
+};

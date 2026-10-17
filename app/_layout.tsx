@@ -34,6 +34,7 @@ export default function RootLayout() {
             <Stack.Screen name="verify-email" />
             <Stack.Screen name="reset-password" />
             <Stack.Screen name="onboarding" />
+            <Stack.Screen name="home" />
           </Stack>
         </AlertDialogProvider>
       </AuthContextProvider>
