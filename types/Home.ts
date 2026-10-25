@@ -15,3 +15,29 @@ export interface HomeFeature {
   label: string;
   icon: ComponentType<SvgProps>;
 }
+
+export interface HomeCountdownItem {
+  label: string;
+  value: string;
+}
+
+export interface HomeUpcomingAlert {
+  category: string;
+  title: string;
+  shopName: string;
+  countdown: HomeCountdownItem[];
+}
+
+export interface HomeSubscription {
+  id: string;
+  name: string;
+  nextPaymentDate: string;
+  icon: ComponentType<SvgProps>;
+  iconBackground: string;
+}
+
+export interface HomePromo {
+  id: string;
+  title?: string;
+  imageUrl?: string;
+}

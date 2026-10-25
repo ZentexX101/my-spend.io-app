@@ -2,26 +2,46 @@
 import HomeBalanceSummary from "@/components/Home/HomeBalanceSummary";
 import HomeFeatureGrid from "@/components/Home/HomeFeatureGrid";
 import HomeHeader from "@/components/Home/HomeHeader";
+import { HomeSubscriptionTracking } from "@/components/Home/HomeSubscriptionTracking";
+import { HomeUpcomingAlert } from "@/components/Home/HomeUpcomingAlert";
+import { HomePromoBanner } from "@/components/Home/HomePromoBanner";
+import { HomeRecentExpensesEmpty } from "@/components/Home/HomeRecentExpensesEmpty";
 import { useAuth } from "@/providers/AuthContexProvider";
-import type { HomeFeature } from "@/types/Home";
+import { useAlertDialog } from "@/hooks/useAlertDialog";
+import type { HomeFeature, HomeSubscription } from "@/types/Home";
 import { HOME_FEATURES, HOME_PREVIEW } from "@/utils/constants/home";
-import { Alert, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+const TAB_BAR_OVERLAY_HEIGHT = 72;
 
 const HomeDashboard = () => {
   const { user } = useAuth();
+  const { showInfo } = useAlertDialog();
+  const { bottom } = useSafeAreaInsets();
+
+  const showComingSoon = (featureName: string) => {
+    showInfo(
+      `${featureName} screen will be connected next.`,
+      `${featureName} feature`,
+    );
+  };
 
   const handleFeaturePress = (feature: HomeFeature) => {
-    Alert.alert(
-      `${feature.label} feature`,
-      `${feature.label} screen will be connected next.`,
-    );
+    showComingSoon(feature.label);
+  };
+
+  const handleSubscriptionPress = (subscription: HomeSubscription) => {
+    showComingSoon(subscription.name);
   };
 
   return (
     <View className="flex-1 bg-white">
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerClassName="pb-8"
+        contentContainerStyle={{
+          paddingBottom: bottom + TAB_BAR_OVERLAY_HEIGHT + 16,
+        }}
       >
         <HomeHeader
           user={user}
@@ -40,6 +60,27 @@ const HomeDashboard = () => {
           <HomeFeatureGrid
             features={HOME_FEATURES}
             onFeaturePress={handleFeaturePress}
+          />
+        </View>
+
+        <View className="gap-4 px-4 pt-5">
+          <HomeUpcomingAlert
+            alert={HOME_PREVIEW.upcomingAlert}
+            onPress={() => showComingSoon("Upcoming Alert")}
+            onSeeAll={() => showComingSoon("Alerts")}
+          />
+
+          <HomeSubscriptionTracking
+            subscriptions={HOME_PREVIEW.subscriptions}
+            onSubscriptionPress={handleSubscriptionPress}
+            onSeeAll={() => showComingSoon("Subscriptions")}
+          />
+          <HomePromoBanner
+            promo={HOME_PREVIEW.promo}
+            onPress={() => showComingSoon("Promotion")}
+          />
+          <HomeRecentExpensesEmpty
+            onAddExpense={() => showComingSoon("Add Expense")}
           />
         </View>
       </ScrollView>
