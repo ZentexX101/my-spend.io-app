@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import ScrollIndicator from "@/components/ui/ScrollIndicator";
 import React, { useEffect, useState } from "react";
 import {
   FlatList,
@@ -56,21 +57,6 @@ const CountryCurrencyPicker = ({
 
   if (!visible || !anchor) return null;
 
-  const isScrollbarReady =
-    containerHeight > 0 && contentHeight > containerHeight;
-
-  // Fixed height prevents the scrollbar thumb from resizing after opening.
-  const SCROLL_THUMB_HEIGHT = 40;
-
-  const thumbHeight = isScrollbarReady ? SCROLL_THUMB_HEIGHT : 0;
-
-  const maxScrollOffset = Math.max(contentHeight - containerHeight, 1);
-  const maxThumbOffset = Math.max(containerHeight - thumbHeight, 0);
-
-  const thumbTop = isScrollbarReady
-    ? (scrollOffset / maxScrollOffset) * maxThumbOffset
-    : 0;
-
   return (
     <Modal
       transparent
@@ -94,12 +80,7 @@ const CountryCurrencyPicker = ({
           }}
         >
           {/* Small card padding remains, while the scrollbar stays on the border. */}
-          <View
-            className="flex-1 p-1"
-            onLayout={(event) => {
-              setContainerHeight(event.nativeEvent.layout.height);
-            }}
-          >
+          <View className="flex-1 p-1">
             <FlatList
               data={data}
               keyExtractor={(item) => item.value}
@@ -111,6 +92,10 @@ const CountryCurrencyPicker = ({
                 setScrollOffset(event.nativeEvent.contentOffset.y);
               }}
               scrollEventThrottle={16}
+              onLayout={(event) => {
+                // Measure the visible list itself, excluding its parent's padding.
+                setContainerHeight(event.nativeEvent.layout.height);
+              }}
               renderItem={({ item, index }) => {
                 const isSelected = item.value === selectedValue;
 
@@ -156,21 +141,12 @@ const CountryCurrencyPicker = ({
             />
           </View>
 
-          {/* Green thumb is flush with the right dropdown border. */}
-          {isScrollbarReady && (
-            <View
-              pointerEvents="none"
-              className="absolute bottom-1 right-0 top-1 w-[3px] overflow-hidden rounded-r-md"
-            >
-              <View
-                className="absolute left-0 right-0 rounded-full bg-primaryGreen"
-                style={{
-                  height: thumbHeight,
-                  transform: [{ translateY: thumbTop }],
-                }}
-              />
-            </View>
-          )}
+          {/* Shared indicator follows the list's scroll position. */}
+          <ScrollIndicator
+            contentHeight={contentHeight}
+            viewportHeight={containerHeight}
+            scrollOffset={scrollOffset}
+          />
         </View>
       </View>
     </Modal>
