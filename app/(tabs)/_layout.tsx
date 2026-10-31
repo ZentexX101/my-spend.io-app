@@ -1,15 +1,13 @@
-// Configures the signed-in tab shell and overlays the custom Home navigation bar.
+// Configures signed-in tabs and opens the add transaction bottom sheet.
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
-import { useAlertDialog } from "@/hooks/useAlertDialog";
-import { Tabs } from "expo-router";
+import { Tabs, usePathname, useRouter } from "expo-router";
 import { View } from "react-native";
 
 const AppTabsLayout = () => {
-  const { showInfo } = useAlertDialog();
+  const pathname = usePathname();
+  const router = useRouter();
 
-  const showAddExpensePlaceholder = () => {
-    showInfo("The add expense form will be connected next.", "Add Expense");
-  };
+  const isTransactionModalOpen = pathname === "/add-transaction";
 
   return (
     <Tabs
@@ -22,14 +20,22 @@ const AppTabsLayout = () => {
           elevation: 0,
         },
       }}
-      tabBar={() => (
-        <View
-          className="absolute bottom-0 left-0 right-0"
-          pointerEvents="box-none"
-        >
-          <HomeBottomNavigation onAddExpense={showAddExpensePlaceholder} />
-        </View>
-      )}
+      tabBar={() => {
+        if (isTransactionModalOpen) {
+          return null;
+        }
+
+        return (
+          <View
+            className="absolute bottom-0 left-0 right-0"
+            pointerEvents="box-none"
+          >
+            <HomeBottomNavigation
+              onAddExpense={() => router.push("/add-transaction")}
+            />
+          </View>
+        );
+      }}
     >
       <Tabs.Screen name="home" options={{ title: "Home" }} />
     </Tabs>

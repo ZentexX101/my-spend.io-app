@@ -35,6 +35,14 @@ export default function RootLayout() {
             <Stack.Screen name="reset-password" />
             <Stack.Screen name="onboarding" />
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen
+              name="add-transaction"
+              options={{
+                presentation: "transparentModal",
+                animation: "slide_from_bottom",
+                contentStyle: { backgroundColor: "transparent" },
+              }}
+            />
           </Stack>
         </AlertDialogProvider>
       </AuthContextProvider>
