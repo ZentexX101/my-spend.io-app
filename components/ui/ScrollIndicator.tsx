@@ -8,6 +8,7 @@ interface ScrollIndicatorProps {
   viewportHeight: number;
   scrollOffset: number;
   thumbHeight?: number;
+  proportional?: boolean;
   trackStyle?: StyleProp<ViewStyle>;
 }
 
@@ -16,6 +17,7 @@ export default function ScrollIndicator({
   viewportHeight,
   scrollOffset,
   thumbHeight = 40,
+  proportional = false,
   trackStyle,
 }: ScrollIndicatorProps) {
   const [trackHeight, setTrackHeight] = useState(0);
@@ -30,8 +32,16 @@ export default function ScrollIndicator({
   // Clamp progress because native overscroll can produce values outside 0–1.
   const progress = Math.min(1, Math.max(0, scrollOffset / maximumScrollOffset));
 
-  // Keep the thumb inside the measured track, even in a short container.
-  const actualThumbHeight = Math.min(Math.max(thumbHeight, 0), trackHeight);
+  // Proportional mode represents how much of the content is currently visible.
+  // The supplied thumbHeight becomes its minimum size.
+  const requestedThumbHeight = proportional
+    ? Math.max(thumbHeight, trackHeight * (viewportHeight / contentHeight))
+    : thumbHeight;
+
+  const actualThumbHeight = Math.min(
+    Math.max(requestedThumbHeight, 0),
+    trackHeight,
+  );
 
   const thumbTravel = Math.max(trackHeight - actualThumbHeight, 0);
   const thumbTop = progress * thumbTravel;

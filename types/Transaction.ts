@@ -22,3 +22,20 @@ export interface IncomeDraft {
   paymentMethod: string;
   notes: string;
 }
+// Describes local preview icons and future API-backed income categories.
+export type IncomeSourceIconKey =
+  | "salary"
+  | "investments"
+  | "freelance"
+  | "business"
+  | "rental"
+  | "others";
+
+export interface IncomeSourceOption {
+  id: string;
+  name: string;
+  iconKey?: IncomeSourceIconKey;
+  imageUrl?: string;
+  color?: string;
+  insetShadow?: string;
+}
