@@ -9,6 +9,7 @@ interface CommonButtonProps {
   disabledCondition1?: boolean;
   disabledCondition2?: boolean;
   showLoadingIndicator?: boolean;
+  size?: "default" | "compact";
 }
 const CommonButton: React.FC<CommonButtonProps> = ({
   onPressFunc,
@@ -19,6 +20,7 @@ const CommonButton: React.FC<CommonButtonProps> = ({
   showLoadingIndicator = false,
   disabledCondition1,
   disabledCondition2,
+  size = "default",
 }) => {
   const isDisabled = condition || disabledCondition1 || disabledCondition2;
   const renderContent = () => {
@@ -42,14 +44,20 @@ const CommonButton: React.FC<CommonButtonProps> = ({
         onPress={onPressFunc}
         disabled={isDisabled}
         activeOpacity={0.8}
-        className={`rounded-xl py-4 items-center ${
-          isDisabled
-            ? "opacity-50 bg-primaryGreen"
-            : "opacity-100 bg-primaryGreen"
-        }`}
+        className={`items-center justify-center bg-primaryGreen ${
+          size === "compact"
+            ? "min-h-11 rounded-md px-2 py-2"
+            : "rounded-xl py-4"
+        } ${isDisabled ? "opacity-50" : "opacity-100"}`}
       >
         {typeof content === "string" ? (
-          <Text className="text-white text-lg font-PlusJakartaSans-SemiBold">
+          <Text
+            className={`text-white ${
+              size === "compact"
+                ? "font-PlusJakartaSans-medium-500 text-sm"
+                : "font-PlusJakartaSans-SemiBold text-lg"
+            }`}
+          >
             {content}
           </Text>
         ) : (

@@ -1,6 +1,8 @@
 // Collects income details, manages the Source dropdown,
 // and keeps the optional Notes input visible during keyboard changes.
 import CashIcon from "@/assets/icons/transactions/payment-method-cash.svg";
+import CalendarDatePicker from "@/components/ui/CalendarDatePicker";
+import { formatDateOnly } from "@/utils/date";
 import IncomeSourcePicker, {
   IncomeSourceIcon,
 } from "@/components/Transactions/IncomeSourcePicker";
@@ -87,6 +89,12 @@ function SelectField({
     </Pressable>
   );
 }
+type PickerType = "source" | "date";
+
+interface ActivePicker {
+  type: PickerType;
+  anchor: LayoutRectangle;
+}
 
 export default function IncomeDetailsForm({
   draft,
@@ -95,47 +103,53 @@ export default function IncomeDetailsForm({
 }: IncomeDetailsFormProps) {
   const [showNotes, setShowNotes] = useState(false);
   const [viewportHeight, setViewportHeight] = useState(0);
-  const [sourceAnchor, setSourceAnchor] = useState<LayoutRectangle | null>(
-    null,
-  );
+  const [activePicker, setActivePicker] = useState<ActivePicker | null>(null);
 
   const scrollViewRef = useRef<ScrollView>(null);
   const notesFocusedRef = useRef(false);
   const sourceLayoutRef = useRef<LayoutRectangle | null>(null);
+  const dateLayoutRef = useRef<LayoutRectangle | null>(null);
   const scrollOffsetRef = useRef(0);
-  const pendingSourceOpenRef = useRef(false);
+  const pendingPickerRef = useRef<PickerType | null>(null);
 
   const selectedSource = INCOME_SOURCE_OPTIONS.find(
     (source) => source.name === draft.source,
   );
 
-  // Converts the field's content position into its visible body position.
-  const showSourcePicker = useCallback(() => {
-    const layout = sourceLayoutRef.current;
+  // Both pickers use the same coordinate calculation.
+  const showPicker = useCallback((type: PickerType) => {
+    const layout =
+      type === "source" ? sourceLayoutRef.current : dateLayoutRef.current;
+
     if (!layout) return;
 
-    setSourceAnchor({
-      ...layout,
-      y: layout.y - scrollOffsetRef.current,
+    setActivePicker({
+      type,
+      anchor: {
+        ...layout,
+        y: layout.y - scrollOffsetRef.current,
+      },
     });
   }, []);
 
-  const closeSourcePicker = useCallback(() => {
-    setSourceAnchor(null);
+  const closePicker = useCallback(() => {
+    pendingPickerRef.current = null;
+    setActivePicker(null);
   }, []);
 
-  const openSourcePicker = () => {
+  const openPicker = (type: PickerType) => {
+    notesFocusedRef.current = false;
+
     if (Keyboard.isVisible()) {
-      pendingSourceOpenRef.current = true;
-      notesFocusedRef.current = false;
+      pendingPickerRef.current = type;
       Keyboard.dismiss();
       return;
     }
 
-    showSourcePicker();
+    showPicker(type);
   };
 
-  // Repeats scrolling after keyboard/layout events instead of using a timer.
+  // Preserve the existing Notes keyboard handling.
   const revealNotes = useCallback(() => {
     if (!notesFocusedRef.current) return;
 
@@ -151,20 +165,19 @@ export default function IncomeDetailsForm({
     );
 
     const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
-      if (!pendingSourceOpenRef.current) return;
+      const pendingPicker = pendingPickerRef.current;
+      if (!pendingPicker) return;
 
-      pendingSourceOpenRef.current = false;
+      pendingPickerRef.current = null;
 
-      // Position the dropdown after the keyboard begins restoring the form.
-      requestAnimationFrame(showSourcePicker);
+      requestAnimationFrame(() => showPicker(pendingPicker));
     });
 
     return () => {
       showSubscription.remove();
       hideSubscription.remove();
     };
-  }, [revealNotes, showSourcePicker]);
-
+  }, [revealNotes, showPicker]);
   return (
     <View
       className="flex-1"
@@ -178,7 +191,7 @@ export default function IncomeDetailsForm({
         contentContainerClassName="px-5 pb-6"
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        scrollEnabled={sourceAnchor === null}
+        scrollEnabled={activePicker === null}
         scrollEventThrottle={16}
         onScroll={(event) => {
           scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
@@ -207,10 +220,13 @@ export default function IncomeDetailsForm({
 
         <SelectField
           label="Date *"
-          value={draft.date}
+          value={formatDateOnly(draft.date)}
           placeholder="dd-mm-yyyy"
           isDate
-          onPress={() => onSelectField("Date picker")}
+          onLayout={(event) => {
+            dateLayoutRef.current = event.nativeEvent.layout;
+          }}
+          onPress={() => openPicker("date")}
         />
 
         <SelectField
@@ -220,7 +236,7 @@ export default function IncomeDetailsForm({
           onLayout={(event) => {
             sourceLayoutRef.current = event.nativeEvent.layout;
           }}
-          onPress={openSourcePicker}
+          onPress={() => openPicker("source")}
           leadingIcon={
             selectedSource ? (
               <IncomeSourceIcon source={selectedSource} size={16} />
@@ -272,15 +288,25 @@ export default function IncomeDetailsForm({
         )}
       </ScrollView>
 
-      {sourceAnchor && viewportHeight > 0 && (
+      {activePicker?.type === "source" && viewportHeight > 0 && (
         <IncomeSourcePicker
-          anchor={sourceAnchor}
+          anchor={activePicker.anchor}
           viewportHeight={viewportHeight}
           sources={INCOME_SOURCE_OPTIONS}
           mostUsedNames={MOST_USED_INCOME_SOURCE_NAMES}
           selectedName={draft.source}
           onSelect={(source) => onChange("source", source.name)}
-          onClose={closeSourcePicker}
+          onClose={closePicker}
+        />
+      )}
+
+      {activePicker?.type === "date" && viewportHeight > 0 && (
+        <CalendarDatePicker
+          anchor={activePicker.anchor}
+          viewportHeight={viewportHeight}
+          value={draft.date}
+          onApply={(value) => onChange("date", value)}
+          onClose={closePicker}
         />
       )}
     </View>
