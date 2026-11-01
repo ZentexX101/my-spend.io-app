@@ -39,6 +39,7 @@ interface IncomeDetailsFormProps {
   errors: IncomeFormErrors;
   validationAttempt: number;
   onChange: (field: keyof IncomeDraft, value: string) => void;
+  isActive?: boolean;
 }
 
 interface SelectFieldProps {
@@ -120,6 +121,7 @@ export default function IncomeDetailsForm({
   draft,
   errors,
   validationAttempt,
+  isActive = true,
   onChange,
 }: IncomeDetailsFormProps) {
   const [showNotes, setShowNotes] = useState(false);
@@ -167,6 +169,14 @@ export default function IncomeDetailsForm({
     pendingPickerRef.current = null;
     setActivePicker(null);
   }, []);
+
+  useEffect(() => {
+    if (!isActive) {
+      notesFocusedRef.current = false;
+      closePicker();
+    }
+  }, [isActive, closePicker]);
+
   useEffect(() => {
     // Run once per failed Next tap, not whenever an error clears.
     if (validationAttempt === handledValidationAttemptRef.current) return;

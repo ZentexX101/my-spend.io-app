@@ -11,10 +11,7 @@ import type {
   IncomeFormErrors,
   TransactionType,
 } from "@/types/Transaction";
-import {
-  INITIAL_EXPENSE_DRAFT,
-  INITIAL_INCOME_DRAFT,
-} from "@/utils/constants/transaction";
+import { INITIAL_EXPENSE_DRAFT } from "@/utils/constants/transaction";
 import { useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,11 +19,23 @@ import { validateIncomeDraft } from "@/utils/validators/incomeValidator";
 
 interface AddTransactionSheetProps {
   availableHeight: number;
+  selectedType: TransactionType;
+  incomeDraft: IncomeDraft;
+  isReviewOpen: boolean;
+  onSelectType: (type: TransactionType) => void;
+  onChangeIncome: (field: keyof IncomeDraft, value: string) => void;
+  onReviewIncome: () => void;
   onClose: () => void;
 }
 
 export const AddTransactionSheet = ({
   availableHeight,
+  selectedType,
+  incomeDraft,
+  isReviewOpen,
+  onSelectType,
+  onChangeIncome,
+  onReviewIncome,
   onClose,
 }: AddTransactionSheetProps) => {
   const { top, bottom } = useSafeAreaInsets();
@@ -43,12 +52,9 @@ export const AddTransactionSheet = ({
     Math.max(visibleHeight - top - 8, 0),
   );
 
-  const [selectedType, setSelectedType] = useState<TransactionType>("expense");
   const [expenseDraft, setExpenseDraft] = useState<ExpenseDraft>(
     INITIAL_EXPENSE_DRAFT,
   );
-  const [incomeDraft, setIncomeDraft] =
-    useState<IncomeDraft>(INITIAL_INCOME_DRAFT);
 
   const [incomeErrors, setIncomeErrors] = useState<IncomeFormErrors>({});
   const [incomeValidationAttempt, setIncomeValidationAttempt] = useState(0);
@@ -61,12 +67,8 @@ export const AddTransactionSheet = ({
   };
 
   const updateIncomeField = (field: keyof IncomeDraft, value: string) => {
-    setIncomeDraft((currentDraft) => ({
-      ...currentDraft,
-      [field]: value,
-    }));
+    onChangeIncome(field, value);
 
-    // Match onboarding: clear only the field the user is correcting.
     if (field === "amount" || field === "date" || field === "source") {
       setIncomeErrors((currentErrors) => ({
         ...currentErrors,
@@ -101,11 +103,7 @@ export const AddTransactionSheet = ({
         return;
       }
 
-      // Temporary until the full-page review checkpoint is connected.
-      showInfo(
-        "Income details are valid. The review page will be connected next.",
-        "Ready to review",
-      );
+      onReviewIncome();
       return;
     }
 
@@ -134,7 +132,7 @@ export const AddTransactionSheet = ({
       <View style={{ height: 36, marginTop: 16 }}>
         <TransactionTypeTabs
           selectedType={selectedType}
-          onSelectType={setSelectedType}
+          onSelectType={onSelectType}
         />
       </View>
 
@@ -152,6 +150,7 @@ export const AddTransactionSheet = ({
             draft={incomeDraft}
             errors={incomeErrors}
             validationAttempt={incomeValidationAttempt}
+            isActive={!isReviewOpen}
             onChange={updateIncomeField}
           />
         ) : null}

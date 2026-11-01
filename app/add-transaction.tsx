@@ -1,5 +1,10 @@
-// Presents Add Transaction and reserves any space covered by the keyboard.
+// Coordinates the transaction sheet, shared Income draft, and full-page review.
 import { AddTransactionSheet } from "@/components/Transactions/AddTransactionSheet";
+import IncomeReview from "@/components/Transactions/IncomeReview";
+import { useAlertDialog } from "@/hooks/useAlertDialog";
+import type { IncomeDraft, TransactionType } from "@/types/Transaction";
+import { INITIAL_INCOME_DRAFT } from "@/utils/constants/transaction";
+import { usePreventRemove } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -15,14 +20,39 @@ const KEYBOARD_CLEARANCE = 12;
 
 export default function AddTransactionModal() {
   const router = useRouter();
+  const { showInfo } = useAlertDialog();
 
   const containerRef = useRef<View>(null);
   const keyboardTopRef = useRef<number | null>(null);
 
   const [keyboardOverlap, setKeyboardOverlap] = useState(0);
   const [availableHeight, setAvailableHeight] = useState(0);
+  const [selectedType, setSelectedType] = useState<TransactionType>("expense");
+  const [incomeDraft, setIncomeDraft] =
+    useState<IncomeDraft>(INITIAL_INCOME_DRAFT);
+  const [isReviewOpen, setIsReviewOpen] = useState(false);
+
+  const returnToIncome = useCallback(() => {
+    setSelectedType("income");
+    setIsReviewOpen(false);
+  }, []);
+
+  // Back from Review restores the form instead of removing this route.
+  usePreventRemove(isReviewOpen, returnToIncome);
+
+  const updateIncomeField = (field: keyof IncomeDraft, value: string) => {
+    setIncomeDraft((currentDraft) => ({
+      ...currentDraft,
+      [field]: value,
+    }));
+  };
 
   const updateKeyboardOverlap = useCallback(() => {
+    if (isReviewOpen) {
+      setKeyboardOverlap(0);
+      return;
+    }
+
     containerRef.current?.measureInWindow((_x, y, _width, height) => {
       const keyboardTop = keyboardTopRef.current;
 
@@ -31,15 +61,13 @@ export default function AddTransactionModal() {
         return;
       }
 
-      // Subtract only the portion actually covered by the keyboard.
-      // If Android already resized the container, this becomes zero.
+      // Avoid double-counting space Android already removed through resize.
       const containerBottom = y + height;
-      // Leave a small gap between the sheet and the keyboard.
       setKeyboardOverlap(
         Math.max(0, containerBottom - keyboardTop) + KEYBOARD_CLEARANCE,
       );
     });
-  }, []);
+  }, [isReviewOpen]);
 
   useEffect(() => {
     const handleKeyboardFrame = (event: KeyboardEvent) => {
@@ -57,7 +85,6 @@ export default function AddTransactionModal() {
       setKeyboardOverlap(0);
     });
 
-    // iOS can change the keyboard frame before its final show event.
     const frameSubscription =
       Platform.OS === "ios"
         ? Keyboard.addListener("keyboardWillChangeFrame", handleKeyboardFrame)
@@ -75,6 +102,26 @@ export default function AddTransactionModal() {
     router.back();
   };
 
+  const openIncomeReview = () => {
+    Keyboard.dismiss();
+    keyboardTopRef.current = null;
+    setKeyboardOverlap(0);
+    setIsReviewOpen(true);
+  };
+
+  const openExpenseForm = () => {
+    setSelectedType("expense");
+    setIsReviewOpen(false);
+  };
+
+  const handleIncomeSubmit = () => {
+    // No API request, draft reset, or false success message at this checkpoint.
+    showInfo(
+      "This is a local preview. Saving Income will be connected later.",
+      "Submission not connected",
+    );
+  };
+
   return (
     <View
       ref={containerRef}
@@ -82,28 +129,54 @@ export default function AddTransactionModal() {
       className="flex-1"
       onLayout={updateKeyboardOverlap}
       style={{
-        backgroundColor: BACKDROP_COLOR,
-        paddingBottom: keyboardOverlap,
+        backgroundColor: isReviewOpen ? "white" : BACKDROP_COLOR,
+        paddingBottom: isReviewOpen ? 0 : keyboardOverlap,
       }}
     >
-      <Pressable
-        className="absolute inset-0"
-        accessibilityRole="button"
-        accessibilityLabel="Close add transaction"
-        onPress={closeModal}
-      />
+      {!isReviewOpen && (
+        <Pressable
+          className="absolute inset-0"
+          accessibilityRole="button"
+          accessibilityLabel="Close add transaction"
+          onPress={closeModal}
+        />
+      )}
 
+      {/* Keep form state mounted, but inaccessible while Review is visible. */}
       <View
         className="flex-1 justify-end"
+        pointerEvents={isReviewOpen ? "none" : "auto"}
+        accessibilityElementsHidden={isReviewOpen}
+        importantForAccessibility={
+          isReviewOpen ? "no-hide-descendants" : "auto"
+        }
+        style={{ opacity: isReviewOpen ? 0 : 1 }}
         onLayout={(event) => {
           setAvailableHeight(event.nativeEvent.layout.height);
         }}
       >
         <AddTransactionSheet
           availableHeight={availableHeight}
+          selectedType={selectedType}
+          incomeDraft={incomeDraft}
+          isReviewOpen={isReviewOpen}
+          onSelectType={setSelectedType}
+          onChangeIncome={updateIncomeField}
+          onReviewIncome={openIncomeReview}
           onClose={closeModal}
         />
       </View>
+
+      {isReviewOpen && (
+        <View className="absolute inset-0 bg-white">
+          <IncomeReview
+            draft={incomeDraft}
+            onBack={returnToIncome}
+            onSubmit={handleIncomeSubmit}
+            onAddExpense={openExpenseForm}
+          />
+        </View>
+      )}
     </View>
   );
 }
