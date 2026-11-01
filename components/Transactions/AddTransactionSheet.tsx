@@ -128,11 +128,7 @@ export const AddTransactionSheet = ({
         ) : null}
 
         {selectedType === "income" ? (
-          <IncomeDetailsForm
-            draft={incomeDraft}
-            onChange={updateIncomeField}
-            onSelectField={showTemporarySelector}
-          />
+          <IncomeDetailsForm draft={incomeDraft} onChange={updateIncomeField} />
         ) : null}
 
         {!isImplementedType ? (

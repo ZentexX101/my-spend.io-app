@@ -1,6 +1,8 @@
-// Collects income details, manages the Source dropdown,
+// Collects income details, manages anchored pickers,
 // and keeps the optional Notes input visible during keyboard changes.
-import CashIcon from "@/assets/icons/transactions/payment-method-cash.svg";
+import PaymentMethodPicker, {
+  PaymentMethodIcon,
+} from "@/components/Transactions/PaymentMethodPicker";
 import CalendarDatePicker from "@/components/ui/CalendarDatePicker";
 import { formatDateOnly } from "@/utils/date";
 import IncomeSourcePicker, {
@@ -10,6 +12,7 @@ import type { IncomeDraft } from "@/types/Transaction";
 import {
   INCOME_SOURCE_OPTIONS,
   MOST_USED_INCOME_SOURCE_NAMES,
+  PAYMENT_METHOD_OPTIONS,
 } from "@/utils/constants/transaction";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import {
@@ -33,7 +36,6 @@ import {
 interface IncomeDetailsFormProps {
   draft: IncomeDraft;
   onChange: (field: keyof IncomeDraft, value: string) => void;
-  onSelectField: (fieldLabel: string) => void;
 }
 
 interface SelectFieldProps {
@@ -89,7 +91,7 @@ function SelectField({
     </Pressable>
   );
 }
-type PickerType = "source" | "date";
+type PickerType = "source" | "date" | "payment";
 
 interface ActivePicker {
   type: PickerType;
@@ -99,7 +101,6 @@ interface ActivePicker {
 export default function IncomeDetailsForm({
   draft,
   onChange,
-  onSelectField,
 }: IncomeDetailsFormProps) {
   const [showNotes, setShowNotes] = useState(false);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -109,17 +110,25 @@ export default function IncomeDetailsForm({
   const notesFocusedRef = useRef(false);
   const sourceLayoutRef = useRef<LayoutRectangle | null>(null);
   const dateLayoutRef = useRef<LayoutRectangle | null>(null);
+  const paymentLayoutRef = useRef<LayoutRectangle | null>(null);
   const scrollOffsetRef = useRef(0);
   const pendingPickerRef = useRef<PickerType | null>(null);
 
   const selectedSource = INCOME_SOURCE_OPTIONS.find(
     (source) => source.name === draft.source,
   );
+  const selectedPaymentMethod = PAYMENT_METHOD_OPTIONS.find(
+    (method) => method.name === draft.paymentMethod,
+  );
 
-  // Both pickers use the same coordinate calculation.
+  // Convert each field's content position into the visible form coordinates.
   const showPicker = useCallback((type: PickerType) => {
-    const layout =
-      type === "source" ? sourceLayoutRef.current : dateLayoutRef.current;
+    const layouts = {
+      source: sourceLayoutRef.current,
+      date: dateLayoutRef.current,
+      payment: paymentLayoutRef.current,
+    };
+    const layout = layouts[type];
 
     if (!layout) return;
 
@@ -248,8 +257,15 @@ export default function IncomeDetailsForm({
           label="Payment Method"
           value={draft.paymentMethod}
           placeholder="Select payment method"
-          onPress={() => onSelectField("Payment method selector")}
-          leadingIcon={<CashIcon />}
+          onLayout={(event) => {
+            paymentLayoutRef.current = event.nativeEvent.layout;
+          }}
+          onPress={() => openPicker("payment")}
+          leadingIcon={
+            selectedPaymentMethod ? (
+              <PaymentMethodIcon method={selectedPaymentMethod} />
+            ) : undefined
+          }
         />
 
         <Pressable
@@ -306,6 +322,16 @@ export default function IncomeDetailsForm({
           viewportHeight={viewportHeight}
           value={draft.date}
           onApply={(value) => onChange("date", value)}
+          onClose={closePicker}
+        />
+      )}
+      {activePicker?.type === "payment" && viewportHeight > 0 && (
+        <PaymentMethodPicker
+          anchor={activePicker.anchor}
+          viewportHeight={viewportHeight}
+          methods={PAYMENT_METHOD_OPTIONS}
+          selectedName={draft.paymentMethod}
+          onSelect={(method) => onChange("paymentMethod", method.name)}
           onClose={closePicker}
         />
       )}

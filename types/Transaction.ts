@@ -39,3 +39,18 @@ export interface IncomeSourceOption {
   color?: string;
   insetShadow?: string;
 }
+
+// Separates local preview artwork from future backend image URLs.
+export type PaymentMethodIconKey =
+  | "bank"
+  | "cash"
+  | "credit-card"
+  | "debit-card"
+  | "cryptocurrency";
+
+export interface PaymentMethodOption {
+  id: string;
+  name: string;
+  iconKey?: PaymentMethodIconKey;
+  imageUrl?: string;
+}

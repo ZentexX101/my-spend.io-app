@@ -1,0 +1,11 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="credit-card-1 1">
+<path id="Vector" d="M0.833333 4.79167C0.833333 3.52602 1.85935 2.5 3.125 2.5H16.4583C17.724 2.5 18.75 3.52602 18.75 4.79167V6.66667H0.833333V4.79167ZM0.833333 7.91667H18.75V14.7917C18.75 16.0573 17.724 17.0833 16.4583 17.0833H3.125C1.85935 17.0833 0.833333 16.0573 0.833333 14.7917V7.91667ZM8.125 12.5C7.77983 12.5 7.5 12.7798 7.5 13.125C7.5 13.4702 7.77983 13.75 8.125 13.75H9.375C9.72017 13.75 10 13.4702 10 13.125C10 12.7798 9.72017 12.5 9.375 12.5H8.125ZM11.875 12.5C11.5298 12.5 11.25 12.7798 11.25 13.125C11.25 13.4702 11.5298 13.75 11.875 13.75H14.7917C15.1368 13.75 15.4167 13.4702 15.4167 13.125C15.4167 12.7798 15.1368 12.5 14.7917 12.5H11.875Z" fill-rule="evenodd" clip-rule="evenodd" fill="url(#paint0_linear_0_39)"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_39" x1="9.79167" y1="2.5" x2="9.79167" y2="17.0833" gradientUnits="userSpaceOnUse">
+<stop stop-color="#3CC78F"/>
+<stop offset="1" stop-color="#199F61"/>
+</linearGradient>
+</defs>
+</svg>

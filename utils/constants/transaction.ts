@@ -2,6 +2,7 @@
 import type {
   IncomeDraft,
   IncomeSourceOption,
+  PaymentMethodOption,
   TransactionType,
 } from "@/types/Transaction";
 export const TRANSACTION_TYPES: {
@@ -81,3 +82,16 @@ export const INCOME_SOURCE_OPTIONS: IncomeSourceOption[] = [
 
 // Salary is a fixed preview shortcut, not a calculated usage ranking.
 export const MOST_USED_INCOME_SOURCE_NAMES = ["Salary"];
+
+// Local preview options; the picker accepts the same shape from an API later.
+export const PAYMENT_METHOD_OPTIONS: PaymentMethodOption[] = [
+  { id: "bank", name: "Bank", iconKey: "bank" },
+  { id: "cash", name: "Cash", iconKey: "cash" },
+  { id: "credit-card", name: "Credit Card", iconKey: "credit-card" },
+  { id: "debit-card", name: "Debit Card", iconKey: "debit-card" },
+  {
+    id: "cryptocurrency",
+    name: "Cryptocurrency",
+    iconKey: "cryptocurrency",
+  },
+];
