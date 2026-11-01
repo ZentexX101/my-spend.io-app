@@ -8,6 +8,7 @@ import { useAlertDialog } from "@/hooks/useAlertDialog";
 import type {
   ExpenseDraft,
   IncomeDraft,
+  IncomeFormErrors,
   TransactionType,
 } from "@/types/Transaction";
 import {
@@ -17,6 +18,7 @@ import {
 import { useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { validateIncomeDraft } from "@/utils/validators/incomeValidator";
 
 interface AddTransactionSheetProps {
   availableHeight: number;
@@ -48,6 +50,9 @@ export const AddTransactionSheet = ({
   const [incomeDraft, setIncomeDraft] =
     useState<IncomeDraft>(INITIAL_INCOME_DRAFT);
 
+  const [incomeErrors, setIncomeErrors] = useState<IncomeFormErrors>({});
+  const [incomeValidationAttempt, setIncomeValidationAttempt] = useState(0);
+
   const updateExpenseField = (field: keyof ExpenseDraft, value: string) => {
     setExpenseDraft((currentDraft) => ({
       ...currentDraft,
@@ -60,6 +65,14 @@ export const AddTransactionSheet = ({
       ...currentDraft,
       [field]: value,
     }));
+
+    // Match onboarding: clear only the field the user is correcting.
+    if (field === "amount" || field === "date" || field === "source") {
+      setIncomeErrors((currentErrors) => ({
+        ...currentErrors,
+        [field]: undefined,
+      }));
+    }
   };
 
   const canContinueExpense =
@@ -67,18 +80,10 @@ export const AddTransactionSheet = ({
     Number(expenseDraft.amount) > 0 &&
     expenseDraft.category.trim().length > 0;
 
-  const canContinueIncome =
-    Number(incomeDraft.amount) > 0 &&
-    incomeDraft.date.trim().length > 0 &&
-    incomeDraft.source.trim().length > 0;
-
+  // Income validates on Next; the unfinished Expense flow remains unchanged.
   const canContinue =
-    selectedType === "expense"
-      ? canContinueExpense
-      : selectedType === "income"
-        ? canContinueIncome
-        : false;
-
+    selectedType === "income" ||
+    (selectedType === "expense" && canContinueExpense);
   const showTemporarySelector = (fieldLabel: string) => {
     showInfo(
       `${fieldLabel} will be connected in the next step.`,
@@ -87,11 +92,26 @@ export const AddTransactionSheet = ({
   };
 
   const handleNext = () => {
-    const transactionLabel = selectedType === "income" ? "Income" : "Expense";
+    if (selectedType === "income") {
+      const errors = validateIncomeDraft(incomeDraft);
+      setIncomeErrors(errors);
+
+      if (Object.keys(errors).length > 0) {
+        setIncomeValidationAttempt((attempt) => attempt + 1);
+        return;
+      }
+
+      // Temporary until the full-page review checkpoint is connected.
+      showInfo(
+        "Income details are valid. The review page will be connected next.",
+        "Ready to review",
+      );
+      return;
+    }
 
     showInfo(
-      `${transactionLabel} review will be connected in the next step.`,
-      `${transactionLabel} draft saved`,
+      "Expense review will be connected in the next step.",
+      "Coming next",
     );
   };
 
@@ -128,7 +148,12 @@ export const AddTransactionSheet = ({
         ) : null}
 
         {selectedType === "income" ? (
-          <IncomeDetailsForm draft={incomeDraft} onChange={updateIncomeField} />
+          <IncomeDetailsForm
+            draft={incomeDraft}
+            errors={incomeErrors}
+            validationAttempt={incomeValidationAttempt}
+            onChange={updateIncomeField}
+          />
         ) : null}
 
         {!isImplementedType ? (

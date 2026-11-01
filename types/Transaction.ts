@@ -54,3 +54,8 @@ export interface PaymentMethodOption {
   iconKey?: PaymentMethodIconKey;
   imageUrl?: string;
 }
+
+// Field-level validation messages; fields without errors are omitted.
+export type IncomeFormErrors = Partial<
+  Record<"amount" | "date" | "source", string>
+>;

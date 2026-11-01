@@ -14,6 +14,7 @@ module.exports = {
         inputFieldBorder: "#ECECEC",
         dividerLine: "#C8C8C8",
         lightPrimaryGreen: "#EAFFF5",
+        validationError: "#EF4444",
       },
       fontFamily: {
         "HelveticaNeue-Bold": ["HelveticaNeue-Bold"],

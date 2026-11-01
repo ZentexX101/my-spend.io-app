@@ -8,13 +8,14 @@ import { formatDateOnly } from "@/utils/date";
 import IncomeSourcePicker, {
   IncomeSourceIcon,
 } from "@/components/Transactions/IncomeSourcePicker";
-import type { IncomeDraft } from "@/types/Transaction";
+import type { IncomeDraft, IncomeFormErrors } from "@/types/Transaction";
 import {
   INCOME_SOURCE_OPTIONS,
   MOST_USED_INCOME_SOURCE_NAMES,
   PAYMENT_METHOD_OPTIONS,
 } from "@/utils/constants/transaction";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import FieldError from "@/components/ui/FieldError";
 import {
   useCallback,
   useEffect,
@@ -35,6 +36,8 @@ import {
 
 interface IncomeDetailsFormProps {
   draft: IncomeDraft;
+  errors: IncomeFormErrors;
+  validationAttempt: number;
   onChange: (field: keyof IncomeDraft, value: string) => void;
 }
 
@@ -46,6 +49,7 @@ interface SelectFieldProps {
   isDate?: boolean;
   onPress: () => void;
   onLayout?: (event: LayoutChangeEvent) => void;
+  errorMessage?: string;
 }
 
 function SelectField({
@@ -56,39 +60,53 @@ function SelectField({
   isDate = false,
   onPress,
   onLayout,
+  errorMessage,
 }: SelectFieldProps) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      className="mb-3 min-h-[60px] flex-row items-center rounded border border-inputFieldBorder bg-inputField px-2 py-3"
-      onPress={onPress}
-      onLayout={onLayout}
-    >
-      <View className="flex-1">
-        <Text className="mb-1 font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
-          {label}
-        </Text>
-
-        <View className="flex-row items-center gap-1">
-          {leadingIcon}
-
+    <>
+      {/* No wrapper: field coordinates stay relative to the form content. */}
+      <Pressable
+        accessibilityRole="button"
+        className={`min-h-[60px] flex-row items-center rounded border bg-inputField px-2 py-3 ${
+          errorMessage
+            ? "border-validationError"
+            : "mb-3 border-inputFieldBorder"
+        }`}
+        onPress={onPress}
+        onLayout={onLayout}
+      >
+        <View className="flex-1">
           <Text
-            className={`flex-1 font-PlusJakartaSans-Regular text-sm ${
-              value || isDate ? "text-primaryBlack" : "text-primaryGray"
+            className={`mb-1 font-PlusJakartaSans-Regular text-[10px] ${
+              errorMessage ? "text-validationError" : "text-primaryGray"
             }`}
-            numberOfLines={1}
           >
-            {value || placeholder}
+            {label}
           </Text>
-        </View>
-      </View>
 
-      <MaterialCommunityIcons
-        name={isDate ? "calendar-month-outline" : "chevron-down"}
-        size={isDate ? 16 : 14}
-        color="#545454"
-      />
-    </Pressable>
+          <View className="flex-row items-center gap-1">
+            {leadingIcon}
+
+            <Text
+              className={`flex-1 font-PlusJakartaSans-Regular text-sm ${
+                value || isDate ? "text-primaryBlack" : "text-primaryGray"
+              }`}
+              numberOfLines={1}
+            >
+              {value || placeholder}
+            </Text>
+          </View>
+        </View>
+
+        <MaterialCommunityIcons
+          name={isDate ? "calendar-month-outline" : "chevron-down"}
+          size={isDate ? 16 : 14}
+          color="#545454"
+        />
+      </Pressable>
+
+      <FieldError message={errorMessage} />
+    </>
   );
 }
 type PickerType = "source" | "date" | "payment";
@@ -100,6 +118,8 @@ interface ActivePicker {
 
 export default function IncomeDetailsForm({
   draft,
+  errors,
+  validationAttempt,
   onChange,
 }: IncomeDetailsFormProps) {
   const [showNotes, setShowNotes] = useState(false);
@@ -113,6 +133,8 @@ export default function IncomeDetailsForm({
   const paymentLayoutRef = useRef<LayoutRectangle | null>(null);
   const scrollOffsetRef = useRef(0);
   const pendingPickerRef = useRef<PickerType | null>(null);
+  const amountLayoutRef = useRef<LayoutRectangle | null>(null);
+  const handledValidationAttemptRef = useRef(0);
 
   const selectedSource = INCOME_SOURCE_OPTIONS.find(
     (source) => source.name === draft.source,
@@ -145,6 +167,35 @@ export default function IncomeDetailsForm({
     pendingPickerRef.current = null;
     setActivePicker(null);
   }, []);
+  useEffect(() => {
+    // Run once per failed Next tap, not whenever an error clears.
+    if (validationAttempt === handledValidationAttemptRef.current) return;
+    handledValidationAttemptRef.current = validationAttempt;
+
+    notesFocusedRef.current = false;
+    closePicker();
+    Keyboard.dismiss();
+
+    // Wait for inline error messages to participate in layout.
+    const frame = requestAnimationFrame(() => {
+      const firstInvalidLayout = errors.amount
+        ? amountLayoutRef.current
+        : errors.date
+          ? dateLayoutRef.current
+          : errors.source
+            ? sourceLayoutRef.current
+            : null;
+
+      if (firstInvalidLayout) {
+        scrollViewRef.current?.scrollTo({
+          y: Math.max(0, firstInvalidLayout.y - 8),
+          animated: false,
+        });
+      }
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [validationAttempt, errors, closePicker]);
 
   const openPicker = (type: PickerType) => {
     notesFocusedRef.current = false;
@@ -212,12 +263,26 @@ export default function IncomeDetailsForm({
           Income Details
         </Text>
 
-        <View className="mb-3 min-h-[60px] rounded border border-inputFieldBorder bg-inputField px-2 py-3">
-          <Text className="mb-1 font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
+        <View
+          onLayout={(event) => {
+            amountLayoutRef.current = event.nativeEvent.layout;
+          }}
+          className={`min-h-[60px] rounded border bg-inputField px-2 py-3 ${
+            errors.amount
+              ? "border-validationError"
+              : "mb-3 border-inputFieldBorder"
+          }`}
+        >
+          <Text
+            className={`mb-1 font-PlusJakartaSans-Regular text-[10px] ${
+              errors.amount ? "text-validationError" : "text-primaryGray"
+            }`}
+          >
             Amount *
           </Text>
 
           <TextInput
+            accessibilityLabel="Income amount"
             className="p-0 font-PlusJakartaSans-Regular text-sm text-primaryBlack"
             keyboardType="decimal-pad"
             placeholder="$0"
@@ -226,6 +291,8 @@ export default function IncomeDetailsForm({
             onChangeText={(value) => onChange("amount", value)}
           />
         </View>
+
+        <FieldError message={errors.amount} />
 
         <SelectField
           label="Date *"
@@ -236,6 +303,7 @@ export default function IncomeDetailsForm({
             dateLayoutRef.current = event.nativeEvent.layout;
           }}
           onPress={() => openPicker("date")}
+          errorMessage={errors.date}
         />
 
         <SelectField
@@ -251,6 +319,7 @@ export default function IncomeDetailsForm({
               <IncomeSourceIcon source={selectedSource} size={16} />
             ) : undefined
           }
+          errorMessage={errors.source}
         />
 
         <SelectField
