@@ -20,8 +20,7 @@ const KEYBOARD_CLEARANCE = 12;
 
 export default function AddTransactionModal() {
   const router = useRouter();
-  const { showInfo } = useAlertDialog();
-
+  const { showAlert, showInfo } = useAlertDialog();
   const containerRef = useRef<View>(null);
   const keyboardTopRef = useRef<number | null>(null);
 
@@ -115,11 +114,20 @@ export default function AddTransactionModal() {
   };
 
   const handleIncomeSubmit = () => {
-    // No API request, draft reset, or false success message at this checkpoint.
-    showInfo(
-      "This is a local preview. Saving Income will be connected later.",
-      "Submission not connected",
-    );
+    // Preview only: replace this trigger with API onSuccess during integration.
+    showAlert({
+      type: "success",
+      presentation: "animated-success",
+      title: "Income Added Successfully",
+      message: "Preview only — nothing saved.",
+      confirmText: "View Incomes",
+      onConfirm: () => {
+        showInfo(
+          "The Income list will be connected in the next checkpoint.",
+          "Coming next",
+        );
+      },
+    });
   };
 
   return (

@@ -1,13 +1,18 @@
+import SuccessDialogContent from "@/components/ui/SuccessDialogContent";
 import { MaterialIcons } from "@expo/vector-icons";
 import {
   ActivityIndicator,
   Modal,
+  ScrollView,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export type AlertType = "error" | "success" | "warning" | "info";
+export type AlertPresentation = "default" | "animated-success";
 
 //AlertDialog component's props types
 export interface AlertDialogProps {
@@ -22,6 +27,7 @@ export interface AlertDialogProps {
   onCancel?: () => void;
   showCancel?: boolean;
   loading?: boolean;
+  presentation?: AlertPresentation;
 }
 
 // a object to controll the style of each alertType
@@ -65,37 +71,87 @@ export const AlertDialog = ({
   onCancel,
   showCancel = false,
   loading = false,
+  presentation = "default",
 }: AlertDialogProps) => {
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+
   const config = alertConfig[type];
   const displayTitle = title || defaultTitles[type];
+
+  // Keep two-action confirmations and other alert types on the existing layout.
+  const isAnimatedSuccess =
+    type === "success" && presentation === "animated-success" && !showCancel;
+
+  const maxCardHeight = Math.max(0, height - insets.top - insets.bottom - 48);
+
   if (!visible) return null;
+
   return (
-    // Alert Modal
     <Modal
       visible={visible}
       transparent
       animationType="fade"
       onRequestClose={onClose}
       statusBarTranslucent
+      presentationStyle="overFullScreen"
     >
-      <View className="flex-1 bg-black/50 items-center justify-center px-6">
-        <View className="w-full max-w-sm bg-white rounded-2xl overflow-hidden shadow-xl">
-          {/*header component */}
-          <AlertHeader title={displayTitle} config={config} />
+      <View
+        className={`flex-1 items-center justify-center bg-black/50 ${
+          isAnimatedSuccess ? "px-5" : "px-6"
+        }`}
+        style={
+          isAnimatedSuccess
+            ? {
+                paddingTop: insets.top + 24,
+                paddingBottom: insets.bottom + 24,
+              }
+            : undefined
+        }
+      >
+        <View
+          key={
+            isAnimatedSuccess ? "animated-success-card" : "default-alert-card"
+          }
+          className={`w-full overflow-hidden bg-white shadow-xl ${
+            isAnimatedSuccess
+              ? "max-w-[320px] rounded-xl border border-inputFieldBorder"
+              : "max-w-sm rounded-2xl"
+          }`}
+          style={isAnimatedSuccess ? { maxHeight: maxCardHeight } : undefined}
+        >
+          {isAnimatedSuccess ? (
+            <ScrollView
+              style={{ flexGrow: 0 }}
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+            >
+              <SuccessDialogContent
+                title={displayTitle}
+                message={message}
+                confirmText={confirmText}
+                loading={loading}
+                onClose={onClose}
+                onConfirm={onConfirm || onClose}
+              />
+            </ScrollView>
+          ) : (
+            <>
+              <AlertHeader title={displayTitle} config={config} />
 
-          {/* alert body */}
-          <AlertBody message={message} />
+              <AlertBody message={message} />
 
-          {/* Button Component */}
-          <AlertButtons
-            showCancel={showCancel}
-            loading={loading}
-            config={config}
-            cancelText={cancelText}
-            confirmText={confirmText}
-            onCancel={onCancel || onClose}
-            onConfirm={onConfirm || onClose}
-          />
+              <AlertButtons
+                showCancel={showCancel}
+                loading={loading}
+                config={config}
+                cancelText={cancelText}
+                confirmText={confirmText}
+                onCancel={onCancel || onClose}
+                onConfirm={onConfirm || onClose}
+              />
+            </>
+          )}
         </View>
       </View>
     </Modal>

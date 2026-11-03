@@ -1,4 +1,8 @@
-import { AlertDialog, AlertType } from "@/components/ui/AlertDialog";
+import {
+  AlertDialog,
+  type AlertPresentation,
+  type AlertType,
+} from "@/components/ui/AlertDialog";
 import { createContext, useCallback, useMemo, useState } from "react";
 
 interface AlertOptions {
@@ -10,6 +14,7 @@ interface AlertOptions {
   onConfirm?: () => void;
   onCancel?: () => void;
   showCancel?: boolean;
+  presentation?: AlertPresentation;
 }
 
 export interface AlertDialogContextType {
@@ -39,6 +44,7 @@ const initialOptions: AlertOptions = {
   onCancel: undefined,
   onConfirm: undefined,
   showCancel: false,
+  presentation: "default",
 };
 
 //context provider
@@ -105,16 +111,17 @@ export const AlertDialogProvider = ({
     setOptions(initialOptions);
   }, []);
 
-  //handle confirm function (confirm button function)
+  // Close the current alert before its action opens another dialog.
   const handleConfirm = useCallback(() => {
-    if (options.onConfirm) options.onConfirm();
+    const callback = options.onConfirm;
     hideAlert();
+    callback?.();
   }, [options.onConfirm, hideAlert]);
 
-  //handle cancel funtion
   const handleCancel = useCallback(() => {
-    if (options.onCancel) options.onCancel();
+    const callback = options.onCancel;
     hideAlert();
+    callback?.();
   }, [options.onCancel, hideAlert]);
 
   const value: AlertDialogContextType = useMemo(
@@ -152,6 +159,7 @@ export const AlertDialogProvider = ({
         onConfirm={handleConfirm}
         onCancel={handleCancel}
         showCancel={options.showCancel}
+        presentation={options.presentation}
       />
     </AlertDialogContext.Provider>
   );

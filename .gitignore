@@ -44,3 +44,6 @@ app-example
 /android
 
 LOCAL_TODO.md
+
+# Local mentoring workflow reference
+/WORKFLOW_RULES.md
