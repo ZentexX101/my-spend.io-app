@@ -15,6 +15,10 @@ module.exports = {
         dividerLine: "#C8C8C8",
         lightPrimaryGreen: "#EAFFF5",
         validationError: "#EF4444",
+        incomeTotalBackground: "#F0FFDE",
+        incomeTotalText: "#69B700",
+        incomeAverageBackground: "#E5F9FF",
+        incomeAverageText: "#16A7D9",
       },
       fontFamily: {
         "HelveticaNeue-Bold": ["HelveticaNeue-Bold"],

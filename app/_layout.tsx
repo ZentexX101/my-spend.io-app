@@ -5,9 +5,12 @@ import { QueryProvider } from "@/providers/QueryProvider";
 import { useFonts } from "expo-font";
 import { SplashScreen, Stack } from "expo-router";
 import { useEffect } from "react";
+import { useReducedMotion } from "react-native-reanimated";
 
 SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
+  const reduceMotion = useReducedMotion();
+
   // importing fonts
   const [fontsLoaded] = useFonts({
     "PlusJakartaSans-Regular": require("@/assets/fonts/PlusJakartaSans-Regular.ttf"),
@@ -35,6 +38,14 @@ export default function RootLayout() {
             <Stack.Screen name="reset-password" />
             <Stack.Screen name="onboarding" />
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen
+              name="income"
+              options={{
+                animation: reduceMotion ? "none" : "fade",
+                animationDuration: 250,
+                contentStyle: { backgroundColor: "white" },
+              }}
+            />
             <Stack.Screen
               name="add-transaction"
               options={{

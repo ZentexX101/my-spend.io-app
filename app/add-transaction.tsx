@@ -5,7 +5,12 @@ import { useAlertDialog } from "@/hooks/useAlertDialog";
 import type { IncomeDraft, TransactionType } from "@/types/Transaction";
 import { INITIAL_INCOME_DRAFT } from "@/utils/constants/transaction";
 import { usePreventRemove } from "@react-navigation/native";
-import { useRouter } from "expo-router";
+import {
+  useLocalSearchParams,
+  useNavigation,
+  useRouter,
+  Stack,
+} from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Keyboard,
@@ -20,13 +25,20 @@ const KEYBOARD_CLEARANCE = 12;
 
 export default function AddTransactionModal() {
   const router = useRouter();
-  const { showAlert, showInfo } = useAlertDialog();
+  const navigation = useNavigation();
+  const isOpeningIncomesRef = useRef(false);
+  const { initialType } = useLocalSearchParams<{
+    initialType?: string;
+  }>();
+  const { showAlert } = useAlertDialog();
   const containerRef = useRef<View>(null);
   const keyboardTopRef = useRef<number | null>(null);
 
   const [keyboardOverlap, setKeyboardOverlap] = useState(0);
   const [availableHeight, setAvailableHeight] = useState(0);
-  const [selectedType, setSelectedType] = useState<TransactionType>("expense");
+  const [selectedType, setSelectedType] = useState<TransactionType>(() =>
+    initialType === "income" ? "income" : "expense",
+  );
   const [incomeDraft, setIncomeDraft] =
     useState<IncomeDraft>(INITIAL_INCOME_DRAFT);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
@@ -36,8 +48,15 @@ export default function AddTransactionModal() {
     setIsReviewOpen(false);
   }, []);
 
-  // Back from Review restores the form instead of removing this route.
-  usePreventRemove(isReviewOpen, returnToIncome);
+  // Normal Back restores the form; View Incomes may leave the completed flow.
+  usePreventRemove(isReviewOpen, ({ data }) => {
+    if (isOpeningIncomesRef.current) {
+      navigation.dispatch(data.action);
+      return;
+    }
+
+    returnToIncome();
+  });
 
   const updateIncomeField = (field: keyof IncomeDraft, value: string) => {
     setIncomeDraft((currentDraft) => ({
@@ -114,7 +133,7 @@ export default function AddTransactionModal() {
   };
 
   const handleIncomeSubmit = () => {
-    // Preview only: replace this trigger with API onSuccess during integration.
+    // Preview only: real success will follow the create-income API response.
     showAlert({
       type: "success",
       presentation: "animated-success",
@@ -122,10 +141,8 @@ export default function AddTransactionModal() {
       message: "Preview only — nothing saved.",
       confirmText: "View Incomes",
       onConfirm: () => {
-        showInfo(
-          "The Income list will be connected in the next checkpoint.",
-          "Coming next",
-        );
+        isOpeningIncomesRef.current = true;
+        router.dismissTo("/income");
       },
     });
   };
@@ -141,6 +158,12 @@ export default function AddTransactionModal() {
         paddingBottom: isReviewOpen ? 0 : keyboardOverlap,
       }}
     >
+      <Stack.Screen
+        options={{
+          animation: isReviewOpen ? "none" : "slide_from_bottom",
+          animationDuration: 180,
+        }}
+      />
       {!isReviewOpen && (
         <Pressable
           className="absolute inset-0"

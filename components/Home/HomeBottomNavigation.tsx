@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface HomeBottomNavigationProps {
   onAddExpense: () => void;
+  onHome?: () => void;
 }
 
 const TAB_HEIGHT = 72;
@@ -18,6 +19,7 @@ const SIDE_OVERLAP = 2;
 
 export const HomeBottomNavigation = ({
   onAddExpense,
+  onHome,
 }: HomeBottomNavigationProps) => {
   const { bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -32,7 +34,8 @@ export const HomeBottomNavigation = ({
           accessibilityRole="tab"
           accessibilityLabel="Home"
           accessibilityState={{ selected: true }}
-          disabled
+          disabled={!onHome}
+          onPress={onHome}
           className="absolute bottom-0 left-0 items-center justify-center rounded-tr-xl bg-white py-[7px]"
           style={{
             width: sideWidth,

@@ -1,4 +1,6 @@
 // Composes the Home dashboard sections and handles temporary feature actions.
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useRef } from "react";
 import HomeBalanceSummary from "@/components/Home/HomeBalanceSummary";
 import HomeFeatureGrid from "@/components/Home/HomeFeatureGrid";
 import HomeHeader from "@/components/Home/HomeHeader";
@@ -19,6 +21,23 @@ const HomeDashboard = () => {
   const { user } = useAuth();
   const { showInfo } = useAlertDialog();
   const { bottom } = useSafeAreaInsets();
+  const router = useRouter();
+  const isOpeningIncomeRef = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      isOpeningIncomeRef.current = false;
+
+      const task = requestIdleCallback(
+        () => {
+          router.prefetch("/income");
+        },
+        { timeout: 1000 },
+      );
+
+      return () => cancelIdleCallback(task);
+    }, [router]),
+  );
 
   const showComingSoon = (featureName: string) => {
     showInfo(
@@ -28,6 +47,14 @@ const HomeDashboard = () => {
   };
 
   const handleFeaturePress = (feature: HomeFeature) => {
+    if (feature.id === "income") {
+      if (isOpeningIncomeRef.current) return;
+
+      isOpeningIncomeRef.current = true;
+      router.navigate("/income");
+      return;
+    }
+
     showComingSoon(feature.label);
   };
 
