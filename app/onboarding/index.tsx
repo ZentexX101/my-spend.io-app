@@ -4,10 +4,10 @@ import InterestedFeatures from "@/components/Onboarding/InterestedFeatures";
 import MainGoal from "@/components/Onboarding/MainGoal";
 import { useCompleteOnboarding } from "@/hooks/useCompleteOnboarding";
 import type { OnboardingFormData } from "@/types/Onboarding";
-import { useEffect, useState } from "react";
+import { useState, useCallback } from "react";
 import { BackHandler, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 
 const OnboardingScreen = () => {
   const router = useRouter();
@@ -28,25 +28,25 @@ const OnboardingScreen = () => {
     onCompleted: () => setStep(4),
   });
 
-  useEffect(() => {
-    // Handles Android hardware back button navigation.
-    const handleBackPress = () => {
-      if (step > 1) {
-        setStep((currentStep) => (currentStep - 1) as 1 | 2 | 3);
+  useFocusEffect(
+    useCallback(() => {
+      const handleBackPress = () => {
+        if (step > 1) {
+          setStep((currentStep) => (currentStep - 1) as 1 | 2 | 3);
+        }
+
+        // Preserve onboarding's existing step-1 exit restriction.
         return true;
-      }
+      };
 
-      // Prevents the user from leaving onboarding from step 1.
-      return true;
-    };
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        handleBackPress,
+      );
 
-    const backHandler = BackHandler.addEventListener(
-      "hardwareBackPress",
-      handleBackPress,
-    );
-
-    return () => backHandler.remove();
-  }, [step]);
+      return () => subscription.remove();
+    }, [step]),
+  );
 
   const handleDataCollectionContinue = (formData: OnboardingFormData) => {
     completeOnboarding({
