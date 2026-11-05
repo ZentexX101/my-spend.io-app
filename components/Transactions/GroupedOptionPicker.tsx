@@ -32,7 +32,9 @@ interface GroupedOptionPickerProps<T extends NamedOption> {
   anchor: LayoutRectangle;
   viewportHeight: number;
   maxHeight?: number;
+  placement?: "auto" | "below";
   renderIcon?: (option: T) => ReactNode;
+  footer?: ReactNode;
   onSelect: (option: T) => void;
   onClose: () => void;
 }
@@ -44,13 +46,16 @@ export default function GroupedOptionPicker<T extends NamedOption>({
   anchor,
   viewportHeight,
   maxHeight = 314,
+  placement = "auto",
   renderIcon,
+  footer,
   onSelect,
   onClose,
 }: GroupedOptionPickerProps<T>) {
   const [contentHeight, setContentHeight] = useState(0);
   const [listHeight, setListHeight] = useState(0);
   const [offset, setOffset] = useState(0);
+  const [footerHeight, setFooterHeight] = useState(0);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
@@ -69,7 +74,8 @@ export default function GroupedOptionPicker<T extends NamedOption>({
     viewportHeight,
   );
   const below = viewportHeight - fieldBottom;
-  const openBelow = below >= Math.min(maxHeight, fieldTop);
+  const openBelow =
+    placement === "below" || below >= Math.min(maxHeight, fieldTop);
   const height = Math.max(0, Math.min(maxHeight, openBelow ? below : fieldTop));
   const top = openBelow ? fieldBottom : fieldTop - height;
   const nonEmptySections = sections.filter(
@@ -118,14 +124,16 @@ export default function GroupedOptionPicker<T extends NamedOption>({
                 setContentHeight(nextHeight)
               }
               onScroll={(event) => setOffset(event.nativeEvent.contentOffset.y)}
-              renderSectionHeader={({ section }) => (
-                <Text
-                  accessibilityRole="header"
-                  className={`font-PlusJakartaSans-medium-500 text-xs text-primaryGray ${section.highlighted ? "mb-3" : "mb-2"}`}
-                >
-                  {section.title}
-                </Text>
-              )}
+              renderSectionHeader={({ section }) =>
+                section.title ? (
+                  <Text
+                    accessibilityRole="header"
+                    className={`font-PlusJakartaSans-medium-500 text-xs text-primaryGray ${section.highlighted ? "mb-3" : "mb-2"}`}
+                  >
+                    {section.title}
+                  </Text>
+                ) : null
+              }
               renderItem={({ item, section }) => {
                 const selected = item.name === selectedName;
                 return (
@@ -148,11 +156,21 @@ export default function GroupedOptionPicker<T extends NamedOption>({
               }}
             />
           )}
+          {footer && (
+            <View
+              onLayout={(event) =>
+                setFooterHeight(event.nativeEvent.layout.height)
+              }
+            >
+              {footer}
+            </View>
+          )}
         </View>
         {contentHeight > listHeight && listHeight > 0 && (
           <View
             pointerEvents="none"
             className="absolute bottom-4 right-2 top-4 w-2 rounded-full bg-inputField"
+            style={{ bottom: 16 + (footer ? footerHeight : 0) }}
           >
             <ScrollIndicator
               contentHeight={contentHeight}

@@ -3,6 +3,7 @@ import { AddTransactionSheet } from "@/components/Transactions/AddTransactionShe
 import IncomeReview from "@/components/Transactions/IncomeReview";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import type { IncomeDraft, TransactionType } from "@/types/Transaction";
+import type { ExpenseSheetStep } from "@/types/Expense";
 import { INITIAL_INCOME_DRAFT } from "@/utils/constants/transaction";
 import { usePreventRemove } from "@react-navigation/native";
 import {
@@ -27,6 +28,7 @@ export default function AddTransactionModal() {
   const router = useRouter();
   const navigation = useNavigation();
   const isOpeningIncomesRef = useRef(false);
+  const isClosingFlowRef = useRef(false);
   const { initialType } = useLocalSearchParams<{
     initialType?: string;
   }>();
@@ -42,20 +44,29 @@ export default function AddTransactionModal() {
   const [incomeDraft, setIncomeDraft] =
     useState<IncomeDraft>(INITIAL_INCOME_DRAFT);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
+  const [expenseStep, setExpenseStep] = useState<ExpenseSheetStep>("details");
+  const isExpenseAlertStep =
+    selectedType === "expense" && expenseStep !== "details";
 
   const returnToIncome = useCallback(() => {
     setSelectedType("income");
     setIsReviewOpen(false);
   }, []);
 
-  // Normal Back restores the form; View Incomes may leave the completed flow.
-  usePreventRemove(isReviewOpen, ({ data }) => {
-    if (isOpeningIncomesRef.current) {
+  // Back walks through local steps; an explicit close may leave the whole flow.
+  usePreventRemove(isReviewOpen || isExpenseAlertStep, ({ data }) => {
+    if (isOpeningIncomesRef.current || isClosingFlowRef.current) {
       navigation.dispatch(data.action);
       return;
     }
 
-    returnToIncome();
+    if (isReviewOpen) returnToIncome();
+    else {
+      Keyboard.dismiss();
+      setExpenseStep(
+        expenseStep === "alert-config" ? "alert-selection" : "details",
+      );
+    }
   });
 
   const updateIncomeField = (field: keyof IncomeDraft, value: string) => {
@@ -116,6 +127,7 @@ export default function AddTransactionModal() {
   }, [updateKeyboardOverlap]);
 
   const closeModal = () => {
+    isClosingFlowRef.current = true;
     Keyboard.dismiss();
     router.back();
   };
@@ -191,7 +203,13 @@ export default function AddTransactionModal() {
           selectedType={selectedType}
           incomeDraft={incomeDraft}
           isReviewOpen={isReviewOpen}
-          onSelectType={setSelectedType}
+          expenseStep={expenseStep}
+          onChangeExpenseStep={setExpenseStep}
+          onSelectType={(type) => {
+            Keyboard.dismiss();
+            setExpenseStep("details");
+            setSelectedType(type);
+          }}
           onChangeIncome={updateIncomeField}
           onReviewIncome={openIncomeReview}
           onClose={closeModal}

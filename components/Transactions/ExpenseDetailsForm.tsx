@@ -67,7 +67,7 @@ function ExpenseInput({
         className={`${inputProps.multiline ? "min-h-[80px]" : "min-h-[60px]"} rounded border bg-inputField px-2 py-3 ${errorMessage ? "border-validationError" : "mb-3 border-inputFieldBorder"}`}
       >
         <Text
-          className={`mb-1 font-PlusJakartaSans-Regular text-[10px] ${errorMessage ? "text-validationError" : "text-primaryGray"}`}
+          className={`mb-1 font-PlusJakartaSans-medium-500 text-[10px] ${errorMessage ? "text-validationError" : "text-primaryGray"}`}
         >
           {label}
         </Text>
@@ -76,7 +76,7 @@ function ExpenseInput({
           ref={inputRef}
           accessibilityLabel={label}
           accessibilityHint={errorMessage}
-          className={`min-w-0 p-0 font-PlusJakartaSans-Regular text-sm text-primaryBlack placeholder:text-primaryGray ${inputProps.multiline ? "min-h-[40px]" : ""}`}
+          className={`min-w-0 p-0 font-PlusJakartaSans-medium-500 text-sm text-primaryBlack placeholder:text-primaryGray ${inputProps.multiline ? "min-h-[40px]" : ""}`}
         />
       </View>
       <FieldError message={errorMessage} />
@@ -342,7 +342,7 @@ export const ExpenseDetailsForm = ({
             setShowNotes((current) => !current);
           }}
         >
-          <Text className="font-PlusJakartaSans-Regular text-xs text-primaryBlack underline">
+          <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack underline">
             {showNotes ? "Hide Notes" : "Add Notes"}
           </Text>
         </ScalePressable>

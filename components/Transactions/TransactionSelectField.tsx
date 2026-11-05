@@ -24,6 +24,8 @@ interface TransactionSelectFieldProps {
   value: string;
   placeholder: string;
   leadingIcon?: ReactNode;
+  labelAccessory?: ReactNode;
+  valueLines?: number;
   isDate?: boolean;
   onPress: () => void;
   onLayout?: (event: LayoutChangeEvent) => void;
@@ -36,6 +38,8 @@ export default function TransactionSelectField({
   value,
   placeholder,
   leadingIcon,
+  labelAccessory,
+  valueLines = 1,
   isDate = false,
   onPress,
   onLayout,
@@ -59,22 +63,25 @@ export default function TransactionSelectField({
         {({ pressed }) => (
           <>
             <View className="flex-1">
-              <Text
-                className={`mb-1 ${largeTypography ? "font-PlusJakartaSans-medium-500 text-[13px]" : "font-PlusJakartaSans-Regular text-[10px]"} ${
-                  errorMessage ? "text-validationError" : "text-primaryGray"
-                }`}
-              >
-                {label}
-              </Text>
+              <View className="mb-1 flex-row items-center gap-1">
+                <Text
+                  className={`${largeTypography ? "font-PlusJakartaSans-medium-500 text-[13px]" : "font-PlusJakartaSans-medium-500 text-[10px]"} ${
+                    errorMessage ? "text-validationError" : "text-primaryGray"
+                  }`}
+                >
+                  {label}
+                </Text>
+                {labelAccessory}
+              </View>
 
               <View className="flex-row items-center gap-1">
                 {leadingIcon}
 
                 <Text
-                  className={`flex-1 ${largeTypography ? "font-PlusJakartaSans-medium-500 text-[15px]" : "font-PlusJakartaSans-Regular text-sm"} ${
+                  className={`flex-1 ${largeTypography ? "font-PlusJakartaSans-medium-500 text-[15px]" : "font-PlusJakartaSans-medium-500 text-sm"} ${
                     value || isDate ? "text-primaryBlack" : "text-primaryGray"
                   }`}
-                  numberOfLines={1}
+                  numberOfLines={valueLines}
                 >
                   {value || placeholder}
                 </Text>

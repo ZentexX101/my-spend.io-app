@@ -229,7 +229,7 @@ export default function IncomeDetailsForm({
           }`}
         >
           <Text
-            className={`mb-1 ${isEditing ? "font-PlusJakartaSans-medium-500 text-[13px]" : "font-PlusJakartaSans-Regular text-[10px]"} ${
+            className={`mb-1 ${isEditing ? "font-PlusJakartaSans-medium-500 text-[13px]" : "font-PlusJakartaSans-medium-500 text-[10px]"} ${
               errors.amount ? "text-validationError" : "text-primaryGray"
             }`}
           >
@@ -245,7 +245,7 @@ export default function IncomeDetailsForm({
             <TextInput
               ref={amountInputRef}
               accessibilityLabel="Income amount"
-              className={`min-w-0 flex-1 p-0 text-primaryBlack ${isEditing ? "font-PlusJakartaSans-medium-500 text-[15px]" : "font-PlusJakartaSans-Regular text-sm"}`}
+              className={`min-w-0 flex-1 p-0 text-primaryBlack ${isEditing ? "font-PlusJakartaSans-medium-500 text-[15px]" : "font-PlusJakartaSans-medium-500 text-sm"}`}
               keyboardType="decimal-pad"
               placeholder={isEditing ? "0" : "$0"}
               placeholderTextColor="#545454"
@@ -325,7 +325,7 @@ export default function IncomeDetailsForm({
             className="items-end py-1"
             onPress={() => setShowNotes((currentValue) => !currentValue)}
           >
-            <Text className="font-PlusJakartaSans-Regular text-xs text-primaryBlack underline">
+            <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack underline">
               {showNotes ? "Hide Input Field" : "Additional Input Field"}
             </Text>
           </ScalePressable>
@@ -336,14 +336,14 @@ export default function IncomeDetailsForm({
             className={`min-h-[80px] rounded border border-inputFieldBorder bg-inputField px-2 py-3 ${isEditing ? "pr-12" : "mt-2"}`}
           >
             <Text
-              className={`mb-1 text-primaryGray ${isEditing ? "font-PlusJakartaSans-medium-500 text-[13px]" : "font-PlusJakartaSans-Regular text-[10px]"}`}
+              className={`mb-1 text-primaryGray ${isEditing ? "font-PlusJakartaSans-medium-500 text-[13px]" : "font-PlusJakartaSans-medium-500 text-[10px]"}`}
             >
               Notes
             </Text>
 
             <TextInput
               ref={notesInputRef}
-              className={`min-h-[40px] p-0 text-primaryBlack ${isEditing ? "font-PlusJakartaSans-medium-500 text-[15px]" : "font-PlusJakartaSans-Regular text-sm"}`}
+              className={`min-h-[40px] p-0 text-primaryBlack ${isEditing ? "font-PlusJakartaSans-medium-500 text-[15px]" : "font-PlusJakartaSans-medium-500 text-sm"}`}
               multiline
               placeholder="Optional"
               placeholderTextColor="#545454"

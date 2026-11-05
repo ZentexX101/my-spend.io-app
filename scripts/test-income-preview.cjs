@@ -37,6 +37,65 @@ const { validateExpenseDraft } = loadSource(
   "utils/validators/expenseValidator.ts",
 );
 const { INITIAL_EXPENSE_DRAFT } = loadSource("utils/constants/transaction.ts");
+const { getAlertSelectionTarget } = loadSource("utils/alert.ts");
+const {
+  createAlertRow,
+  createCustomAlertDraft,
+  formatAlertTime,
+  validateCustomAlertDraft,
+  hasCustomAlertErrors,
+} = loadSource("utils/alert.ts");
+const { isDateKeyInBounds } = loadSource("utils/date.ts");
+const { getBelowPickerSpace } = loadSource("utils/pickerPosition.ts");
+const { toTimeWheelValue, fromTimeWheelValue, getWheelIndex } =
+  loadSource("utils/time.ts");
+
+test("time wheels preserve every minute, including noon and midnight", () => {
+  for (let hour = 0; hour < 24; hour++) {
+    for (let minute = 0; minute < 60; minute++) {
+      const value = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+      assert.equal(fromTimeWheelValue(toTimeWheelValue(value)), value);
+    }
+  }
+  assert.equal(toTimeWheelValue("00:00").period, "AM");
+  assert.equal(toTimeWheelValue("12:00").period, "PM");
+  assert.equal(fromTimeWheelValue(toTimeWheelValue("invalid")), "09:00");
+});
+
+test("wheel selection rounds and clamps native scroll offsets", () => {
+  assert.equal(getWheelIndex(-20, 44, 60), 0);
+  assert.equal(getWheelIndex(70, 44, 60), 2);
+  assert.equal(getWheelIndex(99999, 44, 60), 59);
+  assert.equal(getWheelIndex(44, 44, 2), 1);
+});
+
+test("below-field popup fills short content before scrolling", () => {
+  const result = getBelowPickerSpace({
+    fieldBottom: 400,
+    viewportHeight: 500,
+    contentHeight: 450,
+    offset: 0,
+    panelHeight: 252,
+  });
+  assert.equal(result.targetOffset, 152);
+  assert.equal(result.extraSpace, 202);
+});
+
+test("below-field popup uses existing scroll range and leaves fitting fields still", () => {
+  const common = { viewportHeight: 500, contentHeight: 1000, panelHeight: 252 };
+  const result = getBelowPickerSpace({
+    ...common,
+    fieldBottom: 400,
+    offset: 100,
+  });
+  assert.equal(result.targetOffset, 252);
+  assert.equal(result.extraSpace, 0);
+  const fits = getBelowPickerSpace({ ...common, fieldBottom: 100, offset: 20 });
+  assert.equal(fits.targetOffset, 20);
+  assert.equal(fits.extraSpace, 0);
+});
+const { EXPENSE_ALERT_MESSAGE_TEMPLATES, DEFAULT_CARD_ALERT_MESSAGE } =
+  loadSource("utils/constants/alert.ts");
 const { groupTransactionOptions } = loadSource("utils/transactionOptions.ts");
 const {
   EXPENSE_CATEGORY_OPTIONS,
@@ -82,6 +141,149 @@ const initial = () => ({
   endDate: "",
   categories: [],
   method: "Default",
+});
+
+test("alert selection with no choice skips configuration, like office Next", () => {
+  assert.equal(getAlertSelectionTarget(null, false), "review");
+  assert.equal(getAlertSelectionTarget(null, true), "review");
+});
+test("email alert configuration does not require the Custom plan flag", () => {
+  assert.equal(getAlertSelectionTarget("email", false), "email-config");
+  assert.equal(getAlertSelectionTarget("email", true), "email-config");
+});
+test("custom alert setup respects preview eligibility", () => {
+  assert.equal(getAlertSelectionTarget("custom", false), "upgrade");
+  assert.equal(getAlertSelectionTarget("custom", true), "custom-config");
+});
+
+test("Expense message templates retain the office payment examples, not warranty text", () => {
+  assert.equal(EXPENSE_ALERT_MESSAGE_TEMPLATES.length, 3);
+  assert.equal(
+    new Set(EXPENSE_ALERT_MESSAGE_TEMPLATES.map((item) => item.id)).size,
+    3,
+  );
+  assert.equal(
+    EXPENSE_ALERT_MESSAGE_TEMPLATES[0].name,
+    DEFAULT_CARD_ALERT_MESSAGE,
+  );
+  assert.ok(
+    EXPENSE_ALERT_MESSAGE_TEMPLATES.every(
+      (item) => item.name.trim() && !/warranty/i.test(item.name),
+    ),
+  );
+});
+
+test("custom multiline messages are valid, but empty text is rejected per alert ID", () => {
+  const now = new Date(2026, 10, 5, 12);
+  const draft = createCustomAlertDraft(now);
+  const row = {
+    ...draft.rows[0],
+    message: "My payment reminder\nPlease check the bill.",
+  };
+  assert.equal(
+    hasCustomAlertErrors(
+      validateCustomAlertDraft({ ...draft, rows: [row] }, now),
+    ),
+    false,
+  );
+  const invalid = validateCustomAlertDraft(
+    { ...draft, rows: [{ ...row, message: " \n " }] },
+    now,
+  );
+  assert.ok(invalid.byId[row.id].message);
+});
+
+test("alert defaults stay in the future across local midnight", () => {
+  const now = new Date(2026, 10, 5, 23, 30);
+  const row = createAlertRow("first", now);
+  assert.equal(row.date, "2026-11-06");
+  assert.equal(row.time, "00:30");
+  const draft = createCustomAlertDraft(now);
+  assert.equal(draft.call, true);
+  assert.equal(draft.sms, false);
+  assert.equal(
+    hasCustomAlertErrors(validateCustomAlertDraft(draft, now)),
+    false,
+  );
+});
+
+test("custom alerts require channels and accept only optional short card references", () => {
+  const now = new Date(2026, 10, 5, 12);
+  const draft = createCustomAlertDraft(now);
+  assert.ok(
+    validateCustomAlertDraft({ ...draft, call: false, sms: false }, now)
+      .channels,
+  );
+  assert.ok(
+    validateCustomAlertDraft({ ...draft, cardLastDigits: "12" }, now)
+      .cardLastDigits,
+  );
+  assert.ok(
+    validateCustomAlertDraft(
+      { ...draft, cardLastDigits: "1234567890123456" },
+      now,
+    ).cardLastDigits,
+  );
+  assert.equal(
+    hasCustomAlertErrors(
+      validateCustomAlertDraft(
+        { ...draft, cardLastDigits: "2222", call: false, sms: true },
+        now,
+      ),
+    ),
+    false,
+  );
+  assert.ok(validateCustomAlertDraft({ ...draft, rows: [] }, now).rows);
+});
+
+test("custom alert validation targets the correct row and rejects past schedules", () => {
+  const now = new Date(2026, 10, 5, 12);
+  const draft = createCustomAlertDraft(now);
+  const row = {
+    ...draft.rows[0],
+    id: "invalid",
+    date: "2026-11-04",
+    message: " ",
+  };
+  const errors = validateCustomAlertDraft(
+    { ...draft, rows: [draft.rows[0], row] },
+    now,
+  );
+  assert.ok(errors.byId.invalid.date);
+  assert.ok(errors.byId.invalid.message);
+  assert.equal(errors.byId["alert-1"], undefined);
+  assert.ok(
+    validateCustomAlertDraft(
+      { ...draft, rows: [{ ...row, date: "2026-11-05", time: "11:59" }] },
+      now,
+    ).byId.invalid.time,
+  );
+  assert.equal(formatAlertTime("00:30"), "12:30 AM");
+  assert.equal(formatAlertTime("13:04"), "1:04 PM");
+  assert.equal(formatAlertTime("25:00"), "");
+});
+
+test("calendar bounds distinguish transaction history from future reminders", () => {
+  assert.equal(
+    isDateKeyInBounds("2026-11-06", "0000-01-01", "2026-11-05"),
+    false,
+  );
+  assert.equal(
+    isDateKeyInBounds("2026-11-06", "2026-11-05", "9999-12-31"),
+    true,
+  );
+  assert.equal(
+    isDateKeyInBounds("2026-11-04", "2026-11-05", "9999-12-31"),
+    false,
+  );
+  assert.equal(
+    isDateKeyInBounds("2026-11-05", "2026-11-05", "9999-12-31"),
+    true,
+  );
+  assert.equal(
+    isDateKeyInBounds("2026-02-30", "0000-01-01", "9999-12-31"),
+    false,
+  );
 });
 
 test("Expense defaults match the first form and identify every missing required input", () => {

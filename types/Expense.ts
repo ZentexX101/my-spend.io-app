@@ -24,3 +24,5 @@ export interface ExpenseEventOption {
   name: string;
   isTestFixture?: boolean;
 }
+
+export type ExpenseSheetStep = "details" | "alert-selection" | "alert-config";

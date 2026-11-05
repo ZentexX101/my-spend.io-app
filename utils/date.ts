@@ -47,3 +47,12 @@ export function formatDateOnly(value: string): string {
 
   return `${day}-${month}-${String(date.getFullYear()).padStart(4, "0")}`;
 }
+
+// Shared inclusive bounds: transaction dates and reminder dates use different limits.
+export function isDateKeyInBounds(
+  value: string,
+  minimum: string,
+  maximum: string,
+): boolean {
+  return Boolean(parseDateOnly(value)) && value >= minimum && value <= maximum;
+}
