@@ -1,0 +1,95 @@
+// Shows the latest session expenses on Home, or the existing empty state.
+import { HomeRecentExpensesEmpty } from "@/components/Home/HomeRecentExpensesEmpty";
+import ExpenseCategoryIcon from "@/components/Transactions/ExpenseCategoryIcon";
+import ScalePressable from "@/components/ui/ScalePressable";
+import { useExpensePreview } from "@/hooks/useExpensePreview";
+import { parseDateOnly } from "@/utils/date";
+import { formatIncomeAmount } from "@/utils/income";
+import { useRouter } from "expo-router";
+import { useMemo } from "react";
+import { Text, View } from "react-native";
+
+const RECENT_EXPENSE_LIMIT = 5;
+
+export default function HomeRecentExpenses() {
+  const router = useRouter();
+  const { entries } = useExpensePreview();
+
+  const recentExpenses = useMemo(
+    () =>
+      [...entries]
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .slice(0, RECENT_EXPENSE_LIMIT),
+    [entries],
+  );
+
+  if (!recentExpenses.length) {
+    return (
+      <HomeRecentExpensesEmpty
+        onAddExpense={() =>
+          router.push({
+            pathname: "/add-transaction",
+            params: { initialType: "expense" },
+          })
+        }
+      />
+    );
+  }
+
+  return (
+    <View className="gap-2">
+      <View className="flex-row items-center justify-between">
+        <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
+          Recent Expenses
+        </Text>
+
+        <ScalePressable
+          accessibilityRole="button"
+          accessibilityLabel="See all expenses"
+          hitSlop={8}
+          onPress={() => router.navigate("/expense")}
+          className="min-h-11 justify-center web:cursor-pointer"
+        >
+          <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray underline">
+            See all
+          </Text>
+        </ScalePressable>
+      </View>
+
+      {recentExpenses.map((entry) => (
+        <ScalePressable
+          key={entry.id}
+          accessibilityRole="button"
+          accessibilityLabel={`View ${entry.name}, ${formatIncomeAmount(entry.amount)}`}
+          onPress={() =>
+            router.push({
+              pathname: "/expense-details",
+              params: { id: entry.id },
+            })
+          }
+          className="min-h-14 flex-row items-center gap-2 rounded border border-inputFieldBorder bg-white p-3 web:cursor-pointer"
+        >
+          <ExpenseCategoryIcon category={entry.category} />
+
+          <View className="min-w-0 flex-1 gap-1">
+            <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack">
+              {entry.name}
+            </Text>
+
+            <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
+              {parseDateOnly(entry.date)?.toLocaleDateString("en-US", {
+                month: "short",
+                day: "2-digit",
+                year: "numeric",
+              })}
+            </Text>
+          </View>
+
+          <Text className="max-w-[45%] shrink font-PlusJakartaSans-medium-500 text-sm text-validationError">
+            {formatIncomeAmount(entry.amount)}
+          </Text>
+        </ScalePressable>
+      ))}
+    </View>
+  );
+}

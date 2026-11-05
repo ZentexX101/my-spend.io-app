@@ -25,6 +25,15 @@ import { Keyboard, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { validateIncomeDraft } from "@/utils/validators/incomeValidator";
 import { validateExpenseDraft } from "@/utils/validators/expenseValidator";
+import Animated, {
+  Easing,
+  LinearTransition,
+  ReduceMotion,
+} from "react-native-reanimated";
+
+const SHEET_LAYOUT_TRANSITION = LinearTransition.duration(180)
+  .easing(Easing.inOut(Easing.quad))
+  .reduceMotion(ReduceMotion.System);
 
 interface AddTransactionSheetProps {
   availableHeight: number;
@@ -171,7 +180,8 @@ export const AddTransactionSheet = ({
     selectedType === "expense" || selectedType === "income";
 
   return (
-    <View
+    <Animated.View
+      layout={SHEET_LAYOUT_TRANSITION}
       className="overflow-hidden border border-inputFieldBorder bg-white"
       style={{
         width: viewportWidth - 2,
@@ -281,6 +291,6 @@ export const AddTransactionSheet = ({
           )}
         </View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 };

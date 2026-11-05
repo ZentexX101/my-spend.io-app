@@ -1,19 +1,23 @@
-// Home route that displays the signed-in user's financial dashboard.
+// Applies consistent safe-area padding around the Home dashboard.
 import HomeDashboard from "@/components/Home/HomeDashboard";
 import { StatusBar } from "expo-status-bar";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const HomeScreen = () => {
+export default function HomeScreen() {
+  const { top, left, right } = useSafeAreaInsets();
+
   return (
-    <SafeAreaView
-      edges={["top", "left", "right"]}
+    <View
       className="flex-1 bg-[#003023]"
+      style={{
+        paddingTop: top,
+        paddingLeft: left,
+        paddingRight: right,
+      }}
     >
       <StatusBar style="light" />
-
       <HomeDashboard />
-    </SafeAreaView>
+    </View>
   );
-};
-
-export default HomeScreen;
+}

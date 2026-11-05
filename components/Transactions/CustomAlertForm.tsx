@@ -5,6 +5,7 @@ import { IncomeIcon } from "@/components/Income/IncomeIconButton";
 import TransactionSelectField from "@/components/Transactions/TransactionSelectField";
 import AlertMessageField from "@/components/Transactions/AlertMessageField";
 import AlertMessagePicker from "@/components/Transactions/AlertMessagePicker";
+import { useLayoutSettledCallback } from "@/hooks/useLayoutSettledCallback";
 import CalendarDatePicker from "@/components/ui/CalendarDatePicker";
 import TimeWheelPicker from "@/components/ui/TimeWheelPicker";
 import FieldError from "@/components/ui/FieldError";
@@ -140,14 +141,6 @@ export default function CustomAlertForm({ controller }: CustomAlertFormProps) {
       });
     });
   }, []);
-  const closePicker = useCallback(() => {
-    requestId.current += 1;
-    pendingPicker.current = null;
-    pendingScroll.current = null;
-    setExtraSpace(0);
-    setIsPositioning(false);
-    setActivePicker(null);
-  }, []);
 
   const finishMessageScroll = useCallback(() => {
     const pending = pendingScroll.current;
@@ -176,18 +169,6 @@ export default function CustomAlertForm({ controller }: CustomAlertFormProps) {
     pending.phase = "scroll";
     scrollRef.current?.scrollTo({ y: pending.target, animated: !reduceMotion });
   }, [reduceMotion]);
-
-  useEffect(() => {
-    if (!isPositioning) return;
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => {
-        closePicker();
-        return true;
-      },
-    );
-    return () => subscription.remove();
-  }, [isPositioning, closePicker]);
 
   // Only anchored pickers need native measurements; Time is centred in the body.
   const showPicker = useCallback(
@@ -239,13 +220,50 @@ export default function CustomAlertForm({ controller }: CustomAlertFormProps) {
     },
     [startMessageScroll],
   );
+  const showPendingPicker = useCallback(
+    (pending: { type: "date" | "message" | "time"; id: string }) => {
+      showPicker(pending.type, pending.id);
+    },
+    [showPicker],
+  );
+
+  const { schedule: schedulePickerOpen, cancel: cancelPickerOpen } =
+    useLayoutSettledCallback(showPendingPicker, viewportHeight);
+
+  const closePicker = useCallback(() => {
+    requestId.current += 1;
+    pendingPicker.current = null;
+    pendingScroll.current = null;
+    cancelPickerOpen();
+    setExtraSpace(0);
+    setIsPositioning(false);
+    setActivePicker(null);
+  }, [cancelPickerOpen]);
+
+  useEffect(() => {
+    if (!isPositioning) return;
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        closePicker();
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [isPositioning, closePicker]);
+
   const openPicker = (type: "date" | "message" | "time", id: string) => {
+    closePicker();
     cardFocused.current = false;
     focusedMessageId.current = null;
+
     if (Keyboard.isVisible()) {
       pendingPicker.current = { id, type };
       Keyboard.dismiss();
-    } else showPicker(type, id);
+      return;
+    }
+
+    showPicker(type, id);
   };
 
   useEffect(() => {
@@ -253,15 +271,23 @@ export default function CustomAlertForm({ controller }: CustomAlertFormProps) {
     const hide = Keyboard.addListener("keyboardDidHide", () => {
       const pending = pendingPicker.current;
       pendingPicker.current = null;
-      if (pending)
-        requestAnimationFrame(() => showPicker(pending.type, pending.id));
+
+      if (pending) schedulePickerOpen(pending);
     });
+
     return () => {
-      requestId.current += 1;
       show.remove();
       hide.remove();
     };
-  }, [revealFocusedField, showPicker]);
+  }, [revealFocusedField, schedulePickerOpen]);
+
+  // Reject unfinished native measurements when leaving this form.
+  useEffect(
+    () => () => {
+      requestId.current += 1;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (handledAttempt.current === validationAttempt) return;

@@ -8,6 +8,7 @@ import { formatDateOnly } from "@/utils/date";
 import IncomeSourcePicker, {
   IncomeSourceIcon,
 } from "@/components/Transactions/IncomeSourcePicker";
+import { useLayoutSettledCallback } from "@/hooks/useLayoutSettledCallback";
 import type { IncomeDraft, IncomeFormErrors } from "@/types/Transaction";
 import {
   INCOME_SOURCE_OPTIONS,
@@ -110,10 +111,14 @@ export default function IncomeDetailsForm({
     });
   }, []);
 
+  const { schedule: schedulePickerOpen, cancel: cancelPickerOpen } =
+    useLayoutSettledCallback(showPicker, viewportHeight);
+
   const closePicker = useCallback(() => {
     pendingPickerRef.current = null;
+    cancelPickerOpen();
     setActivePicker(null);
-  }, []);
+  }, [cancelPickerOpen]);
 
   useEffect(() => {
     if (!isActive) {
@@ -185,14 +190,14 @@ export default function IncomeDetailsForm({
 
       pendingPickerRef.current = null;
 
-      requestAnimationFrame(() => showPicker(pendingPicker));
+      schedulePickerOpen(pendingPicker);
     });
 
     return () => {
       showSubscription.remove();
       hideSubscription.remove();
     };
-  }, [revealNotes, showPicker]);
+  }, [revealNotes, schedulePickerOpen]);
   return (
     <View
       className="flex-1"

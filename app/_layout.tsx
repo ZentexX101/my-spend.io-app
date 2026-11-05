@@ -41,7 +41,15 @@ export default function RootLayout() {
                 <Stack.Screen name="verify-email" />
                 <Stack.Screen name="reset-password" />
                 <Stack.Screen name="onboarding" />
-                <Stack.Screen name="(tabs)" />
+                <Stack.Screen
+                  name="(tabs)"
+                  options={{
+                    animation: reduceMotion ? "none" : "fade",
+                    animationDuration: 250,
+                    animationTypeForReplace: "push",
+                    contentStyle: { backgroundColor: "white" },
+                  }}
+                />
                 <Stack.Screen
                   name="income"
                   options={{

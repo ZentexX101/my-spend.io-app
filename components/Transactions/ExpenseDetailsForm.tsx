@@ -8,6 +8,7 @@ import {
   MOST_USED_EXPENSE_CATEGORY_NAMES,
   RECENT_EXPENSE_EVENT_NAMES,
 } from "@/utils/constants/expense";
+import { useLayoutSettledCallback } from "@/hooks/useLayoutSettledCallback";
 import { groupTransactionOptions } from "@/utils/transactionOptions";
 import PaymentMethodPicker, {
   PaymentMethodIcon,
@@ -153,11 +154,6 @@ export const ExpenseDetailsForm = ({
     (category) => category.name === draft.category,
   );
 
-  const closePicker = useCallback(() => {
-    pendingPicker.current = null;
-    setActivePicker(null);
-  }, []);
-
   // Recheck after keyboard resize and multiline growth, not only initial focus.
   const revealFocusedField = useCallback(() => {
     requestAnimationFrame(() => {
@@ -188,6 +184,14 @@ export const ExpenseDetailsForm = ({
       anchor: { ...layout, y: layout.y - scrollOffset.current },
     });
   }, []);
+  const { schedule: schedulePickerOpen, cancel: cancelPickerOpen } =
+    useLayoutSettledCallback(showPicker, viewportHeight);
+
+  const closePicker = useCallback(() => {
+    pendingPicker.current = null;
+    cancelPickerOpen();
+    setActivePicker(null);
+  }, [cancelPickerOpen]);
 
   const openPicker = (type: PickerType) => {
     focusedField.current = null;
@@ -202,13 +206,13 @@ export const ExpenseDetailsForm = ({
     const hide = Keyboard.addListener("keyboardDidHide", () => {
       const type = pendingPicker.current;
       pendingPicker.current = null;
-      if (type) requestAnimationFrame(() => showPicker(type));
+      if (type) schedulePickerOpen(type);
     });
     return () => {
       show.remove();
       hide.remove();
     };
-  }, [revealFocusedField, showPicker]);
+  }, [revealFocusedField, schedulePickerOpen]);
 
   useEffect(() => {
     revealFocusedField();

@@ -7,7 +7,7 @@ import HomeHeader from "@/components/Home/HomeHeader";
 import { HomeSubscriptionTracking } from "@/components/Home/HomeSubscriptionTracking";
 import { HomeUpcomingAlert } from "@/components/Home/HomeUpcomingAlert";
 import { HomePromoBanner } from "@/components/Home/HomePromoBanner";
-import { HomeRecentExpensesEmpty } from "@/components/Home/HomeRecentExpensesEmpty";
+import HomeRecentExpenses from "@/components/Home/HomeRecentExpenses";
 import { useAuth } from "@/providers/AuthContexProvider";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import type { HomeFeature, HomeSubscription } from "@/types/Home";
@@ -107,9 +107,7 @@ const HomeDashboard = () => {
             promo={HOME_PREVIEW.promo}
             onPress={() => showComingSoon("Promotion")}
           />
-          <HomeRecentExpensesEmpty
-            onAddExpense={() => router.push("/add-transaction")}
-          />
+          <HomeRecentExpenses />
         </View>
       </ScrollView>
     </View>

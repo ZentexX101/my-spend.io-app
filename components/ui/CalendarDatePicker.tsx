@@ -20,7 +20,20 @@ import {
   View,
   type LayoutRectangle,
 } from "react-native";
+import Animated, {
+  Easing,
+  FadeIn,
+  LinearTransition,
+  ReduceMotion,
+} from "react-native-reanimated";
 
+const CALENDAR_ENTER = FadeIn.duration(120)
+  .easing(Easing.out(Easing.quad))
+  .reduceMotion(ReduceMotion.System);
+
+const CALENDAR_LAYOUT = LinearTransition.duration(180)
+  .easing(Easing.inOut(Easing.quad))
+  .reduceMotion(ReduceMotion.System);
 const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const DAY_ROW_HEIGHT = 44;
 const CALENDAR_CHROME_HEIGHT = 157;
@@ -246,7 +259,9 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
         onPress={onClose}
       />
 
-      <View
+      <Animated.View
+        entering={CALENDAR_ENTER}
+        layout={CALENDAR_LAYOUT}
         accessibilityViewIsModal
         className="absolute rounded-2xl border border-inputFieldBorder bg-white pt-2 shadow-xl shadow-primaryBlack/25"
         style={{
@@ -449,7 +464,7 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
             />
           </View>
         </View>
-      </View>
+      </Animated.View>
     </View>
   );
 }
