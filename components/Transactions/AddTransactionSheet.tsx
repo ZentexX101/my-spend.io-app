@@ -7,6 +7,7 @@ import { TransactionTypeTabs } from "@/components/Transactions/TransactionTypeTa
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import type {
   ExpenseDraft,
+  ExpenseFormErrors,
   IncomeDraft,
   IncomeFormErrors,
   TransactionType,
@@ -16,6 +17,7 @@ import { useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { validateIncomeDraft } from "@/utils/validators/incomeValidator";
+import { validateExpenseDraft } from "@/utils/validators/expenseValidator";
 
 interface AddTransactionSheetProps {
   availableHeight: number;
@@ -58,12 +60,26 @@ export const AddTransactionSheet = ({
 
   const [incomeErrors, setIncomeErrors] = useState<IncomeFormErrors>({});
   const [incomeValidationAttempt, setIncomeValidationAttempt] = useState(0);
+  const [expenseErrors, setExpenseErrors] = useState<ExpenseFormErrors>({});
+  const [expenseValidationAttempt, setExpenseValidationAttempt] = useState(0);
 
   const updateExpenseField = (field: keyof ExpenseDraft, value: string) => {
     setExpenseDraft((currentDraft) => ({
       ...currentDraft,
       [field]: value,
+      // Cash has no digital reference; clear it when switching payment methods.
+      ...(field === "paymentMethod" && value === "Cash"
+        ? { transactionId: "" }
+        : {}),
     }));
+    if (
+      field === "name" ||
+      field === "amount" ||
+      field === "date" ||
+      field === "category"
+    ) {
+      setExpenseErrors((current) => ({ ...current, [field]: undefined }));
+    }
   };
 
   const updateIncomeField = (field: keyof IncomeDraft, value: string) => {
@@ -75,22 +91,6 @@ export const AddTransactionSheet = ({
         [field]: undefined,
       }));
     }
-  };
-
-  const canContinueExpense =
-    expenseDraft.name.trim().length > 0 &&
-    Number(expenseDraft.amount) > 0 &&
-    expenseDraft.category.trim().length > 0;
-
-  // Income validates on Next; the unfinished Expense flow remains unchanged.
-  const canContinue =
-    selectedType === "income" ||
-    (selectedType === "expense" && canContinueExpense);
-  const showTemporarySelector = (fieldLabel: string) => {
-    showInfo(
-      `${fieldLabel} will be connected in the next step.`,
-      "Coming next",
-    );
   };
 
   const handleNext = () => {
@@ -107,8 +107,18 @@ export const AddTransactionSheet = ({
       return;
     }
 
+    const errors = validateExpenseDraft(expenseDraft);
+    setExpenseErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      setExpenseValidationAttempt((attempt) => attempt + 1);
+      return;
+    }
+
+    // Do not pretend to save or skip the office Credit Card reminder branch.
     showInfo(
-      "Expense review will be connected in the next step.",
+      expenseDraft.paymentMethod === "Credit Card"
+        ? "Credit Card reminder setup and Expense review will be connected in a later checkpoint. Nothing saved."
+        : "Expense review will be connected in a later checkpoint. Nothing saved.",
       "Coming next",
     );
   };
@@ -140,8 +150,10 @@ export const AddTransactionSheet = ({
         {selectedType === "expense" ? (
           <ExpenseDetailsForm
             draft={expenseDraft}
+            errors={expenseErrors}
+            validationAttempt={expenseValidationAttempt}
+            isActive={!isReviewOpen}
             onChange={updateExpenseField}
-            onSelectField={showTemporarySelector}
           />
         ) : null}
 
@@ -169,11 +181,7 @@ export const AddTransactionSheet = ({
           className="bg-white px-5 pt-3"
           style={{ paddingBottom: Math.max(bottom, 24) }}
         >
-          <CommonButton
-            buttonText="Next"
-            condition={!canContinue}
-            onPressFunc={handleNext}
-          />
+          <CommonButton buttonText="Next" onPressFunc={handleNext} />
         </View>
       ) : null}
     </View>

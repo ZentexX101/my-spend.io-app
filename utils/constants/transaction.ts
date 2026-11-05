@@ -1,5 +1,6 @@
 // Stores display data for the add transaction type selector.
 import type {
+  ExpenseDraft,
   IncomeDraft,
   IncomeSourceOption,
   PaymentMethodOption,
@@ -16,14 +17,15 @@ export const TRANSACTION_TYPES: {
   { label: "Subscription", value: "subscription" },
 ];
 
-export const INITIAL_EXPENSE_DRAFT = {
+export const INITIAL_EXPENSE_DRAFT: ExpenseDraft = {
   name: "",
   amount: "",
-  date: "Today",
-  category: "",
+  date: "",
+  category: "Food & Dining",
   event: "Regular",
-  paymentMethod: "",
+  paymentMethod: "Cash",
   notes: "",
+  transactionId: "",
 };
 
 export const INITIAL_INCOME_DRAFT: IncomeDraft = {

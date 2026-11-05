@@ -14,17 +14,11 @@ import {
   MOST_USED_INCOME_SOURCE_NAMES,
   PAYMENT_METHOD_OPTIONS,
 } from "@/utils/constants/transaction";
-import { IncomeIcon } from "@/components/Income/IncomeIconButton";
+import TransactionSelectField from "@/components/Transactions/TransactionSelectField";
 import FieldError from "@/components/ui/FieldError";
 import ScalePressable from "@/components/ui/ScalePressable";
 import IncomeActionGlyph from "@/components/Income/IncomeActionGlyph";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Keyboard,
   ScrollView,
@@ -32,7 +26,6 @@ import {
   Text,
   TextInput,
   View,
-  type LayoutChangeEvent,
   type LayoutRectangle,
 } from "react-native";
 
@@ -58,102 +51,6 @@ interface IncomeDetailsFormProps {
   isActive?: boolean;
 }
 
-interface SelectFieldProps {
-  isEditing?: boolean;
-  label: string;
-  value: string;
-  placeholder: string;
-  leadingIcon?: ReactNode;
-  isDate?: boolean;
-  onPress: () => void;
-  onLayout?: (event: LayoutChangeEvent) => void;
-  errorMessage?: string;
-}
-
-function SelectField({
-  isEditing = false,
-  label,
-  value,
-  placeholder,
-  leadingIcon,
-  isDate = false,
-  onPress,
-  onLayout,
-  errorMessage,
-}: SelectFieldProps) {
-  return (
-    <>
-      {/* Measure the animation wrapper, relative to the form content. */}
-      <ScalePressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        className={`min-h-[60px] flex-row items-center rounded border bg-inputField px-2 py-3 ${isEditing ? "pr-12" : ""} ${
-          errorMessage
-            ? "border-validationError"
-            : "mb-3 border-inputFieldBorder"
-        }`}
-        onPress={onPress}
-        onWrapperLayout={onLayout}
-      >
-        {({ pressed }) => (
-          <>
-            <View className="flex-1">
-              <Text
-                className={`mb-1 ${isEditing ? "font-PlusJakartaSans-medium-500 text-[13px]" : "font-PlusJakartaSans-Regular text-[10px]"} ${
-                  errorMessage ? "text-validationError" : "text-primaryGray"
-                }`}
-              >
-                {label}
-              </Text>
-
-              <View className="flex-row items-center gap-1">
-                {leadingIcon}
-
-                <Text
-                  className={`flex-1 ${isEditing ? "font-PlusJakartaSans-medium-500 text-[15px]" : "font-PlusJakartaSans-Regular text-sm"} ${
-                    value || isDate ? "text-primaryBlack" : "text-primaryGray"
-                  }`}
-                  numberOfLines={1}
-                >
-                  {value || placeholder}
-                </Text>
-              </View>
-            </View>
-
-            {isEditing ? (
-              <View pointerEvents="none" style={styles.editControl}>
-                {isDate ? (
-                  <IncomeIcon
-                    name="calendar-outline"
-                    size={20}
-                    className={
-                      pressed ? "text-primaryGreen" : "text-primaryGray"
-                    }
-                  />
-                ) : (
-                  <IncomeActionGlyph
-                    name="field"
-                    className={
-                      pressed ? "text-primaryGreen" : "text-primaryGray"
-                    }
-                  />
-                )}
-              </View>
-            ) : (
-              <IncomeIcon
-                name={isDate ? "calendar-outline" : "chevron-down"}
-                size={isDate ? 16 : 14}
-                className={pressed ? "text-primaryGreen" : "text-primaryGray"}
-              />
-            )}
-          </>
-        )}
-      </ScalePressable>
-
-      <FieldError message={errorMessage} />
-    </>
-  );
-}
 type PickerType = "source" | "date" | "payment";
 
 interface ActivePicker {
@@ -376,7 +273,7 @@ export default function IncomeDetailsForm({
 
         <FieldError message={errors.amount} />
 
-        <SelectField
+        <TransactionSelectField
           isEditing={isEditing}
           label="Date *"
           value={formatDateOnly(draft.date)}
@@ -389,7 +286,7 @@ export default function IncomeDetailsForm({
           errorMessage={errors.date}
         />
 
-        <SelectField
+        <TransactionSelectField
           isEditing={isEditing}
           label="Source *"
           value={draft.source}
@@ -406,7 +303,7 @@ export default function IncomeDetailsForm({
           errorMessage={errors.source}
         />
 
-        <SelectField
+        <TransactionSelectField
           isEditing={isEditing}
           label="Payment Method"
           value={draft.paymentMethod}

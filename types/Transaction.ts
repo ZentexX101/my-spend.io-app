@@ -14,6 +14,7 @@ export interface ExpenseDraft {
   event: string;
   paymentMethod: string;
   notes: string;
+  transactionId: string;
 }
 export interface IncomeDraft {
   amount: string;
@@ -58,4 +59,8 @@ export interface PaymentMethodOption {
 // Field-level validation messages; fields without errors are omitted.
 export type IncomeFormErrors = Partial<
   Record<"amount" | "date" | "source", string>
+>;
+
+export type ExpenseFormErrors = Partial<
+  Record<"name" | "amount" | "date" | "category", string>
 >;

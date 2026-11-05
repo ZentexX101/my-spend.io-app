@@ -33,6 +33,17 @@ const helpers = loadSource("utils/income.ts");
 const { validateIncomeDraft } = loadSource(
   "utils/validators/incomeValidator.ts",
 );
+const { validateExpenseDraft } = loadSource(
+  "utils/validators/expenseValidator.ts",
+);
+const { INITIAL_EXPENSE_DRAFT } = loadSource("utils/constants/transaction.ts");
+const { groupTransactionOptions } = loadSource("utils/transactionOptions.ts");
+const {
+  EXPENSE_CATEGORY_OPTIONS,
+  EXPENSE_EVENT_OPTIONS,
+  FIGMA_EXPENSE_EVENTS,
+  TEST_EXPENSE_EVENTS,
+} = loadSource("utils/constants/expense.ts");
 const { createResetIncomeFilters } = loadSource("utils/constants/income.ts");
 const salary = {
   id: "salary",
@@ -71,6 +82,128 @@ const initial = () => ({
   endDate: "",
   categories: [],
   method: "Default",
+});
+
+test("Expense defaults match the first form and identify every missing required input", () => {
+  assert.equal(INITIAL_EXPENSE_DRAFT.paymentMethod, "Cash");
+  assert.equal(INITIAL_EXPENSE_DRAFT.category, "Food & Dining");
+  assert.equal(INITIAL_EXPENSE_DRAFT.event, "Regular");
+  assert.equal(INITIAL_EXPENSE_DRAFT.transactionId, "");
+  const errors = validateExpenseDraft({
+    ...INITIAL_EXPENSE_DRAFT,
+    category: "",
+  });
+  assert.deepEqual(Object.keys(errors).sort(), [
+    "amount",
+    "category",
+    "date",
+    "name",
+  ]);
+});
+
+const validExpense = () => ({
+  ...INITIAL_EXPENSE_DRAFT,
+  name: "Coffee",
+  amount: "10.25",
+  date: "2025-04-05",
+});
+
+test("shared groups preserve order without duplicating preferred options", () => {
+  const groups = groupTransactionOptions(
+    EXPENSE_CATEGORY_OPTIONS,
+    ["food & dining"],
+    "Most Used Categories",
+    "All Categories",
+  );
+  assert.equal(groups[0].data.length, 1);
+  assert.equal(groups[0].data[0].id, "food");
+  assert.equal(groups[1].data.length, 12);
+  assert.equal(groups[1].data[0].id, "transportation");
+  assert.equal(
+    new Set(groups.flatMap((group) => group.data.map((item) => item.id))).size,
+    13,
+  );
+  assert.equal(EXPENSE_CATEGORY_OPTIONS[0].id, "food");
+});
+
+test("empty shortcut data creates no fake Most Used section", () => {
+  const groups = groupTransactionOptions(
+    EXPENSE_CATEGORY_OPTIONS,
+    [],
+    "Most Used",
+    "All",
+  );
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].data.length, 13);
+  const empty = groupTransactionOptions([], ["Regular"], "Recent", "All");
+  assert.equal(empty.flatMap((group) => group.data).length, 0);
+});
+
+test("event fixture metadata stays separate from the Figma event options", () => {
+  assert.equal(FIGMA_EXPENSE_EVENTS.length, 4);
+  assert.equal(TEST_EXPENSE_EVENTS.length, 3);
+  assert.ok(TEST_EXPENSE_EVENTS.every((event) => event.isTestFixture));
+  const groups = groupTransactionOptions(
+    EXPENSE_EVENT_OPTIONS,
+    ["Regular"],
+    "Recent Events",
+    "All Events",
+  );
+  assert.equal(groups[0].data[0].name, "Regular");
+  assert.equal(groups[1].data.length, 6);
+});
+
+test("every Expense category has a nonempty, original-size local SVG", () => {
+  for (const option of EXPENSE_CATEGORY_OPTIONS) {
+    const file = path.join(
+      root,
+      "assets/icons/transactions",
+      `expense-category-${option.iconKey}-list.svg`,
+    );
+    assert.ok(fs.statSync(file).size > 0);
+    const rootTag =
+      fs.readFileSync(file, "utf8").match(/<svg[^>]*>/)?.[0] || "";
+    assert.match(rootTag, /width="32"/);
+    assert.match(rootTag, /height="32"/);
+  }
+});
+
+test("Expense accepts decimals and keeps event, payment, reference and notes optional", () => {
+  assert.deepEqual(
+    validateExpenseDraft({
+      ...validExpense(),
+      event: "",
+      paymentMethod: "",
+      notes: "",
+      transactionId: "",
+    }),
+    {},
+  );
+  for (const paymentMethod of ["Cash", "Bank", "Credit Card"]) {
+    assert.deepEqual(
+      validateExpenseDraft({ ...validExpense(), paymentMethod }),
+      {},
+    );
+  }
+});
+
+test("Expense rejects malformed amounts without losing the tested Income rules", () => {
+  for (const amount of ["", "0", "-2", "Infinity", "1e3", "1.2.3", "1,000"]) {
+    assert.ok(
+      validateExpenseDraft({ ...validExpense(), amount }).amount,
+      amount,
+    );
+  }
+});
+
+test("Expense rejects invalid/future dates and whitespace descriptions", () => {
+  assert.ok(
+    validateExpenseDraft({ ...validExpense(), date: "2025-02-30" }).date,
+  );
+  assert.ok(
+    validateExpenseDraft({ ...validExpense(), date: "9999-12-31" }).date,
+  );
+  assert.ok(validateExpenseDraft({ ...validExpense(), name: "   " }).name);
 });
 const period = {
   startDate: "2025-04-01",
