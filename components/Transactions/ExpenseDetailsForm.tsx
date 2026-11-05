@@ -1,5 +1,5 @@
 // Collects a local Expense draft; only the body scrolls above the shared footer.
-// Category/Event use a shared grouped picker; Review remains a later checkpoint.
+// Add/Edit reuse the same inputs, selectors, validation and keyboard handling.
 import ExpenseCategoryIcon from "@/components/Transactions/ExpenseCategoryIcon";
 import GroupedOptionPicker from "@/components/Transactions/GroupedOptionPicker";
 import {
@@ -15,6 +15,7 @@ import PaymentMethodPicker, {
 import TransactionSelectField from "@/components/Transactions/TransactionSelectField";
 import CalendarDatePicker from "@/components/ui/CalendarDatePicker";
 import FieldError from "@/components/ui/FieldError";
+import IncomeActionGlyph from "@/components/Income/IncomeActionGlyph";
 import ScalePressable from "@/components/ui/ScalePressable";
 import type { ExpenseDraft, ExpenseFormErrors } from "@/types/Transaction";
 import { PAYMENT_METHOD_OPTIONS } from "@/utils/constants/transaction";
@@ -28,6 +29,7 @@ import {
 } from "react";
 import {
   Keyboard,
+  StyleSheet,
   ScrollView,
   Text,
   TextInput,
@@ -38,6 +40,7 @@ import {
 } from "react-native";
 
 interface ExpenseDetailsFormProps {
+  variant?: "add" | "edit";
   draft: ExpenseDraft;
   errors: ExpenseFormErrors;
   validationAttempt: number;
@@ -47,6 +50,7 @@ interface ExpenseDetailsFormProps {
 
 interface ExpenseInputProps extends Omit<TextInputProps, "onLayout"> {
   label: string;
+  isEditing?: boolean;
   errorMessage?: string;
   inputRef?: RefObject<TextInput | null>;
   onFieldLayout: (event: LayoutChangeEvent) => void;
@@ -55,46 +59,80 @@ interface ExpenseInputProps extends Omit<TextInputProps, "onLayout"> {
 // Match the accepted Income Add field styling, including multiline Notes height.
 function ExpenseInput({
   label,
+  isEditing = false,
   errorMessage,
   inputRef,
   onFieldLayout,
   ...inputProps
 }: ExpenseInputProps) {
+  const localRef = useRef<TextInput>(null);
+  const resolvedRef = inputRef ?? localRef;
   return (
     <>
       <View
         onLayout={onFieldLayout}
-        className={`${inputProps.multiline ? "min-h-[80px]" : "min-h-[60px]"} rounded border bg-inputField px-2 py-3 ${errorMessage ? "border-validationError" : "mb-3 border-inputFieldBorder"}`}
+        className={`${inputProps.multiline ? "min-h-[80px]" : "min-h-[60px]"} relative rounded border bg-inputField px-2 py-3 ${isEditing ? "pr-12" : ""} ${errorMessage ? "border-validationError" : "mb-3 border-inputFieldBorder"}`}
       >
         <Text
-          className={`mb-1 font-PlusJakartaSans-medium-500 text-[10px] ${errorMessage ? "text-validationError" : "text-primaryGray"}`}
+          className={`mb-1 font-PlusJakartaSans-medium-500 ${isEditing ? "text-[13px]" : "text-[10px]"} ${errorMessage ? "text-validationError" : "text-primaryGray"}`}
         >
           {label}
         </Text>
         <TextInput
           {...inputProps}
-          ref={inputRef}
+          ref={resolvedRef}
           accessibilityLabel={label}
           accessibilityHint={errorMessage}
-          className={`min-w-0 p-0 font-PlusJakartaSans-medium-500 text-sm text-primaryBlack placeholder:text-primaryGray ${inputProps.multiline ? "min-h-[40px]" : ""}`}
+          className={`min-w-0 p-0 font-PlusJakartaSans-medium-500 ${isEditing ? "text-[15px]" : "text-sm"} text-primaryBlack placeholder:text-primaryGray ${inputProps.multiline ? "min-h-[40px]" : ""}`}
         />
+        {isEditing && (
+          <ScalePressable
+            accessibilityRole="button"
+            accessibilityLabel={`Edit ${label}`}
+            wrapperStyle={styles.editControl}
+            className="h-full w-full items-center justify-center web:cursor-pointer"
+            onPress={() => resolvedRef.current?.focus()}
+          >
+            {({ pressed }) => (
+              <IncomeActionGlyph
+                name="field"
+                className={pressed ? "text-primaryGreen" : "text-primaryGray"}
+              />
+            )}
+          </ScalePressable>
+        )}
       </View>
       <FieldError message={errorMessage} />
     </>
   );
 }
 
+const styles = StyleSheet.create({
+  editControl: {
+    position: "absolute",
+    right: 4,
+    top: 0,
+    bottom: 0,
+    width: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
 type PickerType = "date" | "payment" | "category" | "event";
 type Field = keyof ExpenseDraft;
 
 export const ExpenseDetailsForm = ({
+  variant = "add",
   draft,
   errors,
   validationAttempt,
   isActive = true,
   onChange,
 }: ExpenseDetailsFormProps) => {
-  const [showNotes, setShowNotes] = useState(false);
+  const isEditing = variant === "edit";
+  const [showNotes, setShowNotes] = useState(
+    isEditing || Boolean(draft.notes.trim()),
+  );
   const [viewportHeight, setViewportHeight] = useState(0);
   const [activePicker, setActivePicker] = useState<{
     type: PickerType;
@@ -238,6 +276,7 @@ export const ExpenseDetailsForm = ({
           Expense Details
         </Text>
         <ExpenseInput
+          isEditing={isEditing}
           label="Expense description *"
           placeholder="Name"
           value={draft.name}
@@ -250,6 +289,7 @@ export const ExpenseDetailsForm = ({
           onSubmitEditing={() => amountRef.current?.focus()}
         />
         <ExpenseInput
+          isEditing={isEditing}
           label="Enter amount *"
           placeholder="$0"
           inputRef={amountRef}
@@ -262,6 +302,7 @@ export const ExpenseDetailsForm = ({
           onBlur={blur}
         />
         <TransactionSelectField
+          isEditing={isEditing}
           label="Date *"
           value={formatDateOnly(draft.date)}
           placeholder="dd-mm-yyyy"
@@ -271,6 +312,7 @@ export const ExpenseDetailsForm = ({
           onPress={() => openPicker("date")}
         />
         <TransactionSelectField
+          isEditing={isEditing}
           label="Category *"
           value={draft.category}
           placeholder="Select category"
@@ -284,6 +326,7 @@ export const ExpenseDetailsForm = ({
           onPress={() => openPicker("category")}
         />
         <TransactionSelectField
+          isEditing={isEditing}
           label="Event"
           value={draft.event}
           placeholder="Select event"
@@ -291,6 +334,7 @@ export const ExpenseDetailsForm = ({
           onPress={() => openPicker("event")}
         />
         <TransactionSelectField
+          isEditing={isEditing}
           label="Payment Method"
           value={draft.paymentMethod}
           placeholder="Select payment method"
@@ -304,6 +348,7 @@ export const ExpenseDetailsForm = ({
         />
         {!isCash && (
           <ExpenseInput
+            isEditing={isEditing}
             label="Transaction ID"
             placeholder="Optional"
             value={draft.transactionId}
@@ -317,6 +362,7 @@ export const ExpenseDetailsForm = ({
         )}
         {showNotes && (
           <ExpenseInput
+            isEditing={isEditing}
             label="Notes"
             placeholder="Optional"
             value={draft.notes}
@@ -329,23 +375,25 @@ export const ExpenseDetailsForm = ({
             onContentSizeChange={revealFocusedField}
           />
         )}
-        <ScalePressable
-          accessibilityRole="button"
-          accessibilityLabel={showNotes ? "Hide Notes" : "Add Notes"}
-          accessibilityState={{ expanded: showNotes }}
-          className="min-h-11 items-end justify-center web:cursor-pointer"
-          onPress={() => {
-            if (showNotes && focusedField.current === "notes") {
-              focusedField.current = null;
-              Keyboard.dismiss();
-            }
-            setShowNotes((current) => !current);
-          }}
-        >
-          <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack underline">
-            {showNotes ? "Hide Notes" : "Add Notes"}
-          </Text>
-        </ScalePressable>
+        {!isEditing && (
+          <ScalePressable
+            accessibilityRole="button"
+            accessibilityLabel={showNotes ? "Hide Notes" : "Add Notes"}
+            accessibilityState={{ expanded: showNotes }}
+            className="min-h-11 items-end justify-center web:cursor-pointer"
+            onPress={() => {
+              if (showNotes && focusedField.current === "notes") {
+                focusedField.current = null;
+                Keyboard.dismiss();
+              }
+              setShowNotes((current) => !current);
+            }}
+          >
+            <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack underline">
+              {showNotes ? "Hide Notes" : "Add Notes"}
+            </Text>
+          </ScalePressable>
+        )}
       </ScrollView>
       {activePicker?.type === "date" && viewportHeight > 0 && (
         <CalendarDatePicker

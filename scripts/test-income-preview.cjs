@@ -46,6 +46,162 @@ const {
   hasCustomAlertErrors,
 } = loadSource("utils/alert.ts");
 const { isDateKeyInBounds } = loadSource("utils/date.ts");
+const {
+  applyExpenseDraft,
+  expenseEntryToDraft,
+  filterExpenseEntries,
+  buildExpensePreviewOverview,
+} = loadSource("utils/expense.ts");
+const { EXPENSE_CATEGORY_OPTIONS: expenseCategories } = loadSource(
+  "utils/constants/expense.ts",
+);
+
+function expenseFixture(overrides = {}) {
+  return {
+    id: "expense-test-1",
+    name: "Coffee",
+    amount: 12.75,
+    date: "2025-04-10",
+    category: expenseCategories[0],
+    event: "Regular",
+    paymentMethod: "Bank",
+    transactionId: "REF-123",
+    notes: "Morning drink",
+    ...overrides,
+  };
+}
+
+test("Expense edit round-trip retains decimals, IDs, artwork and alert metadata", () => {
+  const entry = expenseFixture({ alert: { kind: "email" } });
+  const draft = expenseEntryToDraft(entry);
+  const changed = applyExpenseDraft(
+    entry,
+    { ...draft, name: " Tea ", amount: "5.25", notes: " Note " },
+    expenseCategories,
+  );
+  assert.equal(changed.id, entry.id);
+  assert.equal(changed.category, entry.category);
+  assert.equal(changed.alert, entry.alert);
+  assert.equal(changed.amount, 5.25);
+  assert.equal(changed.name, "Tea");
+  assert.equal(changed.notes, "Note");
+  assert.equal(entry.name, "Coffee");
+  assert.equal(entry.amount, 12.75);
+});
+
+test("Expense Cash edits remove digital references and category changes use matching artwork", () => {
+  const entry = expenseFixture();
+  const changed = applyExpenseDraft(
+    entry,
+    {
+      ...expenseEntryToDraft(entry),
+      category: "Transportation",
+      paymentMethod: "Cash",
+    },
+    expenseCategories,
+  );
+  assert.equal(changed.transactionId, "");
+  assert.equal(changed.category.iconKey, "transportation");
+  const custom = applyExpenseDraft(
+    entry,
+    { ...expenseEntryToDraft(entry), category: "API category" },
+    expenseCategories,
+  );
+  assert.equal(custom.category.name, "API category");
+  assert.equal(custom.category.iconKey, undefined);
+});
+
+test("Expense search includes name/event/reference and intersects inclusive log filters", () => {
+  const entries = [
+    expenseFixture(),
+    expenseFixture({
+      id: "2",
+      name: "Bus ticket",
+      date: "2025-04-11",
+      category: expenseCategories[1],
+      paymentMethod: "Cash",
+      event: "Travel",
+      transactionId: "",
+    }),
+  ];
+  const all = { startDate: "", endDate: "", categories: [], method: "Default" };
+  assert.equal(
+    filterExpenseEntries(entries, all, "coffee")[0].id,
+    "expense-test-1",
+  );
+  assert.equal(filterExpenseEntries(entries, all, "travel")[0].id, "2");
+  assert.equal(filterExpenseEntries(entries, all, "ref-123").length, 1);
+  assert.equal(
+    filterExpenseEntries(
+      entries,
+      {
+        ...all,
+        startDate: "2025-04-10",
+        endDate: "2025-04-10",
+        categories: ["Food & Dining"],
+        method: "Bank",
+      },
+      "coffee",
+    ).length,
+    1,
+  );
+  assert.equal(
+    filterExpenseEntries(entries, { ...all, method: "Cash" }, "coffee").length,
+    0,
+  );
+  assert.equal(filterExpenseEntries(entries, all, "")[0].id, "2");
+  assert.equal(entries[0].id, "expense-test-1");
+});
+
+test("Expense overview has independent period, real ranked sums and both balance signs", () => {
+  const period = {
+    startDate: "2025-04-01",
+    endDate: "2025-04-30",
+    label: "April",
+  };
+  const incomes = [{ id: "income", amount: 100, date: "2025-04-10" }];
+  const entries = [
+    expenseFixture({ amount: 30 }),
+    expenseFixture({ id: "2", amount: 20 }),
+    expenseFixture({ id: "outside", amount: 999, date: "2025-05-01" }),
+  ];
+  const stats = buildExpensePreviewOverview(entries, incomes, period);
+  assert.equal(stats.expense, 50);
+  assert.equal(stats.income, 100);
+  assert.equal(stats.balance, 50);
+  assert.equal(stats.topCategories.length, 1);
+  assert.equal(stats.topCategories[0].amount, 50);
+  assert.equal(stats.topCategories[0].changePercent, null);
+  assert.equal(buildExpensePreviewOverview(entries, [], period).balance, -50);
+  assert.equal(
+    buildExpensePreviewOverview([], incomes, period).topCategories.length,
+    0,
+  );
+});
+
+test("Shared empty-state assets exist with their original design geometry", () => {
+  const png = fs.readFileSync(
+    path.join(root, "assets/illustrations/transaction-empty-summary.png"),
+  );
+  assert.ok(png.length > 500);
+  assert.equal(png.readUInt32BE(16), 60);
+  assert.equal(png.readUInt32BE(20), 60);
+  const svg = fs.readFileSync(
+    path.join(root, "assets/illustrations/transaction-empty-log.svg"),
+    "utf8",
+  );
+  assert.match(svg.slice(0, 160), /width="48" height="48"/);
+  for (const name of [
+    "home-bottom-nav-add-expense-active.svg",
+    "home-bottom-nav-home-outline-gray.svg",
+  ]) {
+    const icon = fs.readFileSync(
+      path.join(root, "assets/icons/home", name),
+      "utf8",
+    );
+    assert.match(icon.slice(0, 230), /width="32" height="32"/);
+  }
+});
 const { getBelowPickerSpace } = loadSource("utils/pickerPosition.ts");
 const { toTimeWheelValue, fromTimeWheelValue, getWheelIndex } =
   loadSource("utils/time.ts");

@@ -1,9 +1,13 @@
-// Shares the same financial summary layout between Income Review and Details.
+// Shared financial summary layout; optional Expense rows leave Income unchanged.
 import { parseDateOnly } from "@/utils/date";
 import { Text, View } from "react-native";
 
 interface IncomeSummaryProps {
   title: string;
+  name?: string;
+  sourceLabel?: string;
+  event?: string;
+  transactionId?: string;
   dateLabel?: string;
   amount: string;
   date: string;
@@ -14,6 +18,10 @@ interface IncomeSummaryProps {
 
 export default function IncomeSummary({
   title,
+  name,
+  sourceLabel = "Source:",
+  event,
+  transactionId,
   dateLabel = "Date:",
   amount,
   date,
@@ -22,6 +30,9 @@ export default function IncomeSummary({
   notes,
 }: IncomeSummaryProps) {
   const rows = [
+    ...(name !== undefined
+      ? [{ id: "name", label: "Expense Name:", value: name }]
+      : []),
     { id: "amount", label: "Amount:", value: amount },
     {
       id: "date",
@@ -33,8 +44,20 @@ export default function IncomeSummary({
           year: "numeric",
         }) ?? "—",
     },
-    { id: "source", label: "Source:", value: source },
+    { id: "source", label: sourceLabel, value: source },
+    ...(event !== undefined
+      ? [{ id: "event", label: "Event:", value: event || "—" }]
+      : []),
     { id: "method", label: "Payment Method:", value: paymentMethod || "—" },
+    ...(transactionId !== undefined
+      ? [
+          {
+            id: "reference",
+            label: "Transaction ID:",
+            value: transactionId || "—",
+          },
+        ]
+      : []),
   ];
   return (
     <View className="gap-2">

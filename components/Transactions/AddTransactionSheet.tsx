@@ -8,7 +8,7 @@ import CustomAlertForm from "@/components/Transactions/CustomAlertForm";
 import { useCustomAlertDraft } from "@/hooks/useCustomAlertDraft";
 import ScalePressable from "@/components/ui/ScalePressable";
 import type { AlertDeliveryKind } from "@/types/Alert";
-import type { ExpenseSheetStep } from "@/types/Expense";
+import type { ExpenseSheetStep, ExpenseAlertSetup } from "@/types/Expense";
 import { PREVIEW_CAN_USE_CUSTOM_ALERTS } from "@/utils/constants/alert";
 import { getAlertSelectionTarget } from "@/utils/alert";
 import { TransactionTypeTabs } from "@/components/Transactions/TransactionTypeTabs";
@@ -20,7 +20,6 @@ import type {
   IncomeFormErrors,
   TransactionType,
 } from "@/types/Transaction";
-import { INITIAL_EXPENSE_DRAFT } from "@/utils/constants/transaction";
 import { useState } from "react";
 import { Keyboard, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,6 +30,9 @@ interface AddTransactionSheetProps {
   availableHeight: number;
   selectedType: TransactionType;
   incomeDraft: IncomeDraft;
+  expenseDraft: ExpenseDraft;
+  onChangeExpense: (field: keyof ExpenseDraft, value: string) => void;
+  onReviewExpense: (alert: ExpenseAlertSetup) => void;
   isReviewOpen: boolean;
   expenseStep: ExpenseSheetStep;
   onChangeExpenseStep: (step: ExpenseSheetStep) => void;
@@ -44,6 +46,9 @@ export const AddTransactionSheet = ({
   availableHeight,
   selectedType,
   incomeDraft,
+  expenseDraft,
+  onChangeExpense,
+  onReviewExpense,
   isReviewOpen,
   expenseStep,
   onChangeExpenseStep,
@@ -66,10 +71,6 @@ export const AddTransactionSheet = ({
     Math.max(visibleHeight - top - 8, 0),
   );
 
-  const [expenseDraft, setExpenseDraft] = useState<ExpenseDraft>(
-    INITIAL_EXPENSE_DRAFT,
-  );
-
   const [incomeErrors, setIncomeErrors] = useState<IncomeFormErrors>({});
   const [incomeValidationAttempt, setIncomeValidationAttempt] = useState(0);
   const [expenseErrors, setExpenseErrors] = useState<ExpenseFormErrors>({});
@@ -83,21 +84,13 @@ export const AddTransactionSheet = ({
   const isAlertStep = isAlertSelection || isAlertConfig;
   const customAlerts = useCustomAlertDraft();
 
-  const showReviewComingNext = () =>
-    showInfo(
-      "Expense review will be connected next. Nothing has been saved or scheduled.",
-      "Coming next",
-    );
+  const openExpenseReview = (alert: ExpenseAlertSetup = { kind: null }) => {
+    Keyboard.dismiss();
+    onReviewExpense(alert);
+  };
 
   const updateExpenseField = (field: keyof ExpenseDraft, value: string) => {
-    setExpenseDraft((currentDraft) => ({
-      ...currentDraft,
-      [field]: value,
-      // Cash has no digital reference; clear it when switching payment methods.
-      ...(field === "paymentMethod" && value === "Cash"
-        ? { transactionId: "" }
-        : {}),
-    }));
+    onChangeExpense(field, value);
     if (
       field === "name" ||
       field === "amount" ||
@@ -121,7 +114,8 @@ export const AddTransactionSheet = ({
 
   const handleNext = () => {
     if (isAlertConfig) {
-      if (customAlerts.validate()) showReviewComingNext();
+      if (customAlerts.validate())
+        openExpenseReview({ kind: "custom", custom: customAlerts.draft });
       return;
     }
     if (isAlertSelection) {
@@ -137,17 +131,14 @@ export const AddTransactionSheet = ({
         return;
       }
       if (target === "review") {
-        showReviewComingNext();
+        openExpenseReview();
         return;
       }
       if (target === "custom-config") {
         onChangeExpenseStep("alert-config");
         return;
       }
-      showInfo(
-        `${alertKind === "email" ? "Email" : "Custom"} alert configuration will be connected next. No alert has been scheduled or sent.`,
-        "Coming next",
-      );
+      openExpenseReview({ kind: "email" });
       return;
     }
     if (selectedType === "income") {
@@ -173,7 +164,7 @@ export const AddTransactionSheet = ({
     Keyboard.dismiss();
     if (expenseDraft.paymentMethod === "Credit Card") {
       onChangeExpenseStep("alert-selection");
-    } else showReviewComingNext();
+    } else openExpenseReview();
   };
 
   const isImplementedType =
@@ -278,7 +269,7 @@ export const AddTransactionSheet = ({
                 accessibilityRole="button"
                 accessibilityLabel="Skip alert setup"
                 className="mt-3 min-h-11 items-center justify-center web:cursor-pointer"
-                onPress={showReviewComingNext}
+                onPress={() => openExpenseReview()}
               >
                 <Text className="font-PlusJakartaSans-medium-500 text-sm text-primaryBlack underline">
                   Skip

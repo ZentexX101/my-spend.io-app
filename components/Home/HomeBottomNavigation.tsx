@@ -1,14 +1,18 @@
 // Displays the Home tab bar with the Figma-matched center FAB cutout.
 import AddExpenseIcon from "@/assets/icons/home/home-bottom-nav-add-expense.svg";
+import ActiveAddExpenseIcon from "@/assets/icons/home/home-bottom-nav-add-expense-active.svg";
 import ActiveHomeIcon from "@/assets/icons/home/home-bottom-nav-home-active.svg";
+import InactiveHomeIcon from "@/assets/icons/home/home-bottom-nav-home-outline-gray.svg";
 import HomeBottomNavFab from "@/assets/icons/home/home-bottom-nav-fab.svg";
 import FabCutout from "@/assets/icons/home/home-bottom-nav-fab-cutout.svg";
-import { Pressable, Text, useWindowDimensions, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
+import ScalePressable from "@/components/ui/ScalePressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface HomeBottomNavigationProps {
   onAddExpense: () => void;
   onHome?: () => void;
+  activeTab?: "home" | "add";
 }
 
 const TAB_HEIGHT = 72;
@@ -20,6 +24,7 @@ const SIDE_OVERLAP = 2;
 export const HomeBottomNavigation = ({
   onAddExpense,
   onHome,
+  activeTab = "home",
 }: HomeBottomNavigationProps) => {
   const { bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -30,27 +35,34 @@ export const HomeBottomNavigation = ({
   return (
     <View>
       <View className="relative" style={{ height: TAB_HEIGHT }}>
-        <Pressable
+        <ScalePressable
           accessibilityRole="tab"
           accessibilityLabel="Home"
-          accessibilityState={{ selected: true }}
+          accessibilityState={{ selected: activeTab === "home" }}
           disabled={!onHome}
           onPress={onHome}
-          className="absolute bottom-0 left-0 items-center justify-center rounded-tr-xl bg-white py-[7px]"
-          style={{
+          className="h-full w-full items-center justify-center rounded-tr-xl bg-white py-[7px]"
+          wrapperStyle={{
+            position: "absolute",
+            bottom: 0,
+            left: 0,
             width: sideWidth,
             height: TAB_HEIGHT,
             zIndex: 1,
           }}
         >
-          <View className="h-[58px] w-[104px] items-center justify-center gap-1 rounded-[33px] bg-[#FAFAFA] py-1.5">
-            <ActiveHomeIcon width={32} height={32} />
+          <View
+            className={`h-[58px] w-[104px] items-center justify-center gap-1 rounded-[33px] py-1.5 ${activeTab === "home" ? "bg-subtleSurface" : ""}`}
+          >
+            {activeTab === "home" ? <ActiveHomeIcon /> : <InactiveHomeIcon />}
 
-            <Text className="font-PlusJakartaSans-Regular text-xs text-primaryGreen">
+            <Text
+              className={`font-PlusJakartaSans-Regular text-xs ${activeTab === "home" ? "text-primaryGreen" : "text-primaryGray"}`}
+            >
               Home
             </Text>
           </View>
-        </Pressable>
+        </ScalePressable>
 
         {/* This exact Figma SVG makes the white U surface below the transparent gap. */}
         <View
@@ -66,11 +78,15 @@ export const HomeBottomNavigation = ({
           <FabCutout />
         </View>
 
-        <Pressable
+        <ScalePressable
           accessibilityRole="tab"
           accessibilityLabel="Add expense"
-          className="absolute bottom-0 right-0 items-center justify-center rounded-tl-xl bg-white py-[7px]"
-          style={{
+          accessibilityState={{ selected: activeTab === "add" }}
+          className="h-full w-full items-center justify-center rounded-tl-xl bg-white py-[7px]"
+          wrapperStyle={{
+            position: "absolute",
+            bottom: 0,
+            right: 0,
             width: sideWidth,
             height: TAB_HEIGHT,
             zIndex: 1,
@@ -78,20 +94,27 @@ export const HomeBottomNavigation = ({
           onPress={onAddExpense}
         >
           <View className="h-[58px] w-[104px] items-center justify-center gap-1 py-1.5">
-            <AddExpenseIcon width={32} height={32} />
+            {activeTab === "add" ? (
+              <ActiveAddExpenseIcon />
+            ) : (
+              <AddExpenseIcon />
+            )}
 
-            <Text className="font-PlusJakartaSans-Regular text-xs text-[#5E5F60]">
+            <Text
+              className={`font-PlusJakartaSans-Regular text-xs ${activeTab === "add" ? "text-primaryGreen" : "text-primaryGray"}`}
+            >
               Add Expense
             </Text>
           </View>
-        </Pressable>
+        </ScalePressable>
 
-        <Pressable
+        <ScalePressable
           accessibilityRole="button"
           accessibilityLabel="Add expense"
           accessibilityHint="Opens the add expense form"
-          className="absolute items-center justify-center"
-          style={{
+          className="h-full w-full items-center justify-center"
+          wrapperStyle={{
+            position: "absolute",
             width: FAB_SIZE,
             height: FAB_SIZE,
             left: "50%",
@@ -102,7 +125,7 @@ export const HomeBottomNavigation = ({
           onPress={onAddExpense}
         >
           <HomeBottomNavFab />
-        </Pressable>
+        </ScalePressable>
       </View>
 
       <View className="bg-white" style={{ height: bottom }} />

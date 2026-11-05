@@ -1,0 +1,55 @@
+// Displays one existing Expense; fixed actions never cover the scrollable summary.
+import CommonButton from "@/components/CommonButton";
+import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
+import IncomePageHeader from "@/components/Income/IncomePageHeader";
+import ExpenseSummary from "@/components/Expense/ExpenseSummary";
+import { expenseEntryToDraft } from "@/utils/expense";
+import type { ExpenseEntry } from "@/types/Expense";
+import { ScrollView, View } from "react-native";
+
+interface ExpenseDetailsScreenProps {
+  entry: ExpenseEntry;
+  onBack: () => void;
+  onDownload: () => void;
+  onHome: () => void;
+  onAddExpense: () => void;
+}
+
+export default function ExpenseDetailsScreen({
+  entry,
+  onBack,
+  onDownload,
+  onHome,
+  onAddExpense,
+}: ExpenseDetailsScreenProps) {
+  return (
+    <View className="flex-1 bg-white">
+      <IncomePageHeader title="Expense Details" onBack={onBack} />
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="px-5 py-6"
+        showsVerticalScrollIndicator={false}
+      >
+        <ExpenseSummary
+          title="Expense Summary"
+          draft={expenseEntryToDraft(entry)}
+        />
+      </ScrollView>
+      <View className="gap-3 bg-white px-5 pb-3 pt-3">
+        <CommonButton buttonText="Download" onPressFunc={onDownload} />
+        <CommonButton
+          buttonText="Done"
+          variant="secondary"
+          onPressFunc={onBack}
+        />
+      </View>
+      <View className="bg-white pt-9">
+        <HomeBottomNavigation
+          activeTab="add"
+          onHome={onHome}
+          onAddExpense={onAddExpense}
+        />
+      </View>
+    </View>
+  );
+}

@@ -22,15 +22,16 @@ const HomeDashboard = () => {
   const { showInfo } = useAlertDialog();
   const { bottom } = useSafeAreaInsets();
   const router = useRouter();
-  const isOpeningIncomeRef = useRef(false);
+  const isOpeningFeatureRef = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
-      isOpeningIncomeRef.current = false;
+      isOpeningFeatureRef.current = false;
 
       const task = requestIdleCallback(
         () => {
           router.prefetch("/income");
+          router.prefetch("/expense");
         },
         { timeout: 1000 },
       );
@@ -47,11 +48,11 @@ const HomeDashboard = () => {
   };
 
   const handleFeaturePress = (feature: HomeFeature) => {
-    if (feature.id === "income") {
-      if (isOpeningIncomeRef.current) return;
+    if (feature.id === "income" || feature.id === "expense") {
+      if (isOpeningFeatureRef.current) return;
 
-      isOpeningIncomeRef.current = true;
-      router.navigate("/income");
+      isOpeningFeatureRef.current = true;
+      router.navigate(feature.id === "income" ? "/income" : "/expense");
       return;
     }
 
@@ -107,7 +108,7 @@ const HomeDashboard = () => {
             onPress={() => showComingSoon("Promotion")}
           />
           <HomeRecentExpensesEmpty
-            onAddExpense={() => showComingSoon("Add Expense")}
+            onAddExpense={() => router.push("/add-transaction")}
           />
         </View>
       </ScrollView>

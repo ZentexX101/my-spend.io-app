@@ -14,6 +14,8 @@ import {
 export type IncomeRowAction = "edit" | "details" | "delete";
 
 interface IncomeActionMenuProps {
+  entity?: "Income" | "Expense";
+  detailsLabel?: string;
   anchor: LayoutRectangle;
   viewport: { width: number; height: number };
   bottomClearance: number;
@@ -31,6 +33,8 @@ const MENU_HEIGHT = 168;
 const EDGE_GAP = 12;
 
 export default function IncomeActionMenu({
+  entity = "Income",
+  detailsLabel = "Details",
   anchor,
   viewport,
   bottomClearance,
@@ -69,7 +73,7 @@ export default function IncomeActionMenu({
     <View className="absolute inset-0" style={{ zIndex: 25 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Close income actions"
+        accessibilityLabel={`Close ${entity.toLowerCase()} actions`}
         onPress={onClose}
         className="absolute inset-0"
       />
@@ -86,7 +90,7 @@ export default function IncomeActionMenu({
             <ScalePressable
               key={action.id}
               accessibilityRole="button"
-              accessibilityLabel={`${action.label} income`}
+              accessibilityLabel={`${action.id === "details" ? detailsLabel : action.label} ${entity.toLowerCase()}`}
               onPress={() => onAction(action.id)}
               className={`min-h-11 flex-row items-center gap-2 rounded-md px-2 web:cursor-pointer ${action.id === "delete" ? "bg-subtleSurface" : "bg-white"}`}
             >
@@ -101,7 +105,7 @@ export default function IncomeActionMenu({
                     />
                   </View>
                   <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack">
-                    {action.label}
+                    {action.id === "details" ? detailsLabel : action.label}
                   </Text>
                 </>
               )}

@@ -1,10 +1,19 @@
-// Coordinates the transaction sheet, shared Income draft, and full-page review.
+// Owns Income/Expense drafts, review navigation and local Expense submission.
 import { AddTransactionSheet } from "@/components/Transactions/AddTransactionSheet";
+import ExpenseReview from "@/components/Transactions/ExpenseReview";
+import { useExpensePreview } from "@/hooks/useExpensePreview";
 import IncomeReview from "@/components/Transactions/IncomeReview";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
-import type { IncomeDraft, TransactionType } from "@/types/Transaction";
-import type { ExpenseSheetStep } from "@/types/Expense";
-import { INITIAL_INCOME_DRAFT } from "@/utils/constants/transaction";
+import type {
+  ExpenseDraft,
+  IncomeDraft,
+  TransactionType,
+} from "@/types/Transaction";
+import type { ExpenseSheetStep, ExpenseAlertSetup } from "@/types/Expense";
+import {
+  INITIAL_INCOME_DRAFT,
+  INITIAL_EXPENSE_DRAFT,
+} from "@/utils/constants/transaction";
 import { usePreventRemove } from "@react-navigation/native";
 import {
   useLocalSearchParams,
@@ -27,12 +36,34 @@ const KEYBOARD_CLEARANCE = 12;
 export default function AddTransactionModal() {
   const router = useRouter();
   const navigation = useNavigation();
-  const isOpeningIncomesRef = useRef(false);
+  const isOpeningHistoryRef = useRef(false);
   const isClosingFlowRef = useRef(false);
   const { initialType } = useLocalSearchParams<{
     initialType?: string;
   }>();
   const { showAlert } = useAlertDialog();
+  const { addExpense } = useExpensePreview();
+  const [expenseDraft, setExpenseDraft] = useState<ExpenseDraft>(
+    INITIAL_EXPENSE_DRAFT,
+  );
+  const [expenseAlert, setExpenseAlert] = useState<ExpenseAlertSetup>({
+    kind: null,
+  });
+  const submittedExpenseId = useRef<string | null>(null);
+  const [expenseSubmitted, setExpenseSubmitted] = useState(false);
+  const openExpenses = () => {
+    isOpeningHistoryRef.current = true;
+    router.dismissTo("/expense");
+  };
+  const updateExpenseField = (field: keyof ExpenseDraft, value: string) => {
+    setExpenseDraft((current) => ({
+      ...current,
+      [field]: value,
+      ...(field === "paymentMethod" && value === "Cash"
+        ? { transactionId: "" }
+        : {}),
+    }));
+  };
   const containerRef = useRef<View>(null);
   const keyboardTopRef = useRef<number | null>(null);
 
@@ -48,19 +79,22 @@ export default function AddTransactionModal() {
   const isExpenseAlertStep =
     selectedType === "expense" && expenseStep !== "details";
 
-  const returnToIncome = useCallback(() => {
-    setSelectedType("income");
+  const returnToForm = () => {
+    if (selectedType === "expense" && submittedExpenseId.current) {
+      openExpenses();
+      return;
+    }
     setIsReviewOpen(false);
-  }, []);
+  };
 
   // Back walks through local steps; an explicit close may leave the whole flow.
   usePreventRemove(isReviewOpen || isExpenseAlertStep, ({ data }) => {
-    if (isOpeningIncomesRef.current || isClosingFlowRef.current) {
+    if (isOpeningHistoryRef.current || isClosingFlowRef.current) {
       navigation.dispatch(data.action);
       return;
     }
 
-    if (isReviewOpen) returnToIncome();
+    if (isReviewOpen) returnToForm();
     else {
       Keyboard.dismiss();
       setExpenseStep(
@@ -141,9 +175,34 @@ export default function AddTransactionModal() {
 
   const openExpenseForm = () => {
     setSelectedType("expense");
+    setExpenseStep("details");
     setIsReviewOpen(false);
   };
 
+  const openExpenseReview = (alert: ExpenseAlertSetup) => {
+    Keyboard.dismiss();
+    keyboardTopRef.current = null;
+    setKeyboardOverlap(0);
+    setExpenseAlert(alert);
+    setIsReviewOpen(true);
+  };
+  const handleExpenseSubmit = () => {
+    if (submittedExpenseId.current) {
+      openExpenses();
+      return;
+    }
+    submittedExpenseId.current = addExpense(expenseDraft, expenseAlert);
+    setExpenseSubmitted(true);
+    showAlert({
+      type: "success",
+      presentation: "animated-success",
+      title: "Expense Added Successfully",
+      message:
+        "Preview only — saved for this session. No alert has been scheduled.",
+      confirmText: "View Expenses",
+      onConfirm: openExpenses,
+    });
+  };
   const handleIncomeSubmit = () => {
     // Preview only: real success will follow the create-income API response.
     showAlert({
@@ -153,7 +212,7 @@ export default function AddTransactionModal() {
       message: "Preview only — nothing saved.",
       confirmText: "View Incomes",
       onConfirm: () => {
-        isOpeningIncomesRef.current = true;
+        isOpeningHistoryRef.current = true;
         router.dismissTo("/income");
       },
     });
@@ -202,6 +261,9 @@ export default function AddTransactionModal() {
           availableHeight={availableHeight}
           selectedType={selectedType}
           incomeDraft={incomeDraft}
+          expenseDraft={expenseDraft}
+          onChangeExpense={updateExpenseField}
+          onReviewExpense={openExpenseReview}
           isReviewOpen={isReviewOpen}
           expenseStep={expenseStep}
           onChangeExpenseStep={setExpenseStep}
@@ -218,12 +280,26 @@ export default function AddTransactionModal() {
 
       {isReviewOpen && (
         <View className="absolute inset-0 bg-white">
-          <IncomeReview
-            draft={incomeDraft}
-            onBack={returnToIncome}
-            onSubmit={handleIncomeSubmit}
-            onAddExpense={openExpenseForm}
-          />
+          {selectedType === "expense" ? (
+            <ExpenseReview
+              draft={expenseDraft}
+              submitted={expenseSubmitted}
+              onBack={returnToForm}
+              onSubmit={handleExpenseSubmit}
+              onAddExpense={expenseSubmitted ? openExpenses : openExpenseForm}
+              onHome={() => {
+                isClosingFlowRef.current = true;
+                router.dismissTo("/(tabs)/home");
+              }}
+            />
+          ) : (
+            <IncomeReview
+              draft={incomeDraft}
+              onBack={returnToForm}
+              onSubmit={handleIncomeSubmit}
+              onAddExpense={openExpenseForm}
+            />
+          )}
         </View>
       )}
     </View>

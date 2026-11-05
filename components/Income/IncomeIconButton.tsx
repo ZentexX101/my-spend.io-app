@@ -19,7 +19,7 @@ interface IncomeIconButtonProps {
   icon: ComponentProps<typeof Ionicons>["name"];
   label: string;
   onPress: () => void;
-  tone?: "default" | "green" | "solid";
+  tone?: "default" | "green" | "solid" | "danger";
   appearance?: "framed" | "plain";
   iconSize?: number;
 }
@@ -60,7 +60,9 @@ export default function IncomeIconButton({
                 ? "text-white"
                 : tone === "green" || pressed
                   ? "text-primaryGreen"
-                  : "text-primaryGray"
+                  : tone === "danger"
+                    ? "text-validationError"
+                    : "text-primaryGray"
             }
           />
         </View>

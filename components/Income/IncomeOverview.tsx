@@ -1,5 +1,6 @@
 // Displays Income statistics and ranked sources without owning data fetching.
-import IncomeIconButton from "@/components/Income/IncomeIconButton";
+import TransactionOverviewHeader from "@/components/Transactions/TransactionOverviewHeader";
+import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
 import { IncomeSourceIcon } from "@/components/Transactions/IncomeSourcePicker";
 import type { IncomeOverviewData } from "@/types/Income";
 import { Text, View } from "react-native";
@@ -36,37 +37,13 @@ export default function IncomeOverview({
 
   return (
     <View className="gap-3">
-      <View>
-        <View className="flex-row items-center justify-between">
-          <View className="min-w-0 flex-1 flex-row items-center">
-            <Text className="shrink font-PlusJakartaSans-SemiBold text-base text-primaryBlack">
-              Income Overview
-            </Text>
-            <IncomeIconButton
-              icon="open-outline"
-              label="Open Income reports"
-              tone="green"
-              onPress={onReports}
-            />
-          </View>
-
-          <IncomeIconButton
-            icon="calendar-outline"
-            label="Change overview date range"
-            onPress={onDateRange}
-          />
-          <IncomeIconButton
-            icon="add"
-            label="Add income"
-            tone="solid"
-            onPress={onAdd}
-          />
-        </View>
-
-        <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
-          {data.periodLabel}
-        </Text>
-      </View>
+      <TransactionOverviewHeader
+        entity="Income"
+        periodLabel={data.periodLabel}
+        onReports={onReports}
+        onDateRange={onDateRange}
+        onAdd={onAdd}
+      />
 
       <View className="gap-2 rounded-xl bg-inputField p-2">
         <View className="flex-row gap-1">
@@ -97,9 +74,7 @@ export default function IncomeOverview({
           </Text>
 
           {data.topSources.length === 0 ? (
-            <Text className="py-4 font-PlusJakartaSans-Regular text-xs text-primaryGray">
-              No income sources yet.
-            </Text>
+            <TransactionEmptyState message="You do not have any Income yet" />
           ) : (
             data.topSources.slice(0, 2).map((item, index) => (
               <View

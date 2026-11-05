@@ -29,6 +29,8 @@ import {
 type ActivePicker = "dates" | "categories" | "method" | null;
 
 interface IncomeFilterPanelProps {
+  entity?: "Income" | "Expense";
+  categoryOptions?: { id: string; name: string }[];
   anchor: LayoutRectangle;
   viewport: { width: number; height: number };
   bottomClearance: number;
@@ -64,6 +66,8 @@ function formatFilterDate(value: string): string {
 }
 
 export default function IncomeFilterPanel({
+  entity = "Income",
+  categoryOptions,
   anchor,
   viewport,
   bottomClearance,
@@ -71,6 +75,13 @@ export default function IncomeFilterPanel({
   onClose,
   onApply,
 }: IncomeFilterPanelProps) {
+  const categories = categoryOptions
+    ? categoryOptions.map((item) => ({
+        id: item.id,
+        label: item.name,
+        value: item.name,
+      }))
+    : CATEGORY_OPTIONS;
   const [draft, setDraft] = useState<IncomeLogFilters>(() => ({
     ...value,
     categories: [...value.categories],
@@ -125,7 +136,7 @@ export default function IncomeFilterPanel({
     <View className="absolute inset-0" style={{ zIndex: 20 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Close income filter without applying changes"
+        accessibilityLabel={`Close ${entity.toLowerCase()} filter without applying changes`}
         accessible={!pickerOpen}
         disabled={pickerOpen}
         onPress={onClose}
@@ -150,7 +161,7 @@ export default function IncomeFilterPanel({
 
           <ScalePressable
             accessibilityRole="button"
-            accessibilityLabel="Close income filter"
+            accessibilityLabel={`Close ${entity.toLowerCase()} filter`}
             className="h-11 w-11 items-center justify-center web:cursor-pointer"
             onPress={onClose}
           >
@@ -215,7 +226,7 @@ export default function IncomeFilterPanel({
             <View className="min-w-0 flex-1 flex-row items-center">
               <ScalePressable
                 accessibilityRole="button"
-                accessibilityLabel="Select income categories"
+                accessibilityLabel={`Select ${entity.toLowerCase()} categories`}
                 accessibilityState={{
                   expanded: activePicker === "categories",
                 }}
@@ -360,7 +371,7 @@ export default function IncomeFilterPanel({
       {activePicker === "categories" && (
         <FilterOptionPicker
           title="All Categories"
-          options={CATEGORY_OPTIONS}
+          options={categories}
           selectedValues={draft.categories}
           anchor={popupAnchor}
           viewport={viewport}
