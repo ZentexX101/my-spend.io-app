@@ -20,3 +20,11 @@ export interface IncomeOverviewData {
     changePercent: number | null;
   }[];
 }
+
+// Shared filter shape for local filtering and a future API adapter.
+export interface IncomeLogFilters {
+  startDate: string;
+  endDate: string;
+  categories: string[];
+  method: string;
+}

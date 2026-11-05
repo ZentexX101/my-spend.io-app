@@ -1,5 +1,10 @@
 // Supplies local preview data until Income APIs are integrated.
-import type { IncomeEntry, IncomeOverviewData } from "@/types/Income";
+import type {
+  IncomeEntry,
+  IncomeLogFilters,
+  IncomeOverviewData,
+} from "@/types/Income";
+
 import { INCOME_SOURCE_OPTIONS } from "@/utils/constants/transaction";
 
 const salary = INCOME_SOURCE_OPTIONS.find((source) => source.id === "salary")!;
@@ -52,3 +57,31 @@ export const INCOME_PREVIEW_OVERVIEW: IncomeOverviewData = {
     { source: freelance, amount: 3000, changePercent: 8.2 },
   ],
 };
+
+// Stats have their own fixed preview period, separate from log filtering.
+export const INCOME_PREVIEW_PERIOD = {
+  startDate: "2025-04-01",
+  endDate: "2025-04-30",
+  label: INCOME_PREVIEW_OVERVIEW.periodLabel,
+};
+
+export const INITIAL_INCOME_LOG_FILTERS: IncomeLogFilters = {
+  startDate: "",
+  endDate: "",
+  categories: [],
+  method: "Default",
+};
+
+// Clears every filter so applying the reset restores all income entries.
+export function createResetIncomeFilters(): IncomeLogFilters {
+  return {
+    startDate: "",
+    endDate: "",
+    categories: [],
+    method: "Default",
+  };
+}
+// Shared measurements used when positioning the floating filter panel.
+export const INCOME_FILTER_PANEL_HEIGHT = 296;
+export const INCOME_FILTER_PANEL_GAP = 4;
+export const INCOME_FILTER_EDGE_GAP = 12;

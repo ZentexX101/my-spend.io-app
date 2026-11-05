@@ -14,8 +14,10 @@ import {
   MOST_USED_INCOME_SOURCE_NAMES,
   PAYMENT_METHOD_OPTIONS,
 } from "@/utils/constants/transaction";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { IncomeIcon } from "@/components/Income/IncomeIconButton";
 import FieldError from "@/components/ui/FieldError";
+import ScalePressable from "@/components/ui/ScalePressable";
+import IncomeActionGlyph from "@/components/Income/IncomeActionGlyph";
 import {
   useCallback,
   useEffect,
@@ -25,8 +27,8 @@ import {
 } from "react";
 import {
   Keyboard,
-  Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
@@ -34,7 +36,21 @@ import {
   type LayoutRectangle,
 } from "react-native";
 
+// All Edit controls share one trailing column, independent of icon dimensions.
+const styles = StyleSheet.create({
+  editControl: {
+    position: "absolute",
+    right: 4,
+    top: 0,
+    bottom: 0,
+    width: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
+
 interface IncomeDetailsFormProps {
+  variant?: "add" | "edit";
   draft: IncomeDraft;
   errors: IncomeFormErrors;
   validationAttempt: number;
@@ -43,6 +59,7 @@ interface IncomeDetailsFormProps {
 }
 
 interface SelectFieldProps {
+  isEditing?: boolean;
   label: string;
   value: string;
   placeholder: string;
@@ -54,6 +71,7 @@ interface SelectFieldProps {
 }
 
 function SelectField({
+  isEditing = false,
   label,
   value,
   placeholder,
@@ -65,46 +83,72 @@ function SelectField({
 }: SelectFieldProps) {
   return (
     <>
-      {/* No wrapper: field coordinates stay relative to the form content. */}
-      <Pressable
+      {/* Measure the animation wrapper, relative to the form content. */}
+      <ScalePressable
         accessibilityRole="button"
-        className={`min-h-[60px] flex-row items-center rounded border bg-inputField px-2 py-3 ${
+        accessibilityLabel={label}
+        className={`min-h-[60px] flex-row items-center rounded border bg-inputField px-2 py-3 ${isEditing ? "pr-12" : ""} ${
           errorMessage
             ? "border-validationError"
             : "mb-3 border-inputFieldBorder"
         }`}
         onPress={onPress}
-        onLayout={onLayout}
+        onWrapperLayout={onLayout}
       >
-        <View className="flex-1">
-          <Text
-            className={`mb-1 font-PlusJakartaSans-Regular text-[10px] ${
-              errorMessage ? "text-validationError" : "text-primaryGray"
-            }`}
-          >
-            {label}
-          </Text>
+        {({ pressed }) => (
+          <>
+            <View className="flex-1">
+              <Text
+                className={`mb-1 ${isEditing ? "font-PlusJakartaSans-medium-500 text-[13px]" : "font-PlusJakartaSans-Regular text-[10px]"} ${
+                  errorMessage ? "text-validationError" : "text-primaryGray"
+                }`}
+              >
+                {label}
+              </Text>
 
-          <View className="flex-row items-center gap-1">
-            {leadingIcon}
+              <View className="flex-row items-center gap-1">
+                {leadingIcon}
 
-            <Text
-              className={`flex-1 font-PlusJakartaSans-Regular text-sm ${
-                value || isDate ? "text-primaryBlack" : "text-primaryGray"
-              }`}
-              numberOfLines={1}
-            >
-              {value || placeholder}
-            </Text>
-          </View>
-        </View>
+                <Text
+                  className={`flex-1 ${isEditing ? "font-PlusJakartaSans-medium-500 text-[15px]" : "font-PlusJakartaSans-Regular text-sm"} ${
+                    value || isDate ? "text-primaryBlack" : "text-primaryGray"
+                  }`}
+                  numberOfLines={1}
+                >
+                  {value || placeholder}
+                </Text>
+              </View>
+            </View>
 
-        <MaterialCommunityIcons
-          name={isDate ? "calendar-month-outline" : "chevron-down"}
-          size={isDate ? 16 : 14}
-          color="#545454"
-        />
-      </Pressable>
+            {isEditing ? (
+              <View pointerEvents="none" style={styles.editControl}>
+                {isDate ? (
+                  <IncomeIcon
+                    name="calendar-outline"
+                    size={20}
+                    className={
+                      pressed ? "text-primaryGreen" : "text-primaryGray"
+                    }
+                  />
+                ) : (
+                  <IncomeActionGlyph
+                    name="field"
+                    className={
+                      pressed ? "text-primaryGreen" : "text-primaryGray"
+                    }
+                  />
+                )}
+              </View>
+            ) : (
+              <IncomeIcon
+                name={isDate ? "calendar-outline" : "chevron-down"}
+                size={isDate ? 16 : 14}
+                className={pressed ? "text-primaryGreen" : "text-primaryGray"}
+              />
+            )}
+          </>
+        )}
+      </ScalePressable>
 
       <FieldError message={errorMessage} />
     </>
@@ -118,17 +162,21 @@ interface ActivePicker {
 }
 
 export default function IncomeDetailsForm({
+  variant = "add",
   draft,
   errors,
   validationAttempt,
   isActive = true,
   onChange,
 }: IncomeDetailsFormProps) {
-  const [showNotes, setShowNotes] = useState(false);
+  const isEditing = variant === "edit";
+  const [showNotes, setShowNotes] = useState(isEditing);
   const [viewportHeight, setViewportHeight] = useState(0);
   const [activePicker, setActivePicker] = useState<ActivePicker | null>(null);
 
   const scrollViewRef = useRef<ScrollView>(null);
+  const amountInputRef = useRef<TextInput>(null);
+  const notesInputRef = useRef<TextInput>(null);
   const notesFocusedRef = useRef(false);
   const sourceLayoutRef = useRef<LayoutRectangle | null>(null);
   const dateLayoutRef = useRef<LayoutRectangle | null>(null);
@@ -277,34 +325,59 @@ export default function IncomeDetailsForm({
           onLayout={(event) => {
             amountLayoutRef.current = event.nativeEvent.layout;
           }}
-          className={`min-h-[60px] rounded border bg-inputField px-2 py-3 ${
+          className={`min-h-[60px] rounded border bg-inputField px-2 py-3 ${isEditing ? "pr-12" : ""} ${
             errors.amount
               ? "border-validationError"
               : "mb-3 border-inputFieldBorder"
           }`}
         >
           <Text
-            className={`mb-1 font-PlusJakartaSans-Regular text-[10px] ${
+            className={`mb-1 ${isEditing ? "font-PlusJakartaSans-medium-500 text-[13px]" : "font-PlusJakartaSans-Regular text-[10px]"} ${
               errors.amount ? "text-validationError" : "text-primaryGray"
             }`}
           >
-            Amount *
+            {isEditing ? "Enter amount *" : "Amount *"}
           </Text>
 
-          <TextInput
-            accessibilityLabel="Income amount"
-            className="p-0 font-PlusJakartaSans-Regular text-sm text-primaryBlack"
-            keyboardType="decimal-pad"
-            placeholder="$0"
-            placeholderTextColor="#545454"
-            value={draft.amount}
-            onChangeText={(value) => onChange("amount", value)}
-          />
+          <View className="flex-row items-center">
+            {isEditing && (
+              <Text className="font-PlusJakartaSans-medium-500 text-[15px] text-primaryBlack">
+                $
+              </Text>
+            )}
+            <TextInput
+              ref={amountInputRef}
+              accessibilityLabel="Income amount"
+              className={`min-w-0 flex-1 p-0 text-primaryBlack ${isEditing ? "font-PlusJakartaSans-medium-500 text-[15px]" : "font-PlusJakartaSans-Regular text-sm"}`}
+              keyboardType="decimal-pad"
+              placeholder={isEditing ? "0" : "$0"}
+              placeholderTextColor="#545454"
+              value={draft.amount}
+              onChangeText={(value) => onChange("amount", value)}
+            />
+          </View>
+          {isEditing && (
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityLabel="Edit income amount"
+              onPress={() => amountInputRef.current?.focus()}
+              wrapperStyle={styles.editControl}
+              className="h-11 w-11 items-center justify-center web:cursor-pointer"
+            >
+              {({ pressed }) => (
+                <IncomeActionGlyph
+                  name="field"
+                  className={pressed ? "text-primaryGreen" : "text-primaryGray"}
+                />
+              )}
+            </ScalePressable>
+          )}
         </View>
 
         <FieldError message={errors.amount} />
 
         <SelectField
+          isEditing={isEditing}
           label="Date *"
           value={formatDateOnly(draft.date)}
           placeholder="dd-mm-yyyy"
@@ -317,6 +390,7 @@ export default function IncomeDetailsForm({
         />
 
         <SelectField
+          isEditing={isEditing}
           label="Source *"
           value={draft.source}
           placeholder="Select source"
@@ -325,7 +399,7 @@ export default function IncomeDetailsForm({
           }}
           onPress={() => openPicker("source")}
           leadingIcon={
-            selectedSource ? (
+            !isEditing && selectedSource ? (
               <IncomeSourceIcon source={selectedSource} size={16} />
             ) : undefined
           }
@@ -333,6 +407,7 @@ export default function IncomeDetailsForm({
         />
 
         <SelectField
+          isEditing={isEditing}
           label="Payment Method"
           value={draft.paymentMethod}
           placeholder="Select payment method"
@@ -341,30 +416,37 @@ export default function IncomeDetailsForm({
           }}
           onPress={() => openPicker("payment")}
           leadingIcon={
-            selectedPaymentMethod ? (
+            !isEditing && selectedPaymentMethod ? (
               <PaymentMethodIcon method={selectedPaymentMethod} />
             ) : undefined
           }
         />
 
-        <Pressable
-          accessibilityRole="button"
-          className="items-end py-1"
-          onPress={() => setShowNotes((currentValue) => !currentValue)}
-        >
-          <Text className="font-PlusJakartaSans-Regular text-xs text-primaryBlack underline">
-            {showNotes ? "Hide Input Field" : "Additional Input Field"}
-          </Text>
-        </Pressable>
+        {!isEditing && (
+          <ScalePressable
+            accessibilityRole="button"
+            className="items-end py-1"
+            onPress={() => setShowNotes((currentValue) => !currentValue)}
+          >
+            <Text className="font-PlusJakartaSans-Regular text-xs text-primaryBlack underline">
+              {showNotes ? "Hide Input Field" : "Additional Input Field"}
+            </Text>
+          </ScalePressable>
+        )}
 
         {showNotes && (
-          <View className="mt-2 min-h-[80px] rounded border border-inputFieldBorder bg-inputField px-2 py-3">
-            <Text className="mb-1 font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
+          <View
+            className={`min-h-[80px] rounded border border-inputFieldBorder bg-inputField px-2 py-3 ${isEditing ? "pr-12" : "mt-2"}`}
+          >
+            <Text
+              className={`mb-1 text-primaryGray ${isEditing ? "font-PlusJakartaSans-medium-500 text-[13px]" : "font-PlusJakartaSans-Regular text-[10px]"}`}
+            >
               Notes
             </Text>
 
             <TextInput
-              className="min-h-[40px] p-0 font-PlusJakartaSans-Regular text-sm text-primaryBlack"
+              ref={notesInputRef}
+              className={`min-h-[40px] p-0 text-primaryBlack ${isEditing ? "font-PlusJakartaSans-medium-500 text-[15px]" : "font-PlusJakartaSans-Regular text-sm"}`}
               multiline
               placeholder="Optional"
               placeholderTextColor="#545454"
@@ -379,6 +461,24 @@ export default function IncomeDetailsForm({
                 notesFocusedRef.current = false;
               }}
             />
+            {isEditing && (
+              <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit income notes"
+                onPress={() => notesInputRef.current?.focus()}
+                wrapperStyle={styles.editControl}
+                className="h-11 w-11 items-center justify-center web:cursor-pointer"
+              >
+                {({ pressed }) => (
+                  <IncomeActionGlyph
+                    name="field"
+                    className={
+                      pressed ? "text-primaryGreen" : "text-primaryGray"
+                    }
+                  />
+                )}
+              </ScalePressable>
+            )}
           </View>
         )}
       </ScrollView>

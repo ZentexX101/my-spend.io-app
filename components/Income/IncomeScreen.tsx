@@ -1,38 +1,127 @@
-// Coordinates the My Income preview, searchable log, and screen actions.
+// Coordinates the Income preview, applied filters, searchable log and navigation.
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
+import IncomeFilterPanel from "@/components/Income/IncomeFilterPanel";
 import IncomeIconButton, {
   IncomeIcon,
 } from "@/components/Income/IncomeIconButton";
 import IncomeOverview from "@/components/Income/IncomeOverview";
-import { IncomeSourceIcon } from "@/components/Transactions/IncomeSourcePicker";
+import IncomeLogRow from "@/components/Income/IncomeLogRow";
+import IncomePageHeader from "@/components/Income/IncomePageHeader";
+import IncomeActionMenu, {
+  type IncomeRowAction,
+} from "@/components/Income/IncomeActionMenu";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
-import type { IncomeEntry } from "@/types/Income";
+import useIncomeFilterPosition from "@/hooks/useIncomeFilterPosition";
+import { useIncomePreview } from "@/hooks/useIncomePreview";
+import type { IncomeEntry, IncomeLogFilters } from "@/types/Income";
 import {
-  INCOME_PREVIEW_ENTRIES,
-  INCOME_PREVIEW_OVERVIEW,
+  INITIAL_INCOME_LOG_FILTERS,
+  INCOME_PREVIEW_PERIOD,
 } from "@/utils/constants/income";
-import { parseDateOnly } from "@/utils/date";
-
-import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
-import { SectionList, Text, TextInput, View } from "react-native";
+import {
+  buildIncomePreviewOverview,
+  filterIncomeEntries,
+  formatIncomeAmount as formatAmount,
+  formatIncomeDateRange,
+} from "@/utils/income";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Keyboard,
+  Pressable,
+  SectionList,
+  Text,
+  TextInput,
+  View,
+  type LayoutRectangle,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const TAB_BAR_HEIGHT = 72;
 
-const moneyFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 2,
-});
-
-const formatAmount = (amount: number) => moneyFormatter.format(amount);
-
 export default function IncomeScreen() {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
-  const { showInfo } = useAlertDialog();
+  const { showInfo, showAlert } = useAlertDialog();
+  const { entries, deleteIncome } = useIncomePreview();
+  const [rowMenu, setRowMenu] = useState<{
+    id: string;
+    anchor: LayoutRectangle;
+  } | null>(null);
+  const menuRequestRef = useRef(0);
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<IncomeLogFilters>(() => ({
+    ...INITIAL_INCOME_LOG_FILTERS,
+    categories: [],
+  }));
+
+  // Reserve the tab bar and floating logo's overhang.
+  const filterBottomClearance = bottom + TAB_BAR_HEIGHT + 24;
+  const filterPosition = useIncomeFilterPosition(filterBottomClearance);
+
+  const {
+    rootRef,
+    toolbarRef,
+    listRef,
+    anchor: filterAnchor,
+    viewport,
+    open: openFilter,
+    close: closeFilter,
+  } = filterPosition;
+
+  const appliedDateLabel = formatIncomeDateRange(filters);
+  const overview = useMemo(
+    () => buildIncomePreviewOverview(entries, INCOME_PREVIEW_PERIOD),
+    [entries],
+  );
+
+  const closeRowMenu = useCallback(() => {
+    menuRequestRef.current += 1;
+    setRowMenu(null);
+  }, []);
+  useFocusEffect(useCallback(() => () => closeRowMenu(), [closeRowMenu]));
+  useEffect(
+    () => closeRowMenu(),
+    [viewport.width, viewport.height, closeRowMenu],
+  );
+
+  const openRowMenu = (entry: IncomeEntry, windowAnchor: LayoutRectangle) => {
+    Keyboard.dismiss();
+    const request = ++menuRequestRef.current;
+    rootRef.current?.measureInWindow((x, y) => {
+      if (request !== menuRequestRef.current) return;
+      setRowMenu({
+        id: entry.id,
+        anchor: {
+          ...windowAnchor,
+          x: windowAnchor.x - x,
+          y: windowAnchor.y - y,
+        },
+      });
+    });
+  };
+
+  const handleRowAction = (action: IncomeRowAction) => {
+    if (!rowMenu) return;
+    const id = rowMenu.id;
+    closeRowMenu();
+    if (action === "edit") {
+      router.push({ pathname: "/edit-income", params: { id } });
+    } else if (action === "details") {
+      router.push({ pathname: "/income-details", params: { id } });
+    } else {
+      showAlert({
+        type: "warning",
+        presentation: "destructive-confirm",
+        title: "Are you sure you want to delete this Income Entry?",
+        message: "This action cannot be undone.",
+        showCancel: true,
+        cancelText: "Cancel",
+        confirmText: "Delete",
+        onConfirm: () => deleteIncome(id),
+      });
+    }
+  };
 
   const comingNext = (feature: string) => {
     showInfo(`${feature} will be connected in its next checkpoint.`, feature);
@@ -46,71 +135,44 @@ export default function IncomeScreen() {
   };
 
   const sections = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    const groups = new Map<
-      string,
-      { key: string; title: string; data: IncomeEntry[] }
-    >();
+    const results = filterIncomeEntries(entries, filters, search);
 
-    // YYYY-MM-DD strings sort chronologically without UTC conversion.
-    const entries = [...INCOME_PREVIEW_ENTRIES].sort((a, b) =>
-      b.date.localeCompare(a.date),
-    );
+    // One result section, without month headings.
+    // Empty sections allow ListEmptyComponent to display correctly.
+    return results.length > 0 ? [{ key: "income-log", data: results }] : [];
+  }, [entries, search, filters]);
 
-    for (const entry of entries) {
-      const searchable =
-        `${entry.source.name} ${entry.paymentMethod} ${entry.notes}`.toLowerCase();
-
-      if (query && !searchable.includes(query)) continue;
-
-      const date = parseDateOnly(entry.date);
-      if (!date) continue;
-
-      const key = entry.date.slice(0, 7);
-      let group = groups.get(key);
-
-      if (!group) {
-        group = {
-          key,
-          title: date.toLocaleDateString("en-US", {
-            month: "long",
-            year: "numeric",
-          }),
-          data: [],
-        };
-        groups.set(key, group);
-      }
-
-      group.data.push(entry);
-    }
-
-    return [...groups.values()];
-  }, [search]);
+  const hasSearchOrFilters = Boolean(
+    search.trim() ||
+    filters.startDate ||
+    filters.endDate ||
+    filters.categories.length > 0 ||
+    filters.method !== "Default",
+  );
 
   return (
-    <View className="flex-1 bg-white">
-      <View className="min-h-14 flex-row items-center border-b border-inputFieldBorder px-2">
-        <IncomeIconButton
-          icon="chevron-back"
-          label="Go back"
-          onPress={() => router.back()}
-        />
-        <Text
-          accessibilityRole="header"
-          className="flex-1 font-PlusJakartaSans-medium-500 text-base text-primaryBlack"
-        >
-          My Income
-        </Text>
-        <IncomeIconButton
-          icon="ellipsis-horizontal"
-          label="Income page options"
-          onPress={() => comingNext("Income page options")}
-        />
-      </View>
+    <View
+      ref={rootRef}
+      collapsable={false}
+      className="flex-1 bg-white"
+      onLayout={filterPosition.onRootLayout}
+    >
+      <IncomePageHeader
+        title="My Income"
+        titleSize="base"
+        onBack={() => router.back()}
+        onOptions={() => comingNext("Income page options")}
+      />
 
       <SectionList
+        ref={listRef}
         sections={sections}
         keyExtractor={(item) => item.id}
+        onLayout={filterPosition.onListLayout}
+        onContentSizeChange={filterPosition.onContentSizeChange}
+        onScroll={filterPosition.onScroll}
+        onMomentumScrollEnd={filterPosition.onScrollEnd}
+        scrollEventThrottle={16}
         stickySectionHeadersEnabled={false}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -121,10 +183,13 @@ export default function IncomeScreen() {
           paddingTop: 16,
           paddingBottom: bottom + TAB_BAR_HEIGHT + 32,
         }}
+        ListFooterComponent={
+          <View style={{ height: filterPosition.extraBottomSpace }} />
+        }
         ListHeaderComponent={
           <View className="gap-5 pb-3">
             <IncomeOverview
-              data={INCOME_PREVIEW_OVERVIEW}
+              data={overview}
               formatAmount={formatAmount}
               onReports={() => comingNext("Income reports")}
               onDateRange={() => comingNext("Overview date range")}
@@ -136,7 +201,11 @@ export default function IncomeScreen() {
                 Income Log
               </Text>
 
-              <View className="flex-row items-center">
+              <View
+                ref={toolbarRef}
+                collapsable={false}
+                className="flex-row items-center"
+              >
                 <View className="min-h-11 min-w-0 flex-1 flex-row items-center gap-2 rounded border border-inputFieldBorder px-2">
                   <IncomeIcon
                     name="search"
@@ -157,7 +226,7 @@ export default function IncomeScreen() {
                 <IncomeIconButton
                   icon="options-outline"
                   label="Filter income log"
-                  onPress={() => comingNext("Income filter")}
+                  onPress={openFilter}
                 />
                 <IncomeIconButton
                   icon="download-outline"
@@ -171,52 +240,28 @@ export default function IncomeScreen() {
                   onPress={openAddIncome}
                 />
               </View>
+
+              {/* One informational row, shown only for applied date limits. */}
+              {appliedDateLabel !== "" && (
+                <View className="mt-3 rounded-md bg-inputField p-3">
+                  <Text
+                    accessibilityLabel={`Applied date range: ${appliedDateLabel}`}
+                    className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack"
+                  >
+                    {appliedDateLabel}
+                  </Text>
+                </View>
+              )}
             </View>
           </View>
         }
-        renderSectionHeader={({ section }) => (
-          <View className="mb-3 flex-row items-center justify-between rounded-md bg-inputField p-3">
-            <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack">
-              {section.title}
-            </Text>
-            <IncomeIcon
-              name="chevron-forward"
-              size={12}
-              className="text-primaryGray"
-            />
-          </View>
-        )}
         renderItem={({ item }) => (
-          <View className="mb-2 flex-row items-center gap-2 rounded border border-inputFieldBorder bg-white p-3">
-            <IncomeSourceIcon source={item.source} />
-
-            <View className="min-w-0 flex-1 gap-1">
-              <Text className="font-PlusJakartaSans-medium-500 text-sm text-primaryBlack">
-                {item.source.name}
-              </Text>
-              <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
-                {parseDateOnly(item.date)?.toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "2-digit",
-                  year: "numeric",
-                })}
-              </Text>
-            </View>
-
-            <Text className="shrink font-PlusJakartaSans-medium-500 text-sm text-primaryGreen">
-              {formatAmount(item.amount)}
-            </Text>
-            <IncomeIconButton
-              icon="ellipsis-vertical"
-              label={`Actions for ${item.source.name} income`}
-              onPress={() => comingNext("Income row actions")}
-            />
-          </View>
+          <IncomeLogRow entry={item} onActions={openRowMenu} />
         )}
         ListEmptyComponent={
           <Text className="py-8 text-center font-PlusJakartaSans-Regular text-sm text-primaryGray">
-            {search.trim()
-              ? "No incomes match your search."
+            {hasSearchOrFilters
+              ? "No incomes match your search or filters."
               : "No income entries yet."}
           </Text>
         }
@@ -231,6 +276,40 @@ export default function IncomeScreen() {
           onAddExpense={() => router.push("/add-transaction")}
         />
       </View>
+
+      {filterPosition.isOpening && (
+        <Pressable
+          className="absolute inset-0"
+          style={{ zIndex: 20 }}
+          accessibilityRole="button"
+          accessibilityLabel="Cancel opening income filter"
+          onPress={closeFilter}
+        />
+      )}
+
+      {filterAnchor && (
+        <IncomeFilterPanel
+          anchor={filterAnchor}
+          viewport={viewport}
+          bottomClearance={filterBottomClearance}
+          value={filters}
+          onClose={closeFilter}
+          onApply={(nextFilters) => {
+            setFilters(nextFilters);
+            closeFilter();
+          }}
+        />
+      )}
+
+      {rowMenu && (
+        <IncomeActionMenu
+          anchor={rowMenu.anchor}
+          viewport={viewport}
+          bottomClearance={filterBottomClearance}
+          onClose={closeRowMenu}
+          onAction={handleRowAction}
+        />
+      )}
     </View>
   );
 }

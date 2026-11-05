@@ -1,0 +1,114 @@
+// Anchors Edit/Details/Delete actions to one row without dimming the list.
+import IncomeActionGlyph from "@/components/Income/IncomeActionGlyph";
+import ScalePressable from "@/components/ui/ScalePressable";
+import { useEffect } from "react";
+import {
+  BackHandler,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  type LayoutRectangle,
+} from "react-native";
+
+export type IncomeRowAction = "edit" | "details" | "delete";
+
+interface IncomeActionMenuProps {
+  anchor: LayoutRectangle;
+  viewport: { width: number; height: number };
+  bottomClearance: number;
+  onClose: () => void;
+  onAction: (action: IncomeRowAction) => void;
+}
+
+const ACTIONS = [
+  { id: "edit", label: "Edit" },
+  { id: "details", label: "Details" },
+  { id: "delete", label: "Delete" },
+] as const;
+const MENU_WIDTH = 144;
+const MENU_HEIGHT = 168;
+const EDGE_GAP = 12;
+
+export default function IncomeActionMenu({
+  anchor,
+  viewport,
+  bottomClearance,
+  onClose,
+  onAction,
+}: IncomeActionMenuProps) {
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        onClose();
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [onClose]);
+  const width = Math.min(
+    MENU_WIDTH,
+    Math.max(0, viewport.width - EDGE_GAP * 2),
+  );
+  const bottomLimit = viewport.height - bottomClearance - EDGE_GAP;
+  const height = Math.min(MENU_HEIGHT, Math.max(0, bottomLimit - EDGE_GAP));
+  const left = Math.max(
+    EDGE_GAP,
+    Math.min(
+      anchor.x + anchor.width - width,
+      viewport.width - width - EDGE_GAP,
+    ),
+  );
+  const below = anchor.y + anchor.height + 4;
+  const preferredTop =
+    below + height <= bottomLimit ? below : anchor.y - height - 4;
+  const top = Math.max(EDGE_GAP, Math.min(preferredTop, bottomLimit - height));
+
+  return (
+    <View className="absolute inset-0" style={{ zIndex: 25 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Close income actions"
+        onPress={onClose}
+        className="absolute inset-0"
+      />
+      <View
+        accessibilityViewIsModal
+        className="absolute rounded-md border border-inputFieldBorder bg-white px-2 py-3 shadow-xl"
+        style={{ left, top, width, height }}
+      >
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ gap: 6 }}
+        >
+          {ACTIONS.map((action) => (
+            <ScalePressable
+              key={action.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${action.label} income`}
+              onPress={() => onAction(action.id)}
+              className={`min-h-11 flex-row items-center gap-2 rounded-md px-2 web:cursor-pointer ${action.id === "delete" ? "bg-subtleSurface" : "bg-white"}`}
+            >
+              {({ pressed }) => (
+                <>
+                  <View className="h-5 w-5 items-center justify-center">
+                    <IncomeActionGlyph
+                      name={action.id}
+                      className={
+                        pressed ? "text-primaryGreen" : "text-primaryBlack"
+                      }
+                    />
+                  </View>
+                  <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack">
+                    {action.label}
+                  </Text>
+                </>
+              )}
+            </ScalePressable>
+          ))}
+        </ScrollView>
+      </View>
+    </View>
+  );
+}

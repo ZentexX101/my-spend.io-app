@@ -1,5 +1,6 @@
 import React from "react";
-import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
+import ScalePressable from "@/components/ui/ScalePressable";
 interface CommonButtonProps {
   onPressFunc: () => void;
   buttonText?: string;
@@ -10,6 +11,8 @@ interface CommonButtonProps {
   disabledCondition2?: boolean;
   showLoadingIndicator?: boolean;
   size?: "default" | "compact";
+  variant?: "primary" | "secondary" | "destructive";
+  leadingIcon?: React.ReactNode;
 }
 const CommonButton: React.FC<CommonButtonProps> = ({
   onPressFunc,
@@ -21,6 +24,8 @@ const CommonButton: React.FC<CommonButtonProps> = ({
   disabledCondition1,
   disabledCondition2,
   size = "default",
+  variant = "primary",
+  leadingIcon,
 }) => {
   const isDisabled = condition || disabledCondition1 || disabledCondition2;
   const renderContent = () => {
@@ -40,19 +45,30 @@ const CommonButton: React.FC<CommonButtonProps> = ({
   const content = renderContent();
   return (
     <View>
-      <TouchableOpacity
+      <ScalePressable
+        accessibilityRole="button"
+        accessibilityState={{
+          disabled: Boolean(isDisabled),
+          busy: Boolean(condition && showLoadingIndicator),
+        }}
         onPress={onPressFunc}
         disabled={isDisabled}
-        activeOpacity={0.8}
-        className={`items-center justify-center bg-primaryGreen ${
+        className={`min-h-11 flex-row gap-2 items-center justify-center web:cursor-pointer ${
+          variant === "secondary"
+            ? "border border-inputFieldBorder bg-white"
+            : variant === "destructive"
+              ? "bg-destructive"
+              : "bg-primaryGreen"
+        } ${
           size === "compact"
             ? "min-h-11 rounded-md px-2 py-2"
             : "rounded-xl py-4"
         } ${isDisabled ? "opacity-50" : "opacity-100"}`}
       >
+        {!(condition && showLoadingIndicator) && leadingIcon}
         {typeof content === "string" ? (
           <Text
-            className={`text-white ${
+            className={`${variant === "secondary" ? "text-primaryBlack" : "text-white"} ${
               size === "compact"
                 ? "font-PlusJakartaSans-medium-500 text-sm"
                 : "font-PlusJakartaSans-SemiBold text-lg"
@@ -63,7 +79,7 @@ const CommonButton: React.FC<CommonButtonProps> = ({
         ) : (
           content
         )}
-      </TouchableOpacity>
+      </ScalePressable>
     </View>
   );
 };

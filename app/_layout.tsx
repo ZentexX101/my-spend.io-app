@@ -2,6 +2,7 @@ import "@/global.css";
 import { AlertDialogProvider } from "@/providers/AlertDialogProvider";
 import { AuthContextProvider } from "@/providers/AuthContexProvider";
 import { QueryProvider } from "@/providers/QueryProvider";
+import { IncomePreviewProvider } from "@/providers/IncomePreviewProvider";
 import { useFonts } from "expo-font";
 import { SplashScreen, Stack } from "expo-router";
 import { useEffect } from "react";
@@ -27,34 +28,52 @@ export default function RootLayout() {
     <QueryProvider>
       <AuthContextProvider>
         <AlertDialogProvider>
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="welcome" />
-            <Stack.Screen name="index" />
-            <Stack.Screen name="sign-in" />
-            <Stack.Screen name="sign-up" />
-            <Stack.Screen name="forgot-password" />
-            <Stack.Screen name="otp" />
-            <Stack.Screen name="verify-email" />
-            <Stack.Screen name="reset-password" />
-            <Stack.Screen name="onboarding" />
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen
-              name="income"
-              options={{
-                animation: reduceMotion ? "none" : "fade",
-                animationDuration: 250,
-                contentStyle: { backgroundColor: "white" },
-              }}
-            />
-            <Stack.Screen
-              name="add-transaction"
-              options={{
-                presentation: "transparentModal",
-                animation: "slide_from_bottom",
-                contentStyle: { backgroundColor: "transparent" },
-              }}
-            />
-          </Stack>
+          <IncomePreviewProvider>
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="welcome" />
+              <Stack.Screen name="index" />
+              <Stack.Screen name="sign-in" />
+              <Stack.Screen name="sign-up" />
+              <Stack.Screen name="forgot-password" />
+              <Stack.Screen name="otp" />
+              <Stack.Screen name="verify-email" />
+              <Stack.Screen name="reset-password" />
+              <Stack.Screen name="onboarding" />
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen
+                name="income"
+                options={{
+                  animation: reduceMotion ? "none" : "fade",
+                  animationDuration: 250,
+                  contentStyle: { backgroundColor: "white" },
+                }}
+              />
+              <Stack.Screen
+                name="income-details"
+                options={{
+                  animation: reduceMotion ? "none" : "fade",
+                  animationDuration: 250,
+                }}
+              />
+              <Stack.Screen
+                name="edit-income"
+                options={{
+                  animationDuration: 180,
+                  presentation: "transparentModal",
+                  animation: reduceMotion ? "none" : "slide_from_bottom",
+                  contentStyle: { backgroundColor: "transparent" },
+                }}
+              />
+              <Stack.Screen
+                name="add-transaction"
+                options={{
+                  presentation: "transparentModal",
+                  animation: "slide_from_bottom",
+                  contentStyle: { backgroundColor: "transparent" },
+                }}
+              />
+            </Stack>
+          </IncomePreviewProvider>
         </AlertDialogProvider>
       </AuthContextProvider>
     </QueryProvider>

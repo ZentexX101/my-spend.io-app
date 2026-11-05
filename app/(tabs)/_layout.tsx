@@ -37,7 +37,7 @@ const AppTabsLayout = () => {
         );
       }}
     >
-      <Tabs.Screen name="home" options={{ title: "Home" }} />
+      <Tabs.Screen name="home/index" options={{ title: "Home" }} />
     </Tabs>
   );
 };

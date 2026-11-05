@@ -1,4 +1,5 @@
 import SuccessDialogContent from "@/components/ui/SuccessDialogContent";
+import DestructiveDialogContent from "@/components/ui/DestructiveDialogContent";
 import { MaterialIcons } from "@expo/vector-icons";
 import {
   ActivityIndicator,
@@ -12,7 +13,10 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export type AlertType = "error" | "success" | "warning" | "info";
-export type AlertPresentation = "default" | "animated-success";
+export type AlertPresentation =
+  | "default"
+  | "animated-success"
+  | "destructive-confirm";
 
 //AlertDialog component's props types
 export interface AlertDialogProps {
@@ -82,6 +86,7 @@ export const AlertDialog = ({
   // Keep two-action confirmations and other alert types on the existing layout.
   const isAnimatedSuccess =
     type === "success" && presentation === "animated-success" && !showCancel;
+  const isDestructive = presentation === "destructive-confirm" && showCancel;
 
   const maxCardHeight = Math.max(0, height - insets.top - insets.bottom - 48);
 
@@ -110,17 +115,38 @@ export const AlertDialog = ({
         }
       >
         <View
-          key={
-            isAnimatedSuccess ? "animated-success-card" : "default-alert-card"
-          }
-          className={`w-full overflow-hidden bg-white shadow-xl ${
-            isAnimatedSuccess
-              ? "max-w-[320px] rounded-xl border border-inputFieldBorder"
-              : "max-w-sm rounded-2xl"
+          key={presentation}
+          className={`w-full overflow-hidden shadow-xl ${
+            isDestructive
+              ? "max-w-[280px] rounded-[10px] border border-inputFieldBorder bg-dialogSurface"
+              : `bg-white ${
+                  isAnimatedSuccess
+                    ? "max-w-[320px] rounded-xl border border-inputFieldBorder"
+                    : "max-w-sm rounded-2xl"
+                }`
           }`}
-          style={isAnimatedSuccess ? { maxHeight: maxCardHeight } : undefined}
+          style={
+            isAnimatedSuccess || isDestructive
+              ? { maxHeight: maxCardHeight }
+              : undefined
+          }
         >
-          {isAnimatedSuccess ? (
+          {isDestructive ? (
+            <ScrollView
+              style={{ flexGrow: 0 }}
+              showsVerticalScrollIndicator={false}
+            >
+              <DestructiveDialogContent
+                title={displayTitle}
+                message={message}
+                confirmText={confirmText}
+                cancelText={cancelText}
+                loading={loading}
+                onCancel={onCancel || onClose}
+                onConfirm={onConfirm || onClose}
+              />
+            </ScrollView>
+          ) : isAnimatedSuccess ? (
             <ScrollView
               style={{ flexGrow: 0 }}
               showsVerticalScrollIndicator={false}
