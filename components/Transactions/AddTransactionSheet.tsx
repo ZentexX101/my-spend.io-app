@@ -1,4 +1,6 @@
 // Coordinates the shared responsive Add Transaction sheet and its local drafts.
+import ProductDetailsStep from "@/components/Transactions/ProductDetailsStep";
+import type { ProductDraft, ProductDraftChange } from "@/types/Product";
 import CommonButton from "@/components/CommonButton";
 import { AddTransactionHeader } from "@/components/Transactions/AddTransactionHeader";
 import { ExpenseDetailsForm } from "@/components/Transactions/ExpenseDetailsForm";
@@ -49,6 +51,8 @@ interface AddTransactionSheetProps {
   onChangeIncome: (field: keyof IncomeDraft, value: string) => void;
   onReviewIncome: () => void;
   onClose: () => void;
+  productDraft: ProductDraft;
+  onChangeProduct: ProductDraftChange;
 }
 
 export const AddTransactionSheet = ({
@@ -65,6 +69,8 @@ export const AddTransactionSheet = ({
   onChangeIncome,
   onReviewIncome,
   onClose,
+  productDraft,
+  onChangeProduct,
 }: AddTransactionSheetProps) => {
   const { top, bottom } = useSafeAreaInsets();
   const { height: viewportHeight, width: viewportWidth } =
@@ -236,8 +242,10 @@ export const AddTransactionSheet = ({
             onChange={updateIncomeField}
           />
         ) : null}
-
-        {!isImplementedType ? (
+        {selectedType === "product" && (
+          <ProductDetailsStep draft={productDraft} onChange={onChangeProduct} />
+        )}
+        {!isImplementedType && selectedType !== "product" ? (
           <View className="flex-1 px-5 pt-4">
             <Text className="text-center font-PlusJakartaSans-Regular text-primaryGray">
               {selectedType} form will be connected next.

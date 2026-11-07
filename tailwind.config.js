@@ -23,6 +23,13 @@ module.exports = {
         incomeTotalText: "#69B700",
         incomeAverageBackground: "#E5F9FF",
         incomeAverageText: "#16A7D9",
+        productElectronics: "#D5C7FF",
+        productAppliances: "#FFEBBF",
+        productFurniture: "#FFD5E9",
+        productComputers: "#D0DBFF",
+        productAutomotive: "#FFCEB9",
+        productTools: "#FFB4D0",
+        productFitness: "#CDFFAE",
       },
       fontFamily: {
         "HelveticaNeue-Bold": ["HelveticaNeue-Bold"],

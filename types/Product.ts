@@ -1,0 +1,46 @@
+// Product form contracts; these are UI types, not backend request payloads.
+export interface ProductDraft {
+  name: string;
+  price: string;
+  category: string;
+  shopDetails: string;
+  paymentMethod: string;
+  cardLastDigits: string;
+  warrantyStartDate: string;
+  warrantyEndDate: string;
+  addToExpense: boolean;
+}
+
+export type ProductDraftChange = <K extends keyof ProductDraft>(
+  field: K,
+  value: ProductDraft[K],
+) => void;
+
+export type ProductFormErrors = Partial<
+  Record<
+    | "name"
+    | "price"
+    | "category"
+    | "cardLastDigits"
+    | "warrantyStartDate"
+    | "warrantyEndDate",
+    string
+  >
+>;
+
+export type ProductCategoryIconKey =
+  | "electronics"
+  | "home-appliances"
+  | "furniture"
+  | "computers"
+  | "automotive"
+  | "tools"
+  | "fitness"
+  | "others";
+
+export interface ProductCategoryOption {
+  id: string;
+  name: string;
+  iconKey?: ProductCategoryIconKey;
+  imageUrl?: string;
+}

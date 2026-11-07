@@ -1,4 +1,6 @@
 // Owns Income/Expense drafts, review navigation and local Expense submission.
+import type { ProductDraftChange } from "@/types/Product";
+import { createInitialProductDraft } from "@/utils/constants/product";
 import { AddTransactionSheet } from "@/components/Transactions/AddTransactionSheet";
 import ExpenseReview from "@/components/Transactions/ExpenseReview";
 import { useExpensePreview } from "@/hooks/useExpensePreview";
@@ -35,6 +37,11 @@ const KEYBOARD_CLEARANCE = 12;
 
 export default function AddTransactionModal() {
   const router = useRouter();
+  const [productDraft, setProductDraft] = useState(createInitialProductDraft);
+
+  const updateProductField: ProductDraftChange = (field, value) => {
+    setProductDraft((current) => ({ ...current, [field]: value }));
+  };
   const navigation = useNavigation();
   const isOpeningHistoryRef = useRef(false);
   const isClosingFlowRef = useRef(false);
@@ -70,7 +77,11 @@ export default function AddTransactionModal() {
   const [keyboardOverlap, setKeyboardOverlap] = useState(0);
   const [availableHeight, setAvailableHeight] = useState(0);
   const [selectedType, setSelectedType] = useState<TransactionType>(() =>
-    initialType === "income" ? "income" : "expense",
+    initialType === "product"
+      ? "product"
+      : initialType === "income"
+        ? "income"
+        : "expense",
   );
   const [incomeDraft, setIncomeDraft] =
     useState<IncomeDraft>(INITIAL_INCOME_DRAFT);
@@ -262,6 +273,8 @@ export default function AddTransactionModal() {
           selectedType={selectedType}
           incomeDraft={incomeDraft}
           expenseDraft={expenseDraft}
+          productDraft={productDraft}
+          onChangeProduct={updateProductField}
           onChangeExpense={updateExpenseField}
           onReviewExpense={openExpenseReview}
           isReviewOpen={isReviewOpen}
