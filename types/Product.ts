@@ -44,3 +44,20 @@ export interface ProductCategoryOption {
   iconKey?: ProductCategoryIconKey;
   imageUrl?: string;
 }
+// Session-only document metadata; no file has been uploaded to a server.
+export interface ProductLocalDocument {
+  uri: string;
+  name: string;
+  mimeType?: string;
+  fileSize?: number;
+  width: number;
+  height: number;
+}
+
+export type ProductDocumentKind = "invoice" | "product";
+
+export type ProductSheetStep =
+  | "details"
+  | "documents"
+  | "alert-selection"
+  | "alert-config";

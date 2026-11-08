@@ -1,64 +1,189 @@
-// Coordinates the Product Details checkpoint; Documents is not implemented yet.
+// Coordinates Product Details, local documents and unscheduled alert setup.
 import CommonButton from "@/components/CommonButton";
 import ProductDetailsForm from "@/components/Transactions/ProductDetailsForm";
+import ProductDocumentsForm from "@/components/Transactions/ProductDocumentsForm";
+import AlertMethodSelection from "@/components/Transactions/AlertMethodSelection";
+import CustomAlertForm from "@/components/Transactions/CustomAlertForm";
+import ScalePressable from "@/components/ui/ScalePressable";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
+import type { useProductFlow } from "@/hooks/useProductFlow";
 import type {
   ProductDraft,
   ProductDraftChange,
   ProductFormErrors,
 } from "@/types/Product";
-import { validateProductDraft } from "@/utils/validators/productValidator";
+import type { AlertDeliveryKind } from "@/types/Alert";
+import {
+  PREVIEW_CAN_USE_CUSTOM_ALERTS,
+  PRODUCT_ALERT_MESSAGE_TEMPLATES,
+} from "@/utils/constants/alert";
+import {
+  isProductCardMethod,
+  validateProductDraft,
+} from "@/utils/validators/productValidator";
 import { useState } from "react";
-import { Keyboard, View } from "react-native";
+import { Keyboard, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
+
+const STEP_ENTER = FadeIn.duration(120).reduceMotion(ReduceMotion.System);
 
 export default function ProductDetailsStep({
   draft,
   onChange,
+  flow,
+  onReview,
 }: {
   draft: ProductDraft;
   onChange: ProductDraftChange;
+  flow: ReturnType<typeof useProductFlow>;
+  onReview: (kind: AlertDeliveryKind | null) => void;
 }) {
   const { bottom } = useSafeAreaInsets();
   const { showInfo } = useAlertDialog();
   const [errors, setErrors] = useState<ProductFormErrors>({});
   const [validationAttempt, setValidationAttempt] = useState(0);
+  const busy = flow.picking !== null;
 
   const updateField: ProductDraftChange = (field, value) => {
     onChange(field, value);
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
 
+  const openReview = (kind: AlertDeliveryKind | null = flow.alertKind) => {
+    Keyboard.dismiss();
+    onReview(kind);
+  };
   const handleNext = () => {
-    const nextErrors = validateProductDraft(draft);
-    setErrors(nextErrors);
+    if (busy) return;
 
-    if (Object.keys(nextErrors).length) {
-      setValidationAttempt((attempt) => attempt + 1);
+    if (flow.step === "details") {
+      const nextErrors = validateProductDraft(draft);
+      setErrors(nextErrors);
+
+      if (Object.keys(nextErrors).length) {
+        setValidationAttempt((attempt) => attempt + 1);
+        return;
+      }
+
+      Keyboard.dismiss();
+      flow.setStep("documents");
       return;
     }
 
-    Keyboard.dismiss();
-    showInfo(
-      "Product details are valid. Document upload is the next checkpoint. Nothing has been saved or added to expenses.",
-      "Documents comes next",
-    );
+    if (flow.step === "documents") {
+      flow.setStep("alert-selection");
+      return;
+    }
+
+    if (flow.step === "alert-selection") {
+      if (flow.alertKind !== "custom") {
+        openReview();
+        return;
+      }
+
+      if (!PREVIEW_CAN_USE_CUSTOM_ALERTS) {
+        showInfo("Subscription selection will be connected later.", "Get Pro");
+        return;
+      }
+
+      flow.customAlerts.updateCard(
+        isProductCardMethod(draft.paymentMethod) ? draft.cardLastDigits : "",
+      );
+      flow.setStep("alert-config");
+      return;
+    }
+
+    if (flow.customAlerts.validate()) openReview();
+  };
+  const handleSkip = () => {
+    if (busy) return;
+
+    if (flow.step === "documents") {
+      flow.setStep("alert-selection");
+    } else {
+      openReview(null);
+    }
   };
 
   return (
     <View className="flex-1">
-      <ProductDetailsForm
-        draft={draft}
-        errors={errors}
-        validationAttempt={validationAttempt}
-        onChange={updateField}
-      />
+      <Animated.View key={flow.step} entering={STEP_ENTER} className="flex-1">
+        {flow.step === "details" && (
+          <ProductDetailsForm
+            draft={draft}
+            errors={errors}
+            validationAttempt={validationAttempt}
+            onChange={updateField}
+          />
+        )}
+
+        {flow.step === "documents" && <ProductDocumentsForm flow={flow} />}
+
+        {flow.step === "alert-selection" && (
+          <AlertMethodSelection
+            selectedKind={flow.alertKind}
+            canUseCustomAlerts={PREVIEW_CAN_USE_CUSTOM_ALERTS}
+            onSelect={flow.setAlertKind}
+            onUpgrade={() =>
+              showInfo(
+                "Subscription selection will be connected later.",
+                "Get Pro",
+              )
+            }
+          />
+        )}
+
+        {flow.step === "alert-config" && (
+          <CustomAlertForm
+            controller={flow.customAlerts}
+            messageTemplates={PRODUCT_ALERT_MESSAGE_TEMPLATES}
+            showCardField={isProductCardMethod(draft.paymentMethod)}
+          />
+        )}
+      </Animated.View>
 
       <View
         className="bg-white px-5 pt-3"
         style={{ paddingBottom: Math.max(bottom, 24) }}
       >
-        <CommonButton buttonText="Next" onPressFunc={handleNext} />
+        <View className="flex-row gap-3">
+          {flow.step !== "details" && (
+            <View className="flex-1">
+              <CommonButton
+                buttonText="Back"
+                variant="secondary"
+                condition={busy}
+                onPressFunc={() => {
+                  Keyboard.dismiss();
+                  flow.goBack();
+                }}
+              />
+            </View>
+          )}
+
+          <View className="flex-1">
+            <CommonButton
+              buttonText="Next"
+              condition={busy}
+              onPressFunc={handleNext}
+            />
+          </View>
+        </View>
+
+        {flow.step !== "details" && (
+          <ScalePressable
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityLabel={`Skip Product ${flow.step}`}
+            onPress={handleSkip}
+            className="mt-2 min-h-11 items-center justify-center web:cursor-pointer"
+          >
+            <Text className="font-PlusJakartaSans-medium-500 text-sm text-primaryBlack underline">
+              Skip
+            </Text>
+          </ScalePressable>
+        )}
       </View>
     </View>
   );

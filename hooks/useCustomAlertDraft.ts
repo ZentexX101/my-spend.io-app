@@ -1,5 +1,6 @@
-// Keeps the local Custom Alert draft above the form so Back preserves its values.
+// Owns shared card metadata and independently configured local reminders.
 import type { AlertRowDraft, CustomAlertErrors } from "@/types/Alert";
+import { DEFAULT_CARD_ALERT_MESSAGE } from "@/utils/constants/alert";
 import {
   createAlertRow,
   createCustomAlertDraft,
@@ -8,13 +9,38 @@ import {
 } from "@/utils/alert";
 import { useRef, useState } from "react";
 
-export function useCustomAlertDraft() {
-  const [draft, setDraft] = useState(createCustomAlertDraft);
+type AlertTextField = Exclude<keyof AlertRowDraft, "id" | "call" | "sms">;
+
+export function useCustomAlertDraft(
+  defaultMessage = DEFAULT_CARD_ALERT_MESSAGE,
+) {
+  const [draft, setDraft] = useState(() => {
+    const initial = createCustomAlertDraft();
+
+    return {
+      ...initial,
+      rows: initial.rows.map((row) => ({
+        ...row,
+        message: defaultMessage,
+      })),
+    };
+  });
+
   const [errors, setErrors] = useState<CustomAlertErrors>({ byId: {} });
   const [validationAttempt, setValidationAttempt] = useState(0);
-  // Presentation state stays above the form so Back restores custom editors too.
   const [customMessageIds, setCustomMessageIds] = useState<string[]>([]);
   const nextId = useRef(1);
+
+  const clearRowError = (id: string, field: AlertTextField | "channels") => {
+    setErrors((current) => {
+      const fields = { ...current.byId[id], [field]: undefined };
+      const byId = { ...current.byId, [id]: fields };
+
+      if (!Object.values(fields).some(Boolean)) delete byId[id];
+      return { ...current, byId };
+    });
+  };
+
   const updateCard = (value: string) => {
     setDraft((current) => ({
       ...current,
@@ -22,70 +48,96 @@ export function useCustomAlertDraft() {
     }));
     setErrors((current) => ({ ...current, cardLastDigits: undefined }));
   };
-  const updateChannels = (channel: "call" | "sms", value: boolean) => {
-    setDraft((current) => ({ ...current, [channel]: value }));
-    setErrors((current) => ({ ...current, channels: undefined }));
-  };
-  const updateRow = (
+
+  const updateChannels = (
     id: string,
-    field: Exclude<keyof AlertRowDraft, "id">,
-    value: string,
+    channel: "call" | "sms",
+    value: boolean,
   ) => {
+    setDraft((current) => ({
+      ...current,
+      rows: current.rows.map((row) =>
+        row.id === id ? { ...row, [channel]: value } : row,
+      ),
+    }));
+    clearRowError(id, "channels");
+  };
+
+  const updateRow = (id: string, field: AlertTextField, value: string) => {
     setDraft((current) => ({
       ...current,
       rows: current.rows.map((row) =>
         row.id === id ? { ...row, [field]: value } : row,
       ),
     }));
-    setErrors((current) => {
-      const fields = { ...current.byId[id], [field]: undefined };
-      const byId = { ...current.byId, [id]: fields };
-      if (!Object.values(fields).some(Boolean)) delete byId[id];
-      return { ...current, byId };
-    });
+    clearRowError(id, field);
   };
+
   const addAlert = () => {
     nextId.current += 1;
-    const row = createAlertRow(`alert-${nextId.current}`);
-    setDraft((current) => ({ ...current, rows: [...current.rows, row] }));
+
+    const row = {
+      ...createAlertRow(`alert-${nextId.current}`),
+      message: defaultMessage,
+    };
+
+    setDraft((current) => ({
+      ...current,
+      rows: [...current.rows, row],
+    }));
     setErrors((current) => ({ ...current, rows: undefined }));
   };
+
   const removeAlert = (id: string) => {
-    setCustomMessageIds((current) => current.filter((item) => item !== id));
+    // Retain one editable reminder; Skip bypasses optional alert setup.
+    if (draft.rows.length <= 1) return;
+
     setDraft((current) =>
       current.rows.length > 1
-        ? { ...current, rows: current.rows.filter((row) => row.id !== id) }
+        ? {
+            ...current,
+            rows: current.rows.filter((row) => row.id !== id),
+          }
         : current,
     );
+
+    setCustomMessageIds((current) => current.filter((item) => item !== id));
+
     setErrors((current) => {
       const byId = { ...current.byId };
       delete byId[id];
       return { ...current, byId };
     });
   };
+
   const startCustomMessage = (id: string) => {
     setCustomMessageIds((current) =>
       current.includes(id) ? current : [...current, id],
     );
     if (!customMessageIds.includes(id)) updateRow(id, "message", "");
   };
+
   const showMessageTemplates = (id: string) => {
-    // Keep the current text until another template is actually selected.
     setCustomMessageIds((current) => current.filter((item) => item !== id));
   };
+
   const selectMessageTemplate = (id: string, message: string) => {
     showMessageTemplates(id);
     updateRow(id, "message", message);
   };
+
   const validate = () => {
     const next = validateCustomAlertDraft(draft);
     setErrors(next);
+
     if (hasCustomAlertErrors(next)) {
       setValidationAttempt((current) => current + 1);
       return false;
     }
+
     return true;
   };
+
   return {
     draft,
     errors,

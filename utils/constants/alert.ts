@@ -14,3 +14,17 @@ export const EXPENSE_ALERT_MESSAGE_TEMPLATES = [
   { id: "upcoming-payment", name: "Reminder: upcoming expense payment." },
   { id: "payment-today", name: "Heads up: scheduled payment today." },
 ];
+export const DEFAULT_WARRANTY_ALERT_MESSAGE =
+  "Hey there, Your warranty is about to expire...";
+
+export const PRODUCT_ALERT_MESSAGE_TEMPLATES = [
+  { id: "warranty-ending", name: DEFAULT_WARRANTY_ALERT_MESSAGE },
+  {
+    id: "warranty-reminder",
+    name: "Reminder: Product warranty ending soon.",
+  },
+  {
+    id: "warranty-check",
+    name: "Heads up: Check your product warranty.",
+  },
+];

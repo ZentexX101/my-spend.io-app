@@ -14,6 +14,7 @@ interface AlertMessagePickerProps {
   onSelect: (message: string) => void;
   onCustom: () => void;
   onClose: () => void;
+  templates?: { id: string; name: string }[];
 }
 
 export default function AlertMessagePicker({
@@ -23,6 +24,7 @@ export default function AlertMessagePicker({
   onSelect,
   onCustom,
   onClose,
+  templates = EXPENSE_ALERT_MESSAGE_TEMPLATES,
 }: AlertMessagePickerProps) {
   return (
     <GroupedOptionPicker
@@ -32,9 +34,7 @@ export default function AlertMessagePicker({
       maxHeight={ALERT_MESSAGE_PICKER_HEIGHT}
       placement="below"
       selectedName={value}
-      sections={[
-        { key: "templates", title: "", data: EXPENSE_ALERT_MESSAGE_TEMPLATES },
-      ]}
+      sections={[{ key: "templates", title: "", data: templates }]}
       onSelect={(item) => onSelect(item.name)}
       onClose={onClose}
       footer={

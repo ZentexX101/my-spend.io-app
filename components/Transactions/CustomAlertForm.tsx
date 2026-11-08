@@ -1,7 +1,9 @@
 // Custom Alert configuration inside the shared sheet; no alarm is scheduled here.
 // Date, time and message pickers update the local draft, not a backend alarm.
 import InfoIcon from "@/assets/icons/transactions/alert-date-info.svg";
-import { IncomeIcon } from "@/components/Income/IncomeIconButton";
+import IncomeIconButton, {
+  IncomeIcon,
+} from "@/components/Income/IncomeIconButton";
 import TransactionSelectField from "@/components/Transactions/TransactionSelectField";
 import AlertMessageField from "@/components/Transactions/AlertMessageField";
 import AlertMessagePicker from "@/components/Transactions/AlertMessagePicker";
@@ -30,6 +32,8 @@ import { useReducedMotion } from "react-native-reanimated";
 
 interface CustomAlertFormProps {
   controller: ReturnType<typeof useCustomAlertDraft>;
+  messageTemplates?: { id: string; name: string }[];
+  showCardField?: boolean;
 }
 
 type ActivePicker =
@@ -39,27 +43,34 @@ type ActivePicker =
 function ChannelChoice({
   label,
   checked,
+  alertNumber,
   onPress,
 }: {
   label: string;
   checked: boolean;
+  alertNumber: number;
   onPress: () => void;
 }) {
   return (
     <ScalePressable
       accessibilityRole="checkbox"
-      accessibilityLabel={`Alert by ${label}`}
+      accessibilityLabel={`Alert ${alertNumber}: ${label}`}
       accessibilityState={{ checked }}
       onPress={onPress}
       className="min-h-11 min-w-11 flex-row items-center justify-center gap-1 px-1 web:cursor-pointer"
     >
       <View
-        className={`h-3 w-3 items-center justify-center rounded-sm border ${checked ? "border-primaryGreen bg-primaryGreen" : "border-primaryGray bg-white"}`}
+        className={`h-3 w-3 items-center justify-center rounded-sm border ${
+          checked
+            ? "border-primaryGreen bg-primaryGreen"
+            : "border-primaryGray bg-white"
+        }`}
       >
         {checked && (
           <IncomeIcon name="checkmark" size={10} className="text-white" />
         )}
       </View>
+
       <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack">
         {label}
       </Text>
@@ -67,7 +78,11 @@ function ChannelChoice({
   );
 }
 
-export default function CustomAlertForm({ controller }: CustomAlertFormProps) {
+export default function CustomAlertForm({
+  controller,
+  messageTemplates,
+  showCardField = true,
+}: CustomAlertFormProps) {
   const {
     draft,
     errors,
@@ -299,7 +314,7 @@ export default function CustomAlertForm({ controller }: CustomAlertFormProps) {
     const frame = requestAnimationFrame(() => {
       const first = draft.rows.find((row) => errors.byId[row.id]);
       const y =
-        errors.cardLastDigits || errors.channels || errors.rows
+        errors.cardLastDigits || errors.rows
           ? 0
           : first
             ? rowPositions.current[first.id] || 0
@@ -310,6 +325,22 @@ export default function CustomAlertForm({ controller }: CustomAlertFormProps) {
   }, [validationAttempt, draft.rows, errors, closePicker]);
 
   const currentRow = draft.rows.find((row) => row.id === activePicker?.id);
+  const removeReminder = (id: string) => {
+    if (draft.rows.length <= 1) return;
+
+    closePicker();
+    focusedMessageId.current = null;
+    setAutoFocusMessageId(null);
+    scrollToAdded.current = false;
+    Keyboard.dismiss();
+
+    delete dateFields.current[id];
+    delete messageFields.current[id];
+    delete messageInputs.current[id];
+    delete rowPositions.current[id];
+
+    removeAlert(id);
+  };
   return (
     <View
       ref={rootRef}
@@ -362,63 +393,83 @@ export default function CustomAlertForm({ controller }: CustomAlertFormProps) {
           }
         }}
       >
-        <View className="mb-3 flex-row flex-wrap items-center justify-between gap-x-2">
-          <Text
-            accessibilityRole="header"
-            className="font-PlusJakartaSans-SemiBold text-base text-primaryBlack"
-          >
-            Alert Manager
-          </Text>
-          <View className="flex-row gap-1">
-            <ChannelChoice
-              label="Call"
-              checked={draft.call}
-              onPress={() => updateChannels("call", !draft.call)}
-            />
-            <ChannelChoice
-              label="SMS"
-              checked={draft.sms}
-              onPress={() => updateChannels("sms", !draft.sms)}
-            />
-          </View>
-        </View>
-        <FieldError message={errors.channels} />
-        <View
-          className={`min-h-[60px] rounded border bg-inputField px-2 py-3 ${errors.cardLastDigits ? "border-validationError" : "mb-3 border-inputFieldBorder"}`}
-        >
-          <Text
-            className={`mb-1 font-PlusJakartaSans-medium-500 text-[10px] ${errors.cardLastDigits ? "text-validationError" : "text-primaryGray"}`}
-          >
-            Card Number
-          </Text>
-          <TextInput
-            accessibilityLabel="Card reference, last 3 or 4 digits only"
-            accessibilityHint="Optional. Do not enter the full card number."
-            value={draft.cardLastDigits}
-            onChangeText={updateCard}
-            keyboardType="number-pad"
-            maxLength={4}
-            placeholder="Last 3 or 4 digits"
-            className="min-w-0 p-0 font-PlusJakartaSans-medium-500 text-sm text-primaryBlack placeholder:text-primaryGray"
-            onFocus={() => {
-              cardFocused.current = true;
-              focusedMessageId.current = null;
-              revealFocusedField();
-            }}
-            onBlur={() => {
-              cardFocused.current = false;
-            }}
-          />
-        </View>
-        <FieldError message={errors.cardLastDigits} />
+        {showCardField && (
+          <>
+            <View
+              className={`min-h-[60px] rounded border bg-inputField px-2 py-3 ${errors.cardLastDigits ? "border-validationError" : "mb-3 border-inputFieldBorder"}`}
+            >
+              <Text
+                className={`mb-1 font-PlusJakartaSans-medium-500 text-[10px] ${errors.cardLastDigits ? "text-validationError" : "text-primaryGray"}`}
+              >
+                Card Number
+              </Text>
+              <TextInput
+                accessibilityLabel="Card reference, last 3 or 4 digits only"
+                accessibilityHint="Optional. Do not enter the full card number."
+                value={draft.cardLastDigits}
+                onChangeText={updateCard}
+                keyboardType="number-pad"
+                maxLength={4}
+                placeholder="Last 3 or 4 digits"
+                className="min-w-0 p-0 font-PlusJakartaSans-medium-500 text-sm text-primaryBlack placeholder:text-primaryGray"
+                onFocus={() => {
+                  cardFocused.current = true;
+                  focusedMessageId.current = null;
+                  revealFocusedField();
+                }}
+                onBlur={() => {
+                  cardFocused.current = false;
+                }}
+              />
+            </View>
+            <FieldError message={errors.cardLastDigits} />
+          </>
+        )}
         <FieldError message={errors.rows} />
-        {draft.rows.map((row) => (
+        {draft.rows.map((row, index) => (
           <View
             key={row.id}
+            className={index > 0 ? "mt-4" : ""}
             onLayout={(event) => {
               rowPositions.current[row.id] = event.nativeEvent.layout.y;
             }}
           >
+            <View className="mb-2 flex-row flex-wrap items-center justify-between gap-x-2">
+              <Text
+                accessibilityRole="header"
+                className="shrink font-PlusJakartaSans-SemiBold text-base text-primaryBlack"
+              >
+                {index === 0 ? "Alert Manager" : `Alert Manager ${index + 1}`}
+              </Text>
+
+              <View className="flex-row items-center">
+                <ChannelChoice
+                  label="Call"
+                  alertNumber={index + 1}
+                  checked={row.call}
+                  onPress={() => updateChannels(row.id, "call", !row.call)}
+                />
+                <ChannelChoice
+                  label="SMS"
+                  alertNumber={index + 1}
+                  checked={row.sms}
+                  onPress={() => updateChannels(row.id, "sms", !row.sms)}
+                />
+
+                {draft.rows.length > 1 && (
+                  <IncomeIconButton
+                    appearance="plain"
+                    tone="danger"
+                    icon="trash-outline"
+                    iconSize={16}
+                    label={`Delete alert ${index + 1}`}
+                    onPress={() => removeReminder(row.id)}
+                  />
+                )}
+              </View>
+            </View>
+
+            <FieldError message={errors.byId[row.id]?.channels} />
             <View
               ref={(node) => {
                 dateFields.current[row.id] = node;
@@ -475,24 +526,6 @@ export default function CustomAlertForm({ controller }: CustomAlertFormProps) {
                 onContentSizeChange={revealFocusedField}
               />
             </View>
-            {draft.rows.length > 1 && (
-              <ScalePressable
-                accessibilityRole="button"
-                accessibilityLabel={`Remove alert ${draft.rows.indexOf(row) + 1}`}
-                onPress={() => {
-                  if (focusedMessageId.current === row.id) {
-                    focusedMessageId.current = null;
-                    Keyboard.dismiss();
-                  }
-                  removeAlert(row.id);
-                }}
-                className="mb-2 min-h-11 items-end justify-center web:cursor-pointer"
-              >
-                <Text className="font-PlusJakartaSans-medium-500 text-xs text-destructive">
-                  Remove Alert
-                </Text>
-              </ScalePressable>
-            )}
           </View>
         ))}
         <ScalePressable
@@ -553,6 +586,7 @@ export default function CustomAlertForm({ controller }: CustomAlertFormProps) {
             requestAnimationFrame(() => messageInputs.current[id]?.focus());
           }}
           onClose={closePicker}
+          templates={messageTemplates}
         />
       )}
     </View>

@@ -355,40 +355,62 @@ test("alert defaults stay in the future across local midnight", () => {
   assert.equal(row.date, "2026-11-06");
   assert.equal(row.time, "00:30");
   const draft = createCustomAlertDraft(now);
-  assert.equal(draft.call, true);
-  assert.equal(draft.sms, false);
+  assert.equal(draft.rows[0].call, true);
+  assert.equal(draft.rows[0].sms, false);
   assert.equal(
     hasCustomAlertErrors(validateCustomAlertDraft(draft, now)),
     false,
   );
 });
 
-test("custom alerts require channels and accept only optional short card references", () => {
+test("custom alerts validate channels per reminder and share one card reference", () => {
   const now = new Date(2026, 10, 5, 12);
   const draft = createCustomAlertDraft(now);
-  assert.ok(
-    validateCustomAlertDraft({ ...draft, call: false, sms: false }, now)
-      .channels,
+  const first = draft.rows[0];
+
+  const invalid = {
+    ...createAlertRow("second", now),
+    call: false,
+    sms: false,
+  };
+
+  const errors = validateCustomAlertDraft(
+    { ...draft, rows: [first, invalid] },
+    now,
   );
+
+  assert.equal(errors.byId[first.id], undefined);
+  assert.ok(errors.byId.second.channels);
+
+  assert.equal(
+    hasCustomAlertErrors(
+      validateCustomAlertDraft(
+        {
+          ...draft,
+          cardLastDigits: "2222",
+          rows: [
+            { ...first, call: true, sms: false },
+            { ...invalid, call: false, sms: true },
+          ],
+        },
+        now,
+      ),
+    ),
+    false,
+  );
+
   assert.ok(
     validateCustomAlertDraft({ ...draft, cardLastDigits: "12" }, now)
       .cardLastDigits,
   );
+
   assert.ok(
     validateCustomAlertDraft(
       { ...draft, cardLastDigits: "1234567890123456" },
       now,
     ).cardLastDigits,
   );
-  assert.equal(
-    hasCustomAlertErrors(
-      validateCustomAlertDraft(
-        { ...draft, cardLastDigits: "2222", call: false, sms: true },
-        now,
-      ),
-    ),
-    false,
-  );
+
   assert.ok(validateCustomAlertDraft({ ...draft, rows: [] }, now).rows);
 });
 

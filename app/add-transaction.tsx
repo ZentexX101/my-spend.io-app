@@ -1,6 +1,9 @@
 // Owns Income/Expense drafts, review navigation and local Expense submission.
 import type { ProductDraftChange } from "@/types/Product";
+import ProductReview from "@/components/Transactions/ProductReview";
+import type { AlertDeliveryKind } from "@/types/Alert";
 import { createInitialProductDraft } from "@/utils/constants/product";
+import { useProductFlow } from "@/hooks/useProductFlow";
 import { AddTransactionSheet } from "@/components/Transactions/AddTransactionSheet";
 import ExpenseReview from "@/components/Transactions/ExpenseReview";
 import { useExpensePreview } from "@/hooks/useExpensePreview";
@@ -42,6 +45,7 @@ export default function AddTransactionModal() {
   const updateProductField: ProductDraftChange = (field, value) => {
     setProductDraft((current) => ({ ...current, [field]: value }));
   };
+  const productFlow = useProductFlow(updateProductField);
   const navigation = useNavigation();
   const isOpeningHistoryRef = useRef(false);
   const isClosingFlowRef = useRef(false);
@@ -86,6 +90,16 @@ export default function AddTransactionModal() {
   const [incomeDraft, setIncomeDraft] =
     useState<IncomeDraft>(INITIAL_INCOME_DRAFT);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
+  const [productReviewKind, setProductReviewKind] =
+    useState<AlertDeliveryKind | null>(null);
+
+  const openProductReview = (kind: AlertDeliveryKind | null) => {
+    Keyboard.dismiss();
+    keyboardTopRef.current = null;
+    setKeyboardOverlap(0);
+    setProductReviewKind(kind);
+    setIsReviewOpen(true);
+  };
   const [expenseStep, setExpenseStep] = useState<ExpenseSheetStep>("details");
   const isExpenseAlertStep =
     selectedType === "expense" && expenseStep !== "details";
@@ -99,20 +113,29 @@ export default function AddTransactionModal() {
   };
 
   // Back walks through local steps; an explicit close may leave the whole flow.
-  usePreventRemove(isReviewOpen || isExpenseAlertStep, ({ data }) => {
-    if (isOpeningHistoryRef.current || isClosingFlowRef.current) {
-      navigation.dispatch(data.action);
-      return;
-    }
+  usePreventRemove(
+    isReviewOpen ||
+      isExpenseAlertStep ||
+      (selectedType === "product" && productFlow.step !== "details"),
+    ({ data }) => {
+      if (isOpeningHistoryRef.current || isClosingFlowRef.current) {
+        navigation.dispatch(data.action);
+        return;
+      }
 
-    if (isReviewOpen) returnToForm();
-    else {
-      Keyboard.dismiss();
-      setExpenseStep(
-        expenseStep === "alert-config" ? "alert-selection" : "details",
-      );
-    }
-  });
+      if (isReviewOpen) {
+        returnToForm();
+      } else if (selectedType === "product") {
+        Keyboard.dismiss();
+        productFlow.goBack();
+      } else {
+        Keyboard.dismiss();
+        setExpenseStep(
+          expenseStep === "alert-config" ? "alert-selection" : "details",
+        );
+      }
+    },
+  );
 
   const updateIncomeField = (field: keyof IncomeDraft, value: string) => {
     setIncomeDraft((currentDraft) => ({
@@ -288,12 +311,34 @@ export default function AddTransactionModal() {
           onChangeIncome={updateIncomeField}
           onReviewIncome={openIncomeReview}
           onClose={closeModal}
+          productFlow={productFlow}
+          onReviewProduct={openProductReview}
         />
       </View>
 
       {isReviewOpen && (
         <View className="absolute inset-0 bg-white">
-          {selectedType === "expense" ? (
+          {selectedType === "product" ? (
+            <ProductReview
+              draft={productDraft}
+              documents={productFlow.documents}
+              alertKind={productReviewKind}
+              onBack={returnToForm}
+              onSubmit={() =>
+                showAlert({
+                  type: "info",
+                  title: "Product saving comes next",
+                  message:
+                    "Review is ready. Nothing has been saved, uploaded or scheduled yet.",
+                })
+              }
+              onAddExpense={openExpenseForm}
+              onHome={() => {
+                isClosingFlowRef.current = true;
+                router.dismissTo("/(tabs)/home");
+              }}
+            />
+          ) : selectedType === "expense" ? (
             <ExpenseReview
               draft={expenseDraft}
               submitted={expenseSubmitted}

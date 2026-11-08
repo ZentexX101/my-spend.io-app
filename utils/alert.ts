@@ -1,4 +1,4 @@
-// Resolves local setup intent only; API authorization/scheduling belongs elsewhere.
+// Validates local reminders; this file does not send or schedule notifications.
 import type {
   AlertDeliveryKind,
   AlertRowDraft,
@@ -13,33 +13,36 @@ export function getAlertSelectionTarget(
   kind: AlertDeliveryKind | null,
   canUseCustomAlerts: boolean,
 ): "review" | "email-config" | "custom-config" | "upgrade" {
-  if (kind === "custom")
+  if (kind === "custom") {
     return canUseCustomAlerts ? "custom-config" : "upgrade";
+  }
   return kind === "email" ? "email-config" : "review";
 }
 
 export function createAlertRow(id: string, now = new Date()): AlertRowDraft {
-  // Keep date and time together when one hour ahead crosses local midnight.
+  // Keep the date correct if one hour ahead crosses midnight.
   const future = new Date(now.getTime() + 60 * 60 * 1000);
+
   return {
     id,
     date: toDateOnly(future),
     time: `${String(future.getHours()).padStart(2, "0")}:${String(future.getMinutes()).padStart(2, "0")}`,
     message: DEFAULT_CARD_ALERT_MESSAGE,
+    call: true,
+    sms: false,
   };
 }
 
 export function createCustomAlertDraft(now = new Date()): CustomAlertDraft {
   return {
     cardLastDigits: "",
-    call: true,
-    sms: false,
     rows: [createAlertRow("alert-1", now)],
   };
 }
 
 export function formatAlertTime(value: string): string {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return "";
+
   const [hours, minutes] = value.split(":").map(Number);
   return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours >= 12 ? "PM" : "AM"}`;
 }
@@ -49,35 +52,52 @@ export function validateCustomAlertDraft(
   now = new Date(),
 ): CustomAlertErrors {
   const errors: CustomAlertErrors = { byId: {} };
-  if (!draft.call && !draft.sms) errors.channels = "Choose Call, SMS, or both.";
-  if (draft.cardLastDigits && !/^\d{3,4}$/.test(draft.cardLastDigits))
+
+  if (draft.cardLastDigits && !/^\d{3,4}$/.test(draft.cardLastDigits)) {
     errors.cardLastDigits =
       "Enter only the last 3 or 4 digits, or leave empty.";
+  }
+
   if (!draft.rows.length) errors.rows = "Add at least one alert.";
+
   for (const row of draft.rows) {
     const rowErrors: AlertRowErrors = {};
+
+    if (!row.call && !row.sms) {
+      rowErrors.channels = "Choose Call, SMS, or both for this alert.";
+    }
+
     const date = parseDateOnly(row.date);
-    if (!date || row.date < toDateOnly(now))
+
+    if (!date || row.date < toDateOnly(now)) {
       rowErrors.date = "Choose today or a future date.";
-    if (!formatAlertTime(row.time))
+    }
+
+    if (!formatAlertTime(row.time)) {
       rowErrors.time = "Choose a valid alert time.";
-    else if (date && !rowErrors.date) {
+    } else if (date && !rowErrors.date) {
       const [hours, minutes] = row.time.split(":").map(Number);
       date.setHours(hours, minutes, 0, 0);
-      if (date.getTime() <= now.getTime())
+
+      if (date.getTime() <= now.getTime()) {
         rowErrors.time = "Choose a time in the future.";
+      }
     }
-    if (!row.message.trim()) rowErrors.message = "Choose an alert message.";
-    if (Object.keys(rowErrors).length) errors.byId[row.id] = rowErrors;
+
+    if (!row.message.trim()) {
+      rowErrors.message = "Choose an alert message.";
+    }
+
+    if (Object.keys(rowErrors).length) {
+      errors.byId[row.id] = rowErrors;
+    }
   }
+
   return errors;
 }
 
 export function hasCustomAlertErrors(errors: CustomAlertErrors): boolean {
   return Boolean(
-    errors.cardLastDigits ||
-    errors.channels ||
-    errors.rows ||
-    Object.keys(errors.byId).length,
+    errors.cardLastDigits || errors.rows || Object.keys(errors.byId).length,
   );
 }

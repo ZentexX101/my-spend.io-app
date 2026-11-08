@@ -1,6 +1,7 @@
 // Coordinates the shared responsive Add Transaction sheet and its local drafts.
 import ProductDetailsStep from "@/components/Transactions/ProductDetailsStep";
 import type { ProductDraft, ProductDraftChange } from "@/types/Product";
+import type { useProductFlow } from "@/hooks/useProductFlow";
 import CommonButton from "@/components/CommonButton";
 import { AddTransactionHeader } from "@/components/Transactions/AddTransactionHeader";
 import { ExpenseDetailsForm } from "@/components/Transactions/ExpenseDetailsForm";
@@ -53,6 +54,8 @@ interface AddTransactionSheetProps {
   onClose: () => void;
   productDraft: ProductDraft;
   onChangeProduct: ProductDraftChange;
+  productFlow: ReturnType<typeof useProductFlow>;
+  onReviewProduct: (kind: AlertDeliveryKind | null) => void;
 }
 
 export const AddTransactionSheet = ({
@@ -71,6 +74,8 @@ export const AddTransactionSheet = ({
   onClose,
   productDraft,
   onChangeProduct,
+  productFlow,
+  onReviewProduct,
 }: AddTransactionSheetProps) => {
   const { top, bottom } = useSafeAreaInsets();
   const { height: viewportHeight, width: viewportWidth } =
@@ -243,7 +248,12 @@ export const AddTransactionSheet = ({
           />
         ) : null}
         {selectedType === "product" && (
-          <ProductDetailsStep draft={productDraft} onChange={onChangeProduct} />
+          <ProductDetailsStep
+            draft={productDraft}
+            onChange={onChangeProduct}
+            flow={productFlow}
+            onReview={onReviewProduct}
+          />
         )}
         {!isImplementedType && selectedType !== "product" ? (
           <View className="flex-1 px-5 pt-4">
