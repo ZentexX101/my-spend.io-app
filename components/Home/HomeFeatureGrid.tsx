@@ -23,13 +23,21 @@ const FEATURES_PER_ROW = 4;
 
 function FeatureCard({ feature, onPress }: FeatureCardProps) {
   const scale = useSharedValue(1);
+  const highlight = useSharedValue(0);
   const Icon = feature.icon;
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
+  const highlightStyle = useAnimatedStyle(() => ({
+    opacity: highlight.value,
+  }));
+
   const animatePress = (pressed: boolean) => {
+    // Control the fill directly instead of waiting for the active-style reset.
+    highlight.value = pressed ? 1 : 0;
+
     scale.value = withTiming(pressed ? 0.95 : 1, {
       duration: pressed ? 80 : 140,
       easing: Easing.out(Easing.quad),
@@ -44,9 +52,18 @@ function FeatureCard({ feature, onPress }: FeatureCardProps) {
         accessibilityLabel={`Open ${feature.label}`}
         onPressIn={() => animatePress(true)}
         onPressOut={() => animatePress(false)}
-        onPress={() => onPress(feature)}
-        className="h-[72px] items-center justify-center rounded-lg border border-inputFieldBorder bg-white px-2 py-3 hover:bg-lightPrimaryGreen active:bg-lightPrimaryGreen web:cursor-pointer"
+        onPress={() => {
+          animatePress(false);
+          onPress(feature);
+        }}
+        className="h-[72px] items-center justify-center overflow-hidden rounded-lg border border-inputFieldBorder bg-white px-2 py-3 web:hover:bg-lightPrimaryGreen web:cursor-pointer"
       >
+        <Animated.View
+          pointerEvents="none"
+          className="absolute inset-0 rounded-lg bg-lightPrimaryGreen"
+          style={highlightStyle}
+        />
+
         <Icon width={30} height={30} />
 
         <Text
@@ -59,7 +76,6 @@ function FeatureCard({ feature, onPress }: FeatureCardProps) {
     </Animated.View>
   );
 }
-
 export default function HomeFeatureGrid({
   features,
   onFeaturePress,
