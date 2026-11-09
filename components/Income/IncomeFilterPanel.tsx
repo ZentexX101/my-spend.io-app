@@ -29,7 +29,7 @@ import {
 type ActivePicker = "dates" | "categories" | "method" | null;
 
 interface IncomeFilterPanelProps {
-  entity?: "Income" | "Expense";
+  entity?: "Income" | "Expense" | "Product";
   categoryOptions?: { id: string; name: string }[];
   anchor: LayoutRectangle;
   viewport: { width: number; height: number };

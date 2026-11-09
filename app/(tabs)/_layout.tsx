@@ -1,6 +1,7 @@
 // Configures signed-in tabs and opens the add transaction bottom sheet.
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import { Tabs, usePathname, useRouter } from "expo-router";
+
 import { View } from "react-native";
 
 const AppTabsLayout = () => {

@@ -6,6 +6,7 @@ import IncomeIconButton from "@/components/Income/IncomeIconButton";
 import type { ExpenseOverviewData } from "@/types/Expense";
 import { formatIncomeAmount as money } from "@/utils/income";
 import { Text, View } from "react-native";
+import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
 
 export default function ExpenseOverview({
   data,
@@ -48,38 +49,22 @@ export default function ExpenseOverview({
             onPress={onBalanceInfo}
           />
         </View>
-        <View className="flex-row gap-1">
-          {[
+        <TransactionMetricCards
+          metrics={[
             {
               label: "Income",
-              value: data.income,
-              bg: "bg-lightPrimaryGreen",
-              color: "text-primaryGreen",
+              value: money(data.income),
+              background: "bg-lightPrimaryGreen",
+              foreground: "text-primaryGreen",
             },
             {
               label: "Expense",
-              value: data.expense,
-              bg: "bg-destructiveLight",
-              color: "text-validationError",
+              value: money(data.expense),
+              background: "bg-destructiveLight",
+              foreground: "text-validationError",
             },
-          ].map((metric) => (
-            <View
-              key={metric.label}
-              className="min-w-0 flex-1 gap-3 rounded-lg border border-inputFieldBorder bg-white px-2 py-3"
-            >
-              <View className={`self-start rounded-sm px-2 py-1 ${metric.bg}`}>
-                <Text
-                  className={`font-PlusJakartaSans-medium-500 text-[10px] ${metric.color}`}
-                >
-                  {metric.label}
-                </Text>
-              </View>
-              <Text className="font-PlusJakartaSans-medium-500 text-base text-primaryBlack">
-                {money(metric.value)}
-              </Text>
-            </View>
-          ))}
-        </View>
+          ]}
+        />
         <View className="gap-3 rounded-lg bg-white p-2">
           <Text className="font-PlusJakartaSans-SemiBold text-[13px] text-primaryBlack">
             Top Expense Category

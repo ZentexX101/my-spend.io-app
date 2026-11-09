@@ -1,14 +1,17 @@
-// Reuses the same overview toolbar for Income and Expense.
+// Shared overview heading and actions for Income, Expense and Product.
 import IncomeIconButton from "@/components/Income/IncomeIconButton";
 import { Text, View } from "react-native";
+
 export default function TransactionOverviewHeader({
   entity,
+  title,
   periodLabel,
   onReports,
   onDateRange,
   onAdd,
 }: {
-  entity: "Income" | "Expense";
+  entity: "Income" | "Expense" | "Product";
+  title?: string;
   periodLabel: string;
   onReports: () => void;
   onDateRange: () => void;
@@ -19,7 +22,7 @@ export default function TransactionOverviewHeader({
       <View className="flex-row items-center justify-between">
         <View className="min-w-0 flex-1 flex-row items-center">
           <Text className="shrink font-PlusJakartaSans-SemiBold text-base text-primaryBlack">
-            {entity} Overview
+            {title ?? `${entity} Overview`}
           </Text>
           <IncomeIconButton
             icon="open-outline"

@@ -8,6 +8,10 @@ import { useExpensePreview } from "@/hooks/useExpensePreview";
 import { useIncomePreview } from "@/hooks/useIncomePreview";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { EXPENSE_CATEGORY_OPTIONS } from "@/utils/constants/expense";
+import UpcomingAlertSection, {
+  type UpcomingAlertItem,
+} from "@/components/Transactions/UpcomingAlertSection";
+import { getAlertRowTimestamp } from "@/utils/alert";
 import {
   buildExpensePreviewOverview,
   filterExpenseEntries,
@@ -43,6 +47,27 @@ export default function ExpenseScreen() {
     () => buildExpensePreviewOverview(entries, incomes, period),
     [entries, incomes, period],
   );
+  const upcomingAlerts = useMemo<UpcomingAlertItem[]>(
+    () =>
+      entries.flatMap((entry) => {
+        if (entry.alert?.kind !== "custom" || !entry.alert.custom) return [];
+
+        return entry.alert.custom.rows.flatMap((row) => {
+          const scheduledAt = getAlertRowTimestamp(row);
+          if (scheduledAt === null || (!row.call && !row.sms)) return [];
+
+          return [
+            {
+              id: `${entry.id}:${row.id}`,
+              title: entry.name,
+              subtitle: `Payment reminder · ${entry.paymentMethod}`,
+              scheduledAt,
+            },
+          ];
+        });
+      }),
+    [entries],
+  );
   const onAdd = () =>
     router.push({
       pathname: "/add-transaction",
@@ -55,28 +80,36 @@ export default function ExpenseScreen() {
       categoryOptions={EXPENSE_CATEGORY_OPTIONS}
       filterEntries={filterExpenseEntries}
       overview={
-        <ExpenseOverview
-          data={overview}
-          onAdd={onAdd}
-          onReports={() =>
-            showInfo(
-              "Expense reports are not connected yet.",
-              "Reports coming next",
-            )
-          }
-          onDateRange={() =>
-            showInfo(
-              "Overview date selection is not connected yet. Log date filters work independently.",
-              "Overview period",
-            )
-          }
-          onBalanceInfo={() =>
-            showInfo(
-              "Income minus expenses in the overview period. These are local preview values; log filters do not change the overview.",
-              "Expense balance",
-            )
-          }
-        />
+        <>
+          <ExpenseOverview
+            data={overview}
+            onAdd={onAdd}
+            onReports={() =>
+              showInfo(
+                "Expense reports are not connected yet.",
+                "Reports coming next",
+              )
+            }
+            onDateRange={() =>
+              showInfo(
+                "Overview date selection is not connected yet. Log date filters work independently.",
+                "Overview period",
+              )
+            }
+            onBalanceInfo={() =>
+              showInfo(
+                "Income minus expenses in the overview period. These are local preview values; log filters do not change the overview.",
+                "Expense balance",
+              )
+            }
+          />
+          <UpcomingAlertSection
+            alerts={upcomingAlerts}
+            alertType="expense"
+            categoryLabel="Expenses"
+            emptyMessage="You don't have any payment alerts yet."
+          />
+        </>
       }
       renderEntry={(entry, onActions) => (
         <TransactionLogRow

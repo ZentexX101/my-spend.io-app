@@ -101,3 +101,19 @@ export function hasCustomAlertErrors(errors: CustomAlertErrors): boolean {
     errors.cardLastDigits || errors.rows || Object.keys(errors.byId).length,
   );
 }
+
+// Convert a local reminder date/time without assuming UTC or backend formatting.
+export function getAlertRowTimestamp(
+  row: Pick<AlertRowDraft, "date" | "time">,
+): number | null {
+  const date = parseDateOnly(row.date);
+  if (!date || !formatAlertTime(row.time)) return null;
+
+  const [hours, minutes] = row.time.split(":").map(Number);
+  date.setHours(hours, minutes, 0, 0);
+
+  // Reject clock times that do not exist during a daylight-saving transition.
+  if (date.getHours() !== hours || date.getMinutes() !== minutes) return null;
+
+  return date.getTime();
+}

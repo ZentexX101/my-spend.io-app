@@ -14,7 +14,7 @@ import {
 export type IncomeRowAction = "edit" | "details" | "delete";
 
 interface IncomeActionMenuProps {
-  entity?: "Income" | "Expense";
+  entity?: "Income" | "Expense" | "Product";
   detailsLabel?: string;
   anchor: LayoutRectangle;
   viewport: { width: number; height: number };

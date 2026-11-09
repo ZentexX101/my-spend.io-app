@@ -1,15 +1,19 @@
-// Shared row geometry/action measurement; callers supply financial data and artwork.
+// Shared log layout and measured actions; feature adapters supply data and badges.
 import IncomeIconButton from "@/components/Income/IncomeIconButton";
 import { parseDateOnly } from "@/utils/date";
 import { formatIncomeAmount } from "@/utils/income";
 import { useRef, type ReactNode } from "react";
 import { Text, View, type LayoutRectangle } from "react-native";
+
 export default function TransactionLogRow({
   title,
   date,
   amount,
   icon,
   expense = false,
+  entity = expense ? "Expense" : "Income",
+  titleAccessory,
+  dateLabel,
   onActions,
 }: {
   title: string;
@@ -17,35 +21,70 @@ export default function TransactionLogRow({
   amount: number;
   icon: ReactNode;
   expense?: boolean;
+  entity?: "Income" | "Expense" | "Product";
+  titleAccessory?: ReactNode;
+  dateLabel?: string;
   onActions: (anchor: LayoutRectangle) => void;
 }) {
   const actionRef = useRef<View>(null);
+  const isProduct = entity === "Product";
+
+  const titleElement = (
+    <Text
+      className={`font-PlusJakartaSans-medium-500 text-primaryBlack ${
+        isProduct ? "shrink text-xs" : "text-sm"
+      }`}
+    >
+      {title}
+    </Text>
+  );
+
   return (
-    <View className="mb-2 flex-row items-center gap-2 rounded border border-inputFieldBorder bg-white p-3">
+    <View
+      className={`mb-2 flex-row items-center gap-2 border border-inputFieldBorder bg-white p-3 ${
+        isProduct ? "rounded-lg" : "rounded"
+      }`}
+    >
       {icon}
+
       <View className="min-w-0 flex-1 gap-1">
-        <Text className="font-PlusJakartaSans-medium-500 text-sm text-primaryBlack">
-          {title}
-        </Text>
+        {titleAccessory ? (
+          <View className="flex-row flex-wrap items-center gap-1.5">
+            {titleElement}
+            {titleAccessory}
+          </View>
+        ) : (
+          titleElement
+        )}
+
         <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
-          {parseDateOnly(date)?.toLocaleDateString("en-US", {
-            month: "short",
-            day: "2-digit",
-            year: "numeric",
-          })}
+          {dateLabel ??
+            parseDateOnly(date)?.toLocaleDateString("en-US", {
+              month: "short",
+              day: "2-digit",
+              year: "numeric",
+            })}
         </Text>
       </View>
+
       <Text
-        className={`shrink font-PlusJakartaSans-medium-500 text-sm ${expense ? "text-validationError" : "text-primaryGreen"}`}
+        className={`shrink font-PlusJakartaSans-medium-500 text-sm ${
+          isProduct
+            ? "text-primaryBlack"
+            : entity === "Expense"
+              ? "text-validationError"
+              : "text-primaryGreen"
+        }`}
       >
         {formatIncomeAmount(amount)}
       </Text>
+
       <View ref={actionRef} collapsable={false}>
         <IncomeIconButton
           appearance="plain"
           iconSize={16}
           icon="ellipsis-vertical"
-          label={`Actions for ${title} ${expense ? "expense" : "income"}`}
+          label={`Actions for ${title} ${entity.toLowerCase()}`}
           onPress={() =>
             actionRef.current?.measureInWindow((x, y, width, height) =>
               onActions({ x, y, width, height }),

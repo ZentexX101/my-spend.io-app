@@ -9,6 +9,9 @@ import ExpenseReview from "@/components/Transactions/ExpenseReview";
 import { useExpensePreview } from "@/hooks/useExpensePreview";
 import IncomeReview from "@/components/Transactions/IncomeReview";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
+import { useProductPreview } from "@/hooks/useProductPreview";
+import { validateProductDraft } from "@/utils/validators/productValidator";
+import { useIncomePreview } from "@/hooks/useIncomePreview";
 import type {
   ExpenseDraft,
   IncomeDraft,
@@ -54,6 +57,17 @@ export default function AddTransactionModal() {
   }>();
   const { showAlert } = useAlertDialog();
   const { addExpense } = useExpensePreview();
+  const { addIncome } = useIncomePreview();
+  const submittedIncomeId = useRef<string | null>(null);
+  const { addProduct } = useProductPreview();
+  const submittedProductId = useRef<string | null>(null);
+  const [productSubmitted, setProductSubmitted] = useState(false);
+
+  const openProducts = () => {
+    isOpeningHistoryRef.current = true;
+    Keyboard.dismiss();
+    router.dismissTo("/product");
+  };
   const [expenseDraft, setExpenseDraft] = useState<ExpenseDraft>(
     INITIAL_EXPENSE_DRAFT,
   );
@@ -105,10 +119,20 @@ export default function AddTransactionModal() {
     selectedType === "expense" && expenseStep !== "details";
 
   const returnToForm = () => {
+    if (selectedType === "product" && submittedProductId.current) {
+      openProducts();
+      return;
+    }
+
     if (selectedType === "expense" && submittedExpenseId.current) {
       openExpenses();
       return;
     }
+    if (selectedType === "income" && submittedIncomeId.current) {
+      openIncomes();
+      return;
+    }
+
     setIsReviewOpen(false);
   };
 
@@ -237,18 +261,104 @@ export default function AddTransactionModal() {
       onConfirm: openExpenses,
     });
   };
+  const handleProductSubmit = () => {
+    if (submittedProductId.current) {
+      openProducts();
+      return;
+    }
+
+    const errors = validateProductDraft(productDraft);
+
+    if (Object.keys(errors).length) {
+      productFlow.setStep("details");
+      setIsReviewOpen(false);
+      showAlert({
+        type: "info",
+        title: "Review Product details",
+        message:
+          "Some Product details are no longer valid. Check the form and tap Next to see the field errors.",
+      });
+      return;
+    }
+
+    if (
+      productReviewKind === "custom" &&
+      !productFlow.customAlerts.validate()
+    ) {
+      productFlow.setStep("alert-config");
+      setIsReviewOpen(false);
+      return;
+    }
+
+    try {
+      submittedProductId.current = addProduct({
+        draft: productDraft,
+        documents: productFlow.documents,
+        alert: {
+          kind: productReviewKind,
+          ...(productReviewKind === "custom"
+            ? { custom: productFlow.customAlerts.draft }
+            : {}),
+        },
+      });
+    } catch (error) {
+      showAlert({
+        type: "error",
+        title: "Unable to save Product",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Please try again. Your entered values have been kept.",
+      });
+      return;
+    }
+
+    setProductSubmitted(true);
+    showAlert({
+      type: "success",
+      presentation: "animated-success",
+      title: "Product Added Successfully",
+      message:
+        "Preview only — saved for this session. Images have not been uploaded and alerts are not scheduled.",
+      confirmText: "View Products",
+      onConfirm: openProducts,
+    });
+  };
+  const openIncomes = () => {
+    isOpeningHistoryRef.current = true;
+    Keyboard.dismiss();
+    router.dismissTo("/income");
+  };
+
   const handleIncomeSubmit = () => {
-    // Preview only: real success will follow the create-income API response.
+    if (submittedIncomeId.current) {
+      openIncomes();
+      return;
+    }
+
+    try {
+      submittedIncomeId.current = addIncome(incomeDraft);
+    } catch (error) {
+      setIsReviewOpen(false);
+
+      showAlert({
+        type: "error",
+        title: "Unable to save Income",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Please try again. Your entered values have been kept.",
+      });
+      return;
+    }
+
     showAlert({
       type: "success",
       presentation: "animated-success",
       title: "Income Added Successfully",
-      message: "Preview only — nothing saved.",
+      message: "Preview only — saved for this session.",
       confirmText: "View Incomes",
-      onConfirm: () => {
-        isOpeningHistoryRef.current = true;
-        router.dismissTo("/income");
-      },
+      onConfirm: openIncomes,
     });
   };
 
@@ -324,15 +434,9 @@ export default function AddTransactionModal() {
               documents={productFlow.documents}
               alertKind={productReviewKind}
               onBack={returnToForm}
-              onSubmit={() =>
-                showAlert({
-                  type: "info",
-                  title: "Product saving comes next",
-                  message:
-                    "Review is ready. Nothing has been saved, uploaded or scheduled yet.",
-                })
-              }
-              onAddExpense={openExpenseForm}
+              submitted={productSubmitted}
+              onSubmit={handleProductSubmit}
+              onAddExpense={productSubmitted ? openProducts : openExpenseForm}
               onHome={() => {
                 isClosingFlowRef.current = true;
                 router.dismissTo("/(tabs)/home");

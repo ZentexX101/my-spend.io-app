@@ -4,6 +4,7 @@ import TransactionEmptyState from "@/components/Transactions/TransactionEmptySta
 import { IncomeSourceIcon } from "@/components/Transactions/IncomeSourcePicker";
 import type { IncomeOverviewData } from "@/types/Income";
 import { Text, View } from "react-native";
+import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
 
 interface IncomeOverviewProps {
   data: IncomeOverviewData;
@@ -46,27 +47,14 @@ export default function IncomeOverview({
       />
 
       <View className="gap-2 rounded-xl bg-inputField p-2">
-        <View className="flex-row gap-1">
-          {metrics.map((metric) => (
-            <View
-              key={metric.label}
-              className="min-w-0 flex-1 gap-3 rounded-lg border border-inputFieldBorder bg-white px-2 py-3"
-            >
-              <View
-                className={`self-start rounded-sm px-2 py-1 ${metric.background}`}
-              >
-                <Text
-                  className={`font-PlusJakartaSans-medium-500 text-[10px] ${metric.foreground}`}
-                >
-                  {metric.label}
-                </Text>
-              </View>
-              <Text className="font-PlusJakartaSans-medium-500 text-base text-primaryBlack">
-                {metric.value === null ? "N/A" : formatAmount(metric.value)}
-              </Text>
-            </View>
-          ))}
-        </View>
+        <TransactionMetricCards
+          metrics={metrics.map((metric) => ({
+            label: metric.label,
+            value: metric.value === null ? "N/A" : formatAmount(metric.value),
+            background: metric.background,
+            foreground: metric.foreground,
+          }))}
+        />
 
         <View className="gap-3 rounded-lg bg-white p-2">
           <Text className="font-PlusJakartaSans-SemiBold text-[13px] text-primaryBlack">

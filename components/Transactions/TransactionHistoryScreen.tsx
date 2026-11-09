@@ -37,7 +37,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 const TAB_BAR_HEIGHT = 72;
 
 interface TransactionHistoryProps<T extends { id: string }> {
-  entity: "Income" | "Expense";
+  entity: "Income" | "Expense" | "Product";
   entries: T[];
   overview: ReactNode;
   categoryOptions?: { id: string; name: string }[];
@@ -55,6 +55,8 @@ interface TransactionHistoryProps<T extends { id: string }> {
   onDetails: (id: string) => void;
   onDelete: (id: string) => void;
   emptyState?: ReactElement;
+  pageTitle?: string;
+  logTitle?: string;
 }
 export default function TransactionHistoryScreen<T extends { id: string }>({
   entity,
@@ -68,6 +70,8 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
   onDetails,
   onDelete,
   emptyState,
+  pageTitle,
+  logTitle,
 }: TransactionHistoryProps<T>) {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
@@ -177,12 +181,16 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
       onLayout={filterPosition.onRootLayout}
     >
       <IncomePageHeader
-        title={`My ${entity}`}
+        title={pageTitle ?? `My ${entity}`}
         titleSize="base"
         onBack={() =>
           router.canGoBack() ? router.back() : router.replace("/(tabs)/home")
         }
-        onOptions={() => comingNext(`${entity} page options`)}
+        onOptions={
+          entity === "Product"
+            ? undefined
+            : () => comingNext(`${entity} page options`)
+        }
       />
 
       <SectionList
@@ -213,7 +221,7 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
 
             <View>
               <Text className="mb-2 font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
-                {entity} Log
+                {logTitle ?? `${entity} Log`}
               </Text>
 
               <View

@@ -1,19 +1,21 @@
-// Shares mutable, memory-only preview incomes across list, edit and details routes.
+// Owns session-only Income records shared by Submit, Overview, Edit and Details.
 import type { IncomeEntry } from "@/types/Income";
 import type { IncomeDraft } from "@/types/Transaction";
-import { INCOME_PREVIEW_ENTRIES } from "@/utils/constants/income";
 import { INCOME_SOURCE_OPTIONS } from "@/utils/constants/transaction";
 import { applyIncomeDraft } from "@/utils/income";
+import { validateIncomeDraft } from "@/utils/validators/incomeValidator";
 import {
   createContext,
   useCallback,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 
 interface IncomePreviewContextValue {
   entries: IncomeEntry[];
+  addIncome: (draft: IncomeDraft) => string;
   updateIncome: (id: string, draft: IncomeDraft) => void;
   deleteIncome: (id: string) => void;
 }
@@ -23,12 +25,37 @@ export const IncomePreviewContext = createContext<
 >(undefined);
 
 export function IncomePreviewProvider({ children }: { children: ReactNode }) {
-  const [entries, setEntries] = useState<IncomeEntry[]>(() =>
-    INCOME_PREVIEW_ENTRIES.map((entry) => ({
-      ...entry,
-      source: { ...entry.source },
-    })),
-  );
+  const [entries, setEntries] = useState<IncomeEntry[]>([]);
+  const nextId = useRef(1);
+
+  const addIncome = useCallback((draft: IncomeDraft) => {
+    // Do not create a record or show success for an invalid draft.
+    if (Object.keys(validateIncomeDraft(draft)).length > 0) {
+      throw new Error(
+        "Check the Income amount, date and source before saving.",
+      );
+    }
+
+    const id = `income-preview-${nextId.current++}`;
+    const base: IncomeEntry = {
+      id,
+      amount: 0,
+      date: "",
+      source: { id: "", name: "" },
+      paymentMethod: "",
+      notes: "",
+    };
+
+    const entry = applyIncomeDraft(base, draft, INCOME_SOURCE_OPTIONS);
+
+    setEntries((current) => [
+      { ...entry, source: { ...entry.source } },
+      ...current,
+    ]);
+
+    return id;
+  }, []);
+
   const updateIncome = useCallback((id: string, draft: IncomeDraft) => {
     setEntries((current) =>
       current.map((entry) =>
@@ -38,13 +65,16 @@ export function IncomePreviewProvider({ children }: { children: ReactNode }) {
       ),
     );
   }, []);
+
   const deleteIncome = useCallback((id: string) => {
     setEntries((current) => current.filter((entry) => entry.id !== id));
   }, []);
+
   const value = useMemo(
-    () => ({ entries, updateIncome, deleteIncome }),
-    [entries, updateIncome, deleteIncome],
+    () => ({ entries, addIncome, updateIncome, deleteIncome }),
+    [entries, addIncome, updateIncome, deleteIncome],
   );
+
   return (
     <IncomePreviewContext.Provider value={value}>
       {children}

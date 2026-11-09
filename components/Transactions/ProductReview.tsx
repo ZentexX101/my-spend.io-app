@@ -26,6 +26,7 @@ interface ProductReviewProps {
   onSubmit: () => void;
   onHome: () => void;
   onAddExpense: () => void;
+  submitted?: boolean;
 }
 
 const REVIEW_ENTER = FadeIn.duration(120).reduceMotion(ReduceMotion.System);
@@ -52,6 +53,7 @@ export default function ProductReview({
   onBack,
   onSubmit,
   onHome,
+  submitted = false,
   onAddExpense,
 }: ProductReviewProps) {
   const { top, left, right } = useSafeAreaInsets();
@@ -185,7 +187,10 @@ export default function ProductReview({
       </ScrollView>
 
       <View className="bg-white px-5 pb-3 pt-3">
-        <CommonButton buttonText="Submit" onPressFunc={onSubmit} />
+        <CommonButton
+          buttonText={submitted ? "View Products" : "Submit"}
+          onPressFunc={onSubmit}
+        />
       </View>
 
       {/* The existing navigation owns bottom insets and floating-button clearance. */}
