@@ -6,7 +6,10 @@ import PaymentMethodPicker from "@/components/Transactions/PaymentMethodPicker";
 import CalendarDatePicker from "@/components/ui/CalendarDatePicker";
 import FieldError from "@/components/ui/FieldError";
 import ScalePressable from "@/components/ui/ScalePressable";
+import ScrollIndicator from "@/components/ui/ScrollIndicator";
+import { useSharedValue } from "react-native-reanimated";
 import { IncomeIcon } from "@/components/Income/IncomeIconButton";
+import IncomeActionGlyph from "@/components/Income/IncomeActionGlyph";
 import { useLayoutSettledCallback } from "@/hooks/useLayoutSettledCallback";
 import type {
   ProductDraft,
@@ -19,9 +22,15 @@ import {
 } from "@/utils/constants/product";
 import { PAYMENT_METHOD_OPTIONS } from "@/utils/constants/transaction";
 import { groupTransactionOptions } from "@/utils/transactionOptions";
-import { formatDateOnly } from "@/utils/date";
+import { formatDateOnly, parseDateOnly } from "@/utils/date";
 import { isProductCardMethod } from "@/utils/validators/productValidator";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Keyboard,
   ScrollView,
@@ -55,22 +64,25 @@ function ProductInput({
   label,
   error,
   onFieldLayout,
+  isEditing = false,
   ...props
 }: TextInputProps & {
   label: string;
   error?: string;
   onFieldLayout: (event: LayoutChangeEvent) => void;
+  isEditing?: boolean;
 }) {
+  const inputRef = useRef<TextInput>(null);
   return (
     <>
       <View
         onLayout={onFieldLayout}
-        className={`min-h-[60px] rounded border bg-inputField px-2 py-3 ${
+        className={`min-h-[60px] rounded border bg-inputField px-2 py-3 ${isEditing ? "pr-12" : ""} ${
           error ? "border-validationError" : "mb-3 border-inputFieldBorder"
         }`}
       >
         <Text
-          className={`mb-1 font-PlusJakartaSans-medium-500 text-[10px] ${
+          className={`mb-1 font-PlusJakartaSans-medium-500 ${isEditing ? "text-[13px]" : "text-[10px]"} ${
             error ? "text-validationError" : "text-primaryGray"
           }`}
         >
@@ -79,10 +91,33 @@ function ProductInput({
 
         <TextInput
           {...props}
+          ref={inputRef}
           accessibilityLabel={label}
           accessibilityHint={error}
-          className="min-w-0 p-0 font-PlusJakartaSans-medium-500 text-sm text-primaryBlack placeholder:text-primaryGray"
+          className={`min-w-0 p-0 font-PlusJakartaSans-medium-500 ${isEditing ? "text-[15px]" : "text-sm"} text-primaryBlack placeholder:text-primaryGray`}
         />
+        {isEditing && (
+          <ScalePressable
+            wrapperStyle={{
+              position: "absolute",
+              right: 4,
+              top: 0,
+              bottom: 0,
+              width: 44,
+            }}
+            className="h-full w-11 items-center justify-center web:cursor-pointer"
+            accessibilityRole="button"
+            accessibilityLabel={`Edit ${label.replace(/\s*\*$/, "")}`}
+            onPress={() => inputRef.current?.focus()}
+          >
+            {({ pressed }) => (
+              <IncomeActionGlyph
+                name="field"
+                className={pressed ? "text-primaryGreen" : "text-primaryGray"}
+              />
+            )}
+          </ScalePressable>
+        )}
       </View>
 
       <FieldError message={error} />
@@ -97,6 +132,8 @@ export default function ProductDetailsForm({
   onChange,
   isActive = true,
   onPickerOpenChange,
+  variant = "add",
+  children,
 }: {
   draft: ProductDraft;
   errors: ProductFormErrors;
@@ -104,7 +141,10 @@ export default function ProductDetailsForm({
   onChange: ProductDraftChange;
   isActive?: boolean;
   onPickerOpenChange?: (open: boolean) => void;
+  variant?: "add" | "edit";
+  children?: ReactNode;
 }) {
+  const isEditing = variant === "edit";
   const scrollRef = useRef<ScrollView>(null);
   const layouts = useRef<Partial<Record<Field, LayoutRectangle>>>({});
   const offset = useRef(0);
@@ -113,6 +153,8 @@ export default function ProductDetailsForm({
   const handledAttempt = useRef(0);
 
   const [viewportHeight, setViewportHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const indicatorOffset = useSharedValue(0);
   const [picker, setPicker] = useState<{
     field: PickerField;
     anchor: LayoutRectangle;
@@ -279,15 +321,20 @@ export default function ProductDetailsForm({
         scrollEventThrottle={16}
         onScroll={(event) => {
           offset.current = event.nativeEvent.contentOffset.y;
+          if (isEditing) indicatorOffset.value = offset.current;
         }}
         onLayout={revealFocusedField}
-        onContentSizeChange={revealFocusedField}
+        onContentSizeChange={(_width, height) => {
+          if (isEditing) setContentHeight(height);
+          revealFocusedField();
+        }}
       >
         <Text className="mb-3 font-PlusJakartaSans-SemiBold text-base text-primaryBlack">
           Product Details
         </Text>
 
         <ProductInput
+          isEditing={isEditing}
           label="Product Name *"
           placeholder="Product name"
           value={draft.name}
@@ -300,6 +347,7 @@ export default function ProductDetailsForm({
         />
 
         <ProductInput
+          isEditing={isEditing}
           label="Purchase Price *"
           placeholder="$0"
           keyboardType="decimal-pad"
@@ -312,6 +360,7 @@ export default function ProductDetailsForm({
         />
 
         <TransactionSelectField
+          isEditing={isEditing}
           label="Category *"
           placeholder="Select category"
           value={draft.category}
@@ -321,6 +370,7 @@ export default function ProductDetailsForm({
         />
 
         <ProductInput
+          isEditing={isEditing}
           label="Shop Details"
           placeholder="Optional"
           value={draft.shopDetails}
@@ -332,6 +382,7 @@ export default function ProductDetailsForm({
         />
 
         <TransactionSelectField
+          isEditing={isEditing}
           label="Payment Method"
           placeholder="Select payment method"
           value={draft.paymentMethod}
@@ -341,6 +392,7 @@ export default function ProductDetailsForm({
 
         {isProductCardMethod(draft.paymentMethod) && (
           <ProductInput
+            isEditing={isEditing}
             label="Last 3 or 4 digits of Card"
             placeholder="Optional"
             keyboardType="number-pad"
@@ -355,6 +407,7 @@ export default function ProductDetailsForm({
         )}
 
         <TransactionSelectField
+          isEditing={isEditing}
           label="Warranty Start Date *"
           placeholder="dd-mm-yyyy"
           value={formatDateOnly(draft.warrantyStartDate)}
@@ -365,6 +418,7 @@ export default function ProductDetailsForm({
         />
 
         <TransactionSelectField
+          isEditing={isEditing}
           label="Warranty End Date *"
           placeholder="dd-mm-yyyy"
           value={formatDateOnly(draft.warrantyEndDate)}
@@ -374,29 +428,44 @@ export default function ProductDetailsForm({
           onPress={() => open("warrantyEndDate")}
         />
 
-        <ScalePressable
-          accessibilityRole="checkbox"
-          accessibilityLabel="Add this product purchase to expenses"
-          accessibilityState={{ checked: draft.addToExpense }}
-          onPress={() => onChange("addToExpense", !draft.addToExpense)}
-          className="min-h-11 flex-row items-center gap-2 web:cursor-pointer"
-        >
-          <View
-            className={`h-4 w-4 items-center justify-center rounded-sm border ${
-              draft.addToExpense
-                ? "border-primaryGreen bg-primaryGreen"
-                : "border-primaryGray bg-white"
-            }`}
+        {!isEditing && (
+          <ScalePressable
+            accessibilityRole="checkbox"
+            accessibilityLabel="Add this product purchase to expenses"
+            accessibilityState={{ checked: draft.addToExpense }}
+            onPress={() => onChange("addToExpense", !draft.addToExpense)}
+            className="min-h-11 flex-row items-center gap-2 web:cursor-pointer"
           >
-            {draft.addToExpense && (
-              <IncomeIcon name="checkmark" size={12} className="text-white" />
-            )}
-          </View>
-          <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryGray">
-            Add To Expense
-          </Text>
-        </ScalePressable>
+            <View
+              className={`h-4 w-4 items-center justify-center rounded-sm border ${
+                draft.addToExpense
+                  ? "border-primaryGreen bg-primaryGreen"
+                  : "border-primaryGray bg-white"
+              }`}
+            >
+              {draft.addToExpense && (
+                <IncomeIcon name="checkmark" size={12} className="text-white" />
+              )}
+            </View>
+            <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryGray">
+              Add To Expense
+            </Text>
+          </ScalePressable>
+        )}
+        {children}
       </ScrollView>
+
+      {isEditing && picker === null && (
+        <ScrollIndicator
+          contentHeight={contentHeight}
+          viewportHeight={viewportHeight}
+          scrollOffset={0}
+          animatedScrollOffset={indicatorOffset}
+          proportional
+          thumbHeight={40}
+          trackStyle={{ right: 2, width: 4 }}
+        />
+      )}
 
       {picker?.field === "category" && viewportHeight > 0 && (
         <GroupedOptionPicker
@@ -436,7 +505,11 @@ export default function ProductDetailsForm({
             viewportHeight={viewportHeight}
             value={draft[picker.field]}
             minimumDate={
-              picker.field === "warrantyEndDate" ? new Date() : undefined
+              picker.field === "warrantyEndDate"
+                ? isEditing
+                  ? (parseDateOnly(draft.warrantyStartDate) ?? undefined)
+                  : new Date()
+                : undefined
             }
             maximumDate={
               picker.field === "warrantyStartDate" ? new Date() : null

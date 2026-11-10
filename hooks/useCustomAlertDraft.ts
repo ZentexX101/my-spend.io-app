@@ -1,5 +1,9 @@
 // Owns shared card metadata and independently configured local reminders.
-import type { AlertRowDraft, CustomAlertErrors } from "@/types/Alert";
+import type {
+  AlertRowDraft,
+  CustomAlertDraft,
+  CustomAlertErrors,
+} from "@/types/Alert";
 import { DEFAULT_CARD_ALERT_MESSAGE } from "@/utils/constants/alert";
 import {
   createAlertRow,
@@ -13,8 +17,14 @@ type AlertTextField = Exclude<keyof AlertRowDraft, "id" | "call" | "sms">;
 
 export function useCustomAlertDraft(
   defaultMessage = DEFAULT_CARD_ALERT_MESSAGE,
+  initialDraft?: CustomAlertDraft,
 ) {
   const [draft, setDraft] = useState(() => {
+    if (initialDraft)
+      return {
+        ...initialDraft,
+        rows: initialDraft.rows.map((row) => ({ ...row })),
+      };
     const initial = createCustomAlertDraft();
 
     return {
@@ -28,7 +38,9 @@ export function useCustomAlertDraft(
 
   const [errors, setErrors] = useState<CustomAlertErrors>({ byId: {} });
   const [validationAttempt, setValidationAttempt] = useState(0);
-  const [customMessageIds, setCustomMessageIds] = useState<string[]>([]);
+  const [customMessageIds, setCustomMessageIds] = useState<string[]>(
+    () => initialDraft?.rows.map((row) => row.id) ?? [],
+  );
   const nextId = useRef(1);
 
   const clearRowError = (id: string, field: AlertTextField | "channels") => {
@@ -74,7 +86,9 @@ export function useCustomAlertDraft(
   };
 
   const addAlert = () => {
-    nextId.current += 1;
+    do {
+      nextId.current += 1;
+    } while (draft.rows.some((row) => row.id === `alert-${nextId.current}`));
 
     const row = {
       ...createAlertRow(`alert-${nextId.current}`),

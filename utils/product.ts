@@ -3,12 +3,50 @@ import type { IncomeLogFilters } from "@/types/Income";
 import type {
   ProductDraft,
   ProductEntry,
+  ProductLocalDocument,
   ProductSubmission,
 } from "@/types/Product";
 import type { ExpenseDraft } from "@/types/Transaction";
 import { PRODUCT_CATEGORY_OPTIONS } from "@/utils/constants/product";
 import { parseDateOnly } from "@/utils/date";
 import { isProductCardMethod } from "@/utils/validators/productValidator";
+
+export function getProductDocumentExportInfo(document: ProductLocalDocument) {
+  const formats: Record<string, string> = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/heic": "heic",
+    "image/heif": "heif",
+    "image/gif": "gif",
+    "image/avif": "avif",
+    "image/bmp": "bmp",
+    "image/tiff": "tiff",
+  };
+  const supplied = document.mimeType?.toLowerCase();
+  const originalExtension = (
+    document.name.match(/\.([a-z0-9]+)$/i)?.[1] ??
+    document.uri.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i)?.[1]
+  )?.toLowerCase();
+  const inferred = Object.entries(formats).find(
+    ([, extension]) => extension === originalExtension,
+  )?.[0];
+  const mimeType =
+    supplied && formats[supplied]
+      ? supplied
+      : originalExtension === "jpeg"
+        ? "image/jpeg"
+        : (inferred ?? supplied ?? "application/octet-stream");
+  const extension = formats[mimeType] ?? originalExtension ?? "bin";
+  const base =
+    document.name
+      .split(/[\\/]/)
+      .pop()
+      ?.replace(/\.[a-z0-9]+$/i, "")
+      .replace(/[^a-z0-9_-]+/gi, "-")
+      .replace(/^-+|-+$/g, "") || "document";
+  return { name: `${base}.${extension}`, mimeType };
+}
 
 export function createProductSnapshot(
   id: string,
@@ -63,6 +101,38 @@ export function productToExpenseDraft(
     paymentMethod: draft.paymentMethod,
     transactionId: "",
     notes: `Product purchase (${productId})`,
+  };
+}
+
+// Edit uses a separate draft; changing it must never mutate the stored record.
+export function productEntryToDraft(entry: ProductEntry): ProductDraft {
+  return {
+    name: entry.name,
+    price: String(entry.price),
+    category: entry.category.name,
+    shopDetails: entry.shopDetails,
+    paymentMethod: entry.paymentMethod,
+    cardLastDigits: entry.cardLastDigits,
+    warrantyStartDate: entry.warrantyStartDate,
+    warrantyEndDate: entry.warrantyEndDate,
+    addToExpense: entry.addToExpense,
+  };
+}
+
+export function applyProductEdit(
+  entry: ProductEntry,
+  input: ProductSubmission,
+): ProductEntry {
+  const updated = createProductSnapshot(entry.id, input);
+  return {
+    ...updated,
+    createdAt: entry.createdAt,
+    linkedExpenseId: entry.linkedExpenseId,
+    addToExpense: entry.addToExpense,
+    category:
+      input.draft.category.trim() === entry.category.name
+        ? { ...entry.category }
+        : updated.category,
   };
 }
 

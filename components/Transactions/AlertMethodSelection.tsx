@@ -12,6 +12,7 @@ interface AlertMethodSelectionProps {
   canUseCustomAlerts: boolean;
   onSelect: (kind: AlertDeliveryKind) => void;
   onUpgrade: () => void;
+  embedded?: boolean;
 }
 
 export default function AlertMethodSelection({
@@ -19,68 +20,86 @@ export default function AlertMethodSelection({
   canUseCustomAlerts,
   onSelect,
   onUpgrade,
+  embedded = false,
 }: AlertMethodSelectionProps) {
-  return (
-    <ScrollView
-      className="flex-1"
-      contentContainerClassName="px-5 pb-6"
-      showsVerticalScrollIndicator={false}
-    >
+  const content = (
+    <>
       <Text
         accessibilityRole="header"
         className="mb-3 font-PlusJakartaSans-SemiBold text-base text-primaryBlack"
       >
         Alert Manager
       </Text>
-      <ScalePressable
-        accessibilityRole="radio"
-        accessibilityState={{ checked: selectedKind === "email" }}
-        accessibilityLabel="Use Email Alert, Default"
-        onPress={() => onSelect("email")}
-        className={`mb-2 min-h-[60px] flex-row items-center gap-2 rounded-md border bg-white px-2 py-3 web:cursor-pointer ${selectedKind === "email" ? "border-primaryGreen" : "border-inputFieldBorder"}`}
-      >
-        <EmailIcon />
-        <View className="min-w-0 flex-1 gap-1">
-          <Text className="font-PlusJakartaSans-medium-500 text-sm text-primaryBlack">
-            Use Email Alert
-          </Text>
-          <Text className="font-PlusJakartaSans-medium-500 text-[10px] text-primaryGray">
-            Default
-          </Text>
-        </View>
-      </ScalePressable>
-      <ScalePressable
-        accessibilityRole="radio"
-        accessibilityState={{ checked: selectedKind === "custom" }}
-        accessibilityLabel={
-          canUseCustomAlerts
-            ? "Use Custom Alert, SMS and Call"
-            : "Use Custom Alert, SMS and Call, upgrade required"
-        }
-        onPress={() => (canUseCustomAlerts ? onSelect("custom") : onUpgrade())}
-        className={`min-h-[60px] flex-row items-center gap-2 rounded-md border bg-white px-2 py-3 web:cursor-pointer ${selectedKind === "custom" ? "border-primaryGreen" : "border-inputFieldBorder"}`}
-      >
-        <CallIcon />
-        <View className="min-w-0 flex-1 gap-1">
-          <Text className="font-PlusJakartaSans-medium-500 text-sm text-primaryBlack">
-            Use Custom Alert
-          </Text>
-          <Text className="font-PlusJakartaSans-medium-500 text-[10px] text-primaryGray">
-            SMS &amp; Call
-          </Text>
-        </View>
-        {!canUseCustomAlerts && (
-          <View className="flex-row items-center gap-1 rounded-full border border-primaryGreen bg-lightPrimaryGreen px-3 py-1">
-            {/* Preserve the exported 10.2x8.1 artwork inside Figma's 12px slot. */}
-            <View className="h-3 w-3 items-center justify-center">
-              <CrownIcon />
-            </View>
-            <Text className="font-PlusJakartaSans-medium-500 text-[10px] text-primaryGreen">
-              Get Pro
+      <View className={embedded ? "flex-row gap-2" : ""}>
+        <ScalePressable
+          wrapperStyle={embedded ? { flex: 1 } : undefined}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: selectedKind === "email" }}
+          accessibilityLabel="Use Email Alert, Default"
+          onPress={() => onSelect("email")}
+          className={`${embedded ? "bg-inputField" : "mb-2 bg-white"} min-h-[60px] flex-row items-center gap-2 rounded-md border px-2 py-3 web:cursor-pointer ${selectedKind === "email" ? "border-primaryGreen" : "border-inputFieldBorder"}`}
+        >
+          <EmailIcon />
+          <View className="min-w-0 flex-1 gap-1">
+            <Text
+              className={`font-PlusJakartaSans-medium-500 ${embedded ? "text-xs" : "text-sm"} text-primaryBlack`}
+            >
+              Use Email Alert
+            </Text>
+            <Text className="font-PlusJakartaSans-medium-500 text-[10px] text-primaryGray">
+              Default
             </Text>
           </View>
-        )}
-      </ScalePressable>
+        </ScalePressable>
+        <ScalePressable
+          wrapperStyle={embedded ? { flex: 1 } : undefined}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: selectedKind === "custom" }}
+          accessibilityLabel={
+            canUseCustomAlerts
+              ? "Use Custom Alert, SMS and Call"
+              : "Use Custom Alert, SMS and Call, upgrade required"
+          }
+          onPress={() =>
+            canUseCustomAlerts ? onSelect("custom") : onUpgrade()
+          }
+          className={`${embedded ? "bg-inputField" : "bg-white"} min-h-[60px] flex-row items-center gap-2 rounded-md border px-2 py-3 web:cursor-pointer ${selectedKind === "custom" ? "border-primaryGreen" : "border-inputFieldBorder"}`}
+        >
+          <CallIcon />
+          <View className="min-w-0 flex-1 gap-1">
+            <Text
+              className={`font-PlusJakartaSans-medium-500 ${embedded ? "text-xs" : "text-sm"} text-primaryBlack`}
+            >
+              Use Custom Alert
+            </Text>
+            <Text className="font-PlusJakartaSans-medium-500 text-[10px] text-primaryGray">
+              SMS &amp; Call
+            </Text>
+          </View>
+          {!canUseCustomAlerts && (
+            <View className="flex-row items-center gap-1 rounded-full border border-primaryGreen bg-lightPrimaryGreen px-3 py-1">
+              {/* Preserve the exported 10.2x8.1 artwork inside Figma's 12px slot. */}
+              <View className="h-3 w-3 items-center justify-center">
+                <CrownIcon />
+              </View>
+              <Text className="font-PlusJakartaSans-medium-500 text-[10px] text-primaryGreen">
+                Get Pro
+              </Text>
+            </View>
+          )}
+        </ScalePressable>
+      </View>
+    </>
+  );
+  return embedded ? (
+    <View>{content}</View>
+  ) : (
+    <ScrollView
+      className="flex-1"
+      contentContainerClassName="px-5 pb-6"
+      showsVerticalScrollIndicator={false}
+    >
+      {content}
     </ScrollView>
   );
 }

@@ -2,11 +2,16 @@
 // The parent owns scrolling and supplies the list measurements.
 import { useState } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  type SharedValue,
+} from "react-native-reanimated";
 
 interface ScrollIndicatorProps {
   contentHeight: number;
   viewportHeight: number;
   scrollOffset: number;
+  animatedScrollOffset?: SharedValue<number>;
   thumbHeight?: number;
   proportional?: boolean;
   trackStyle?: StyleProp<ViewStyle>;
@@ -16,35 +21,40 @@ export default function ScrollIndicator({
   contentHeight,
   viewportHeight,
   scrollOffset,
+  animatedScrollOffset,
   thumbHeight = 40,
   proportional = false,
   trackStyle,
 }: ScrollIndicatorProps) {
   const [trackHeight, setTrackHeight] = useState(0);
 
+  // Optional shared progress avoids re-rendering a large form on every scroll.
+  const thumbStyle = useAnimatedStyle(() => {
+    const maximumOffset = Math.max(1, contentHeight - viewportHeight);
+    const progress = Math.min(
+      1,
+      Math.max(
+        0,
+        (animatedScrollOffset?.value ?? scrollOffset) / maximumOffset,
+      ),
+    );
+    const requested = proportional
+      ? Math.max(
+          thumbHeight,
+          trackHeight * (viewportHeight / Math.max(1, contentHeight)),
+        )
+      : thumbHeight;
+    const height = Math.min(Math.max(requested, 0), trackHeight);
+    return {
+      height,
+      transform: [{ translateY: progress * Math.max(0, trackHeight - height) }],
+    };
+  });
+
   // A list that fits inside its viewport does not need a scrollbar.
   if (viewportHeight <= 0 || contentHeight <= viewportHeight) {
     return null;
   }
-
-  const maximumScrollOffset = contentHeight - viewportHeight;
-
-  // Clamp progress because native overscroll can produce values outside 0–1.
-  const progress = Math.min(1, Math.max(0, scrollOffset / maximumScrollOffset));
-
-  // Proportional mode represents how much of the content is currently visible.
-  // The supplied thumbHeight becomes its minimum size.
-  const requestedThumbHeight = proportional
-    ? Math.max(thumbHeight, trackHeight * (viewportHeight / contentHeight))
-    : thumbHeight;
-
-  const actualThumbHeight = Math.min(
-    Math.max(requestedThumbHeight, 0),
-    trackHeight,
-  );
-
-  const thumbTravel = Math.max(trackHeight - actualThumbHeight, 0);
-  const thumbTop = progress * thumbTravel;
 
   return (
     <View
@@ -65,12 +75,9 @@ export default function ScrollIndicator({
       ]}
     >
       {trackHeight > 0 && (
-        <View
+        <Animated.View
           className="absolute left-0 right-0 rounded-full bg-primaryGreen"
-          style={{
-            height: actualThumbHeight,
-            transform: [{ translateY: thumbTop }],
-          }}
+          style={thumbStyle}
         />
       )}
     </View>

@@ -9,6 +9,7 @@ import type {
   ProductDraftChange,
   ProductLocalDocument,
   ProductSheetStep,
+  ProductSubmission,
 } from "@/types/Product";
 import { DEFAULT_WARRANTY_ALERT_MESSAGE } from "@/utils/constants/alert";
 
@@ -19,18 +20,33 @@ const PREVIOUS_STEP: Record<ProductSheetStep, ProductSheetStep> = {
   "alert-config": "alert-selection",
 };
 
-export function useProductFlow(onChange: ProductDraftChange) {
+export function useProductFlow(
+  onChange: ProductDraftChange,
+  initial?: Pick<ProductSubmission, "documents" | "alert">,
+) {
   const { showInfo } = useAlertDialog();
   const [step, setStep] = useState<ProductSheetStep>("details");
-  const [alertKind, setAlertKind] = useState<AlertDeliveryKind | null>(null);
+  const [alertKind, setAlertKind] = useState<AlertDeliveryKind | null>(
+    initial?.alert.kind ?? null,
+  );
   const [documents, setDocuments] = useState<
     Record<ProductDocumentKind, ProductLocalDocument | null>
-  >({ invoice: null, product: null });
+  >(() => ({
+    invoice: initial?.documents.invoice
+      ? { ...initial.documents.invoice }
+      : null,
+    product: initial?.documents.product
+      ? { ...initial.documents.product }
+      : null,
+  }));
 
   const [picking, setPicking] = useState<ProductDocumentKind | null>(null);
   const pickingRef = useRef(false);
   const mountedRef = useRef(true);
-  const alerts = useCustomAlertDraft(DEFAULT_WARRANTY_ALERT_MESSAGE);
+  const alerts = useCustomAlertDraft(
+    DEFAULT_WARRANTY_ALERT_MESSAGE,
+    initial?.alert.custom,
+  );
 
   useEffect(() => {
     mountedRef.current = true;

@@ -150,8 +150,12 @@ export default function ProductScreen() {
         <TransactionEmptyState log message="You don't have any products yet." />
       }
       onAdd={onAdd}
-      onEdit={() => comingNext("Edit Product")}
-      onDetails={() => comingNext("Product Details")}
+      onEdit={(id) =>
+        router.push({ pathname: "/edit-product", params: { id } })
+      }
+      onDetails={(id) =>
+        router.push({ pathname: "/product-details", params: { id } })
+      }
       onDelete={deleteProduct}
     />
   );

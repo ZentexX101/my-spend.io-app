@@ -110,6 +110,23 @@ export default function RootLayout() {
                       }}
                     />
                     <Stack.Screen
+                      name="product-details"
+                      options={{
+                        animation: reduceMotion ? "none" : "fade",
+                        animationDuration: 250,
+                        contentStyle: { backgroundColor: "white" },
+                      }}
+                    />
+                    <Stack.Screen
+                      name="edit-product"
+                      options={{
+                        presentation: "transparentModal",
+                        animation: reduceMotion ? "none" : "slide_from_bottom",
+                        animationDuration: 180,
+                        contentStyle: { backgroundColor: "transparent" },
+                      }}
+                    />
+                    <Stack.Screen
                       name="add-transaction"
                       options={{
                         presentation: "transparentModal",

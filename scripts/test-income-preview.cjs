@@ -30,12 +30,243 @@ function loadSource(relativePath) {
 }
 
 const helpers = loadSource("utils/income.ts");
+const productHelpers = loadSource("utils/product.ts");
+// Export checks mock the OS/file system; they never write personal files.
+function loadExportWithMocks(
+  platform,
+  permissionGranted = true,
+  failWrite = false,
+) {
+  const calls = [];
+  const record =
+    (name) =>
+    async (...args) => {
+      calls.push([name, ...args]);
+    };
+  const filesystem = {
+    cacheDirectory: "file:///cache/",
+    EncodingType: { Base64: "base64" },
+    makeDirectoryAsync: record("mkdir"),
+    copyAsync: record("copy"),
+    deleteAsync: record("delete"),
+    readAsStringAsync: async () => "original-bytes",
+    writeAsStringAsync: async (...args) => {
+      calls.push(["write", ...args]);
+      if (failWrite) throw new Error("Storage full");
+    },
+    StorageAccessFramework: {
+      requestDirectoryPermissionsAsync: async () => ({
+        granted: permissionGranted,
+        directoryUri: "content://chosen-folder",
+      }),
+      createFileAsync: async (...args) => {
+        calls.push(["create", ...args]);
+        return "content://new-document";
+      },
+    },
+  };
+  const mocks = {
+    "expo-file-system/legacy": filesystem,
+    "expo-sharing": {
+      isAvailableAsync: async () => true,
+      shareAsync: record("share"),
+    },
+    "react-native": { Platform: { OS: platform } },
+  };
+  const output = ts.transpileModule(
+    fs.readFileSync(path.join(root, "utils/exportFile.ts"), "utf8"),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2020,
+      },
+    },
+  ).outputText;
+  const module = { exports: {} };
+  new vm.Script(
+    "(function(require,module,exports){" + output + "\n})",
+  ).runInThisContext()((name) => mocks[name], module, module.exports);
+  return { calls, exportFile: module.exports.exportFile };
+}
+
+test("Android document cancellation never creates a destination or deletes the original", async () => {
+  const { calls, exportFile } = loadExportWithMocks("android", false);
+  assert.equal(
+    await exportFile("file:///original.png", "invoice.png", "image/png"),
+    "cancelled",
+  );
+  assert.equal(
+    calls.some(([name]) => name === "create"),
+    false,
+  );
+  assert.equal(
+    calls.find(([name]) => name === "copy")[1].from,
+    "file:///original.png",
+  );
+  assert.ok(
+    calls
+      .filter(([name]) => name === "delete")
+      .every(([, uri]) => uri.startsWith("file:///cache/myspend-export-")),
+  );
+});
+
+test("Android export cleans a newly-created incomplete file when writing fails", async () => {
+  const { calls, exportFile } = loadExportWithMocks("android", true, true);
+  await assert.rejects(
+    exportFile("file:///original.png", "invoice.png", "image/png"),
+    /Storage full/,
+  );
+  assert.ok(
+    calls.some(
+      ([name, uri]) => name === "delete" && uri === "content://new-document",
+    ),
+  );
+  assert.ok(
+    !calls.some(
+      ([name, uri]) => name === "delete" && uri === "file:///original.png",
+    ),
+  );
+});
+
+test("iOS shares a temporary copy with the image filename and original MIME type", async () => {
+  const { calls, exportFile } = loadExportWithMocks("ios");
+  assert.equal(
+    await exportFile("file:///original.heic", "product.heic", "image/heic"),
+    "shared",
+  );
+  const share = calls.find(([name]) => name === "share");
+  assert.ok(share[1].endsWith("/product.heic"));
+  assert.equal(share[2].mimeType, "image/heic");
+  assert.equal(
+    calls.some(([name]) => name === "create"),
+    false,
+  );
+});
+const { validateProductDraft } = loadSource(
+  "utils/validators/productValidator.ts",
+);
 const { validateIncomeDraft } = loadSource(
   "utils/validators/incomeValidator.ts",
 );
 const { validateExpenseDraft } = loadSource(
   "utils/validators/expenseValidator.ts",
 );
+
+test("Product Edit permits expired warranties without weakening Add validation", () => {
+  const draft = {
+    name: "Laptop",
+    price: "1250.75",
+    category: "Electronics",
+    shopDetails: "Store",
+    paymentMethod: "Cash",
+    cardLastDigits: "",
+    warrantyStartDate: "2020-01-01",
+    warrantyEndDate: "2021-01-01",
+    addToExpense: false,
+  };
+  assert.ok(validateProductDraft(draft).warrantyEndDate);
+  assert.deepEqual(
+    validateProductDraft(draft, { allowExpiredWarranty: true }),
+    {},
+  );
+  assert.ok(
+    validateProductDraft(
+      { ...draft, warrantyEndDate: "2019-01-01" },
+      { allowExpiredWarranty: true },
+    ).warrantyEndDate,
+  );
+  assert.ok(
+    validateProductDraft(
+      { ...draft, price: "-5" },
+      { allowExpiredWarranty: true },
+    ).price,
+  );
+});
+
+test("Product edit snapshots retain identity, artwork, links and independent documents", () => {
+  const original = productHelpers.createProductSnapshot("product-1", {
+    draft: {
+      name: "Laptop",
+      price: "1250.75",
+      category: "Remote category",
+      shopDetails: "Shop",
+      paymentMethod: "Cash",
+      cardLastDigits: "",
+      warrantyStartDate: "2020-01-01",
+      warrantyEndDate: "2021-01-01",
+      addToExpense: true,
+    },
+    documents: {
+      invoice: {
+        uri: "file:///invoice.png",
+        name: "invoice.png",
+        width: 500,
+        height: 900,
+      },
+      product: null,
+    },
+    alert: {
+      kind: "custom",
+      custom: {
+        cardLastDigits: "",
+        rows: [
+          {
+            id: "old",
+            date: "2021-01-01",
+            time: "09:00",
+            message: "Warranty",
+            call: false,
+            sms: true,
+          },
+        ],
+      },
+    },
+  });
+  original.linkedExpenseId = "expense-1";
+  original.category.imageUrl = "https://example.com/icon.png";
+  const draft = productHelpers.productEntryToDraft(original);
+  assert.equal(draft.price, "1250.75");
+  const updated = productHelpers.applyProductEdit(original, {
+    draft: { ...draft, name: "Updated laptop", addToExpense: false },
+    documents: original.documents,
+    alert: original.alert,
+  });
+  assert.equal(updated.id, original.id);
+  assert.equal(updated.createdAt, original.createdAt);
+  assert.equal(updated.linkedExpenseId, "expense-1");
+  assert.equal(updated.addToExpense, true);
+  assert.equal(updated.category.imageUrl, original.category.imageUrl);
+  updated.documents.invoice.name = "changed.png";
+  updated.alert.custom.rows[0].message = "changed";
+  assert.equal(original.documents.invoice.name, "invoice.png");
+  assert.equal(original.alert.custom.rows[0].message, "Warranty");
+  assert.equal(original.name, "Laptop");
+});
+
+test("Document export names follow actual image format, not the cropped preview", () => {
+  assert.deepEqual(
+    productHelpers.getProductDocumentExportInfo({
+      uri: "file:///photo.jpg",
+      name: "Original photo.jpg",
+      mimeType: "image/png",
+    }),
+    { name: "Original-photo.png", mimeType: "image/png" },
+  );
+  assert.deepEqual(
+    productHelpers.getProductDocumentExportInfo({
+      uri: "file:///photo.HEIC",
+      name: "Product photo",
+    }),
+    { name: "Product-photo.heic", mimeType: "image/heic" },
+  );
+  assert.deepEqual(
+    productHelpers.getProductDocumentExportInfo({
+      uri: "https://example.com/photo.jpeg?token=private",
+      name: "Invoice",
+    }),
+    { name: "Invoice.jpg", mimeType: "image/jpeg" },
+  );
+});
 const { INITIAL_EXPENSE_DRAFT } = loadSource("utils/constants/transaction.ts");
 const { getAlertSelectionTarget } = loadSource("utils/alert.ts");
 const {

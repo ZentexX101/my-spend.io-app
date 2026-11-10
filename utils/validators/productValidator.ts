@@ -7,7 +7,10 @@ export function isProductCardMethod(method: string): boolean {
   return method === "Credit Card" || method === "Debit Card";
 }
 
-export function validateProductDraft(draft: ProductDraft): ProductFormErrors {
+export function validateProductDraft(
+  draft: ProductDraft,
+  options: { allowExpiredWarranty?: boolean } = {},
+): ProductFormErrors {
   const shared = validateIncomeDraft({
     amount: draft.price,
     date: draft.warrantyStartDate,
@@ -27,7 +30,10 @@ export function validateProductDraft(draft: ProductDraft): ProductFormErrors {
 
   if (!end) {
     errors.warrantyEndDate = "Please select a valid warranty end date.";
-  } else if (draft.warrantyEndDate < toDateOnly(new Date())) {
+  } else if (
+    !options.allowExpiredWarranty &&
+    draft.warrantyEndDate < toDateOnly(new Date())
+  ) {
     errors.warrantyEndDate = "Warranty end must be today or later.";
   } else if (
     parseDateOnly(draft.warrantyStartDate) &&

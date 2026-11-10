@@ -1,7 +1,11 @@
 // Owns session-only Products and optional links to separately stored Expenses.
 import { useExpensePreview } from "@/hooks/useExpensePreview";
 import type { ProductEntry, ProductSubmission } from "@/types/Product";
-import { createProductSnapshot, productToExpenseDraft } from "@/utils/product";
+import {
+  applyProductEdit,
+  createProductSnapshot,
+  productToExpenseDraft,
+} from "@/utils/product";
 import { hasCustomAlertErrors, validateCustomAlertDraft } from "@/utils/alert";
 import { validateProductDraft } from "@/utils/validators/productValidator";
 import {
@@ -16,6 +20,7 @@ import {
 interface ProductPreviewValue {
   entries: ProductEntry[];
   addProduct: (input: ProductSubmission) => string;
+  updateProduct: (id: string, input: ProductSubmission) => void;
   deleteProduct: (id: string) => void;
 }
 
@@ -64,9 +69,44 @@ export function ProductPreviewProvider({ children }: { children: ReactNode }) {
     setEntries((current) => current.filter((entry) => entry.id !== id));
   }, []);
 
+  const updateProduct = useCallback(
+    (id: string, input: ProductSubmission) => {
+      const original = entries.find((entry) => entry.id === id);
+      if (!original) throw new Error("This Product is no longer available.");
+      if (
+        Object.keys(
+          validateProductDraft(input.draft, { allowExpiredWarranty: true }),
+        ).length
+      ) {
+        throw new Error("Please review the required Product fields.");
+      }
+      // Historical reminders can remain unchanged when editing an expired warranty.
+      const unchangedCustom =
+        original.alert.kind === "custom" &&
+        JSON.stringify(original.alert.custom) ===
+          JSON.stringify(input.alert.custom);
+      if (
+        input.alert.kind === "custom" &&
+        (!input.alert.custom ||
+          (!unchangedCustom &&
+            hasCustomAlertErrors(validateCustomAlertDraft(input.alert.custom))))
+      ) {
+        throw new Error(
+          "Please review your reminder dates, times and channels.",
+        );
+      }
+      const updated = applyProductEdit(original, input);
+      // Editing a Product never inserts or silently changes a linked Expense.
+      setEntries((current) =>
+        current.map((entry) => (entry.id === id ? updated : entry)),
+      );
+    },
+    [entries],
+  );
+
   const value = useMemo(
-    () => ({ entries, addProduct, deleteProduct }),
-    [entries, addProduct, deleteProduct],
+    () => ({ entries, addProduct, updateProduct, deleteProduct }),
+    [entries, addProduct, updateProduct, deleteProduct],
   );
 
   return (
