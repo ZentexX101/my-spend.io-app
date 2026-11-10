@@ -2,6 +2,12 @@
 import CommonButton from "@/components/CommonButton";
 import { TRANSACTION_TYPES } from "@/utils/constants/transaction";
 import ProductDetailsStep from "@/components/Transactions/ProductDetailsStep";
+import SubscriptionDetailsStep from "@/components/Transactions/SubscriptionDetailsStep";
+import type { useSubscriptionFlow } from "@/hooks/useSubscriptionFlow";
+import type {
+  SubscriptionDraft,
+  SubscriptionDraftChange,
+} from "@/types/Subscription";
 import TransactionFormPager from "@/components/Transactions/TransactionFormPager";
 import { AddTransactionHeader } from "@/components/Transactions/AddTransactionHeader";
 import { ExpenseDetailsForm } from "@/components/Transactions/ExpenseDetailsForm";
@@ -33,6 +39,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSharedValue } from "react-native-reanimated";
 
 interface AddTransactionSheetProps {
+  subscriptionDraft: SubscriptionDraft;
+  onChangeSubscription: SubscriptionDraftChange;
+  subscriptionFlow: ReturnType<typeof useSubscriptionFlow>;
+  onReviewSubscription: (kind: AlertDeliveryKind | null) => void;
   selectedType: TransactionType;
   incomeDraft: IncomeDraft;
   expenseDraft: ExpenseDraft;
@@ -68,6 +78,10 @@ export const AddTransactionSheet = ({
   onChangeProduct,
   productFlow,
   onReviewProduct,
+  subscriptionDraft,
+  onChangeSubscription,
+  subscriptionFlow,
+  onReviewSubscription,
 }: AddTransactionSheetProps) => {
   const { bottom } = useSafeAreaInsets();
   const { width: viewportWidth } = useWindowDimensions();
@@ -92,7 +106,8 @@ export const AddTransactionSheet = ({
     !isReviewOpen &&
     !pickerOpen &&
     (selectedType !== "expense" || expenseStep === "details") &&
-    (selectedType !== "product" || productFlow.step === "details");
+    (selectedType !== "product" || productFlow.step === "details") &&
+    (selectedType !== "subscription" || subscriptionFlow.step === "details");
 
   const selectType = (type: TransactionType) => {
     if (type === selectedType) return;
@@ -256,6 +271,19 @@ export const AddTransactionSheet = ({
           onChange={onChangeProduct}
           flow={productFlow}
           onReview={onReviewProduct}
+          isActive={formActive}
+          onPickerOpenChange={reportPicker}
+        />
+      );
+    }
+
+    if (type === "subscription") {
+      return (
+        <SubscriptionDetailsStep
+          draft={subscriptionDraft}
+          onChange={onChangeSubscription}
+          flow={subscriptionFlow}
+          onReview={onReviewSubscription}
           isActive={formActive}
           onPickerOpenChange={reportPicker}
         />

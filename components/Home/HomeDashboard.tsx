@@ -42,7 +42,8 @@ const HomeDashboard = () => {
     if (
       feature.id === "income" ||
       feature.id === "expense" ||
-      feature.id === "product"
+      feature.id === "product" ||
+      feature.id === "subscription"
     ) {
       if (isOpeningFeatureRef.current) return;
 
@@ -52,6 +53,7 @@ const HomeDashboard = () => {
         income: "/income",
         expense: "/expense",
         product: "/product",
+        subscription: "/subscription",
       } as const;
 
       router.navigate(routes[feature.id]);

@@ -21,13 +21,13 @@ export default function TransactionLogRow({
   amount: number;
   icon: ReactNode;
   expense?: boolean;
-  entity?: "Income" | "Expense" | "Product";
+  entity?: "Income" | "Expense" | "Product" | "Subscription";
   titleAccessory?: ReactNode;
   dateLabel?: string;
   onActions: (anchor: LayoutRectangle) => void;
 }) {
   const actionRef = useRef<View>(null);
-  const isProduct = entity === "Product";
+  const isProduct = entity === "Product" || entity === "Subscription";
 
   const titleElement = (
     <Text

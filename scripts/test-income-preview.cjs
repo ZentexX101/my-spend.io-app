@@ -31,6 +31,362 @@ function loadSource(relativePath) {
 
 const helpers = loadSource("utils/income.ts");
 const productHelpers = loadSource("utils/product.ts");
+const subscriptionConstants = loadSource("utils/constants/subscription.ts");
+const { validateSubscriptionDraft } = loadSource(
+  "utils/validators/subscriptionValidator.ts",
+);
+
+function validSubscription(overrides = {}) {
+  return {
+    ...subscriptionConstants.createInitialSubscriptionDraft(),
+    serviceName: "Netflix",
+    category: "Media & Entertainment",
+    amount: "12.99",
+    startDate: "2026-11-10",
+    nextBillingDate: "2026-12-10",
+    ...overrides,
+  };
+}
+
+const subscriptionHelpers = loadSource("utils/subscription.ts");
+const subscriptionNow = new Date(2026, 10, 10, 10, 0);
+const subscriptionInput = (overrides = {}, alert = { kind: "email" }) => ({
+  draft: validSubscription(overrides),
+  alert,
+});
+
+test("Subscription snapshots trim values, preserve identity/artwork and clone custom rows", () => {
+  const custom =
+    loadSource("utils/alert.ts").createCustomAlertDraft(subscriptionNow);
+  custom.rows[0].sms = true;
+  const input = subscriptionInput(
+    { serviceName: " Netflix ", cardLastDigits: "123" },
+    { kind: "custom", custom },
+  );
+  const entry = subscriptionHelpers.createSubscriptionSnapshot("sub-1", input);
+  assert.equal(entry.serviceName, "Netflix");
+  assert.equal(entry.amount, 12.99);
+  assert.equal(entry.cardLastDigits, "");
+  assert.notEqual(entry.alert.custom.rows[0], custom.rows[0]);
+  entry.alert.custom.rows[0].message = "Changed saved copy";
+  assert.notEqual(custom.rows[0].message, entry.alert.custom.rows[0].message);
+  entry.category.imageUrl = "https://example.test/category.png";
+  const updated = subscriptionHelpers.createSubscriptionSnapshot(
+    entry.id,
+    subscriptionInput({ amount: "18.55" }),
+    entry,
+  );
+  assert.equal(updated.id, entry.id);
+  assert.equal(updated.createdAt, entry.createdAt);
+  assert.equal(updated.category.imageUrl, entry.category.imageUrl);
+  assert.notEqual(updated.category, entry.category);
+  assert.equal(
+    subscriptionHelpers.subscriptionEntryToDraft(updated).amount,
+    "18.55",
+  );
+});
+
+test("Subscription filters intersect inclusive Start dates, categories, methods and search without mutation", () => {
+  const records = [
+    subscriptionHelpers.createSubscriptionSnapshot(
+      "a",
+      subscriptionInput({ startDate: "2026-11-01" }),
+    ),
+    subscriptionHelpers.createSubscriptionSnapshot(
+      "b",
+      subscriptionInput({ startDate: "2026-11-05", paymentMethod: "Cash" }),
+    ),
+    subscriptionHelpers.createSubscriptionSnapshot(
+      "c",
+      subscriptionInput({
+        startDate: "2026-11-10",
+        category: "Digital Services",
+      }),
+    ),
+  ];
+  const filters = {
+    startDate: "2026-11-01",
+    endDate: "2026-11-05",
+    categories: ["Media & Entertainment"],
+    method: "Bank",
+  };
+  assert.deepEqual(
+    subscriptionHelpers
+      .filterSubscriptionEntries(records, filters, " NETFLIX ")
+      .map((item) => item.id),
+    ["a"],
+  );
+  assert.equal(
+    subscriptionHelpers.filterSubscriptionEntries(records, filters, "missing")
+      .length,
+    0,
+  );
+  const reset = {
+    startDate: "",
+    endDate: "",
+    categories: [],
+    method: "Default",
+  };
+  assert.deepEqual(
+    subscriptionHelpers
+      .filterSubscriptionEntries(records, reset, "")
+      .map((item) => item.id),
+    ["c", "b", "a"],
+  );
+  assert.deepEqual(
+    records.map((item) => item.id),
+    ["a", "b", "c"],
+  );
+});
+
+test("Subscription submit rejects invalid fields; Edit permits only unchanged historical billing dates", () => {
+  assert.doesNotThrow(() =>
+    subscriptionHelpers.assertValidSubscription(
+      subscriptionInput(),
+      undefined,
+      subscriptionNow,
+    ),
+  );
+  assert.throws(() =>
+    subscriptionHelpers.assertValidSubscription(
+      subscriptionInput({ amount: "0" }),
+      undefined,
+      subscriptionNow,
+    ),
+  );
+  const historical = subscriptionInput({
+    startDate: "2026-10-01",
+    nextBillingDate: "2026-10-10",
+  });
+  const original = subscriptionHelpers.createSubscriptionSnapshot(
+    "old",
+    historical,
+  );
+  assert.throws(() =>
+    subscriptionHelpers.assertValidSubscription(
+      historical,
+      undefined,
+      subscriptionNow,
+    ),
+  );
+  assert.doesNotThrow(() =>
+    subscriptionHelpers.assertValidSubscription(
+      historical,
+      original,
+      subscriptionNow,
+    ),
+  );
+  assert.throws(() =>
+    subscriptionHelpers.assertValidSubscription(
+      subscriptionInput({ ...historical.draft, nextBillingDate: "2026-10-11" }),
+      original,
+      subscriptionNow,
+    ),
+  );
+  assert.throws(() =>
+    subscriptionHelpers.assertValidSubscription(
+      subscriptionInput({ ...historical.draft, startDate: "2026-11-01" }),
+      original,
+      subscriptionNow,
+    ),
+  );
+});
+
+test("Subscription unchanged historical reminders survive Edit but changed expired reminders are rejected", () => {
+  const custom = loadSource("utils/alert.ts").createCustomAlertDraft(
+    new Date(2026, 9, 1, 10),
+  );
+  custom.rows[0].sms = true;
+  const input = subscriptionInput({}, { kind: "custom", custom });
+  const original = subscriptionHelpers.createSubscriptionSnapshot(
+    "old-alert",
+    input,
+  );
+  assert.doesNotThrow(() =>
+    subscriptionHelpers.assertValidSubscription(
+      input,
+      original,
+      subscriptionNow,
+    ),
+  );
+  const changed = {
+    ...custom,
+    rows: custom.rows.map((row) => ({ ...row, message: "Changed message" })),
+  };
+  assert.throws(() =>
+    subscriptionHelpers.assertValidSubscription(
+      subscriptionInput({}, { kind: "custom", custom: changed }),
+      original,
+      subscriptionNow,
+    ),
+  );
+});
+
+test("Subscription counts use their own period and renewals remain explicitly date-only", () => {
+  const entry = subscriptionHelpers.createSubscriptionSnapshot(
+    "renew",
+    subscriptionInput(),
+  );
+  const noAlert = subscriptionHelpers.createSubscriptionSnapshot(
+    "none",
+    subscriptionInput({}, { kind: null }),
+  );
+  const outside = subscriptionHelpers.createSubscriptionSnapshot(
+    "outside",
+    subscriptionInput({ startDate: "2026-10-01" }),
+  );
+  assert.deepEqual(
+    subscriptionHelpers.buildSubscriptionOverview(
+      [entry, noAlert, outside],
+      "2026-11-01",
+      "2026-11-30",
+    ),
+    { total: 2, alertsEnabled: 1 },
+  );
+  assert.deepEqual(subscriptionHelpers.getSubscriptionChannels(entry), [
+    "Email",
+  ]);
+  const renewal = subscriptionHelpers.getSubscriptionRenewals([entry])[0];
+  const date = new Date(renewal.scheduledAt);
+  assert.equal(date.getHours(), 23);
+  assert.equal(date.getMinutes(), 59);
+  assert.equal(date.getMilliseconds(), 999);
+  assert.match(renewal.subtitle, /date only/);
+  assert.equal(
+    subscriptionHelpers.getSubscriptionRenewals([
+      { ...entry, endDate: "2026-12-01" },
+    ]).length,
+    0,
+  );
+});
+
+test("Subscription alert Back targets and message templates are separate from warranty/payment defaults", () => {
+  assert.deepEqual(subscriptionConstants.SUBSCRIPTION_PREVIOUS_STEP, {
+    details: "details",
+    "alert-selection": "details",
+    "alert-config": "alert-selection",
+  });
+  const constants = loadSource("utils/constants/alert.ts");
+  const templates = constants.SUBSCRIPTION_ALERT_MESSAGE_TEMPLATES;
+  assert.equal(templates.length, 3);
+  assert.equal(new Set(templates.map((item) => item.id)).size, 3);
+  assert.equal(templates[0].name, constants.DEFAULT_SUBSCRIPTION_ALERT_MESSAGE);
+  assert.match(templates[0].name, /subscription renewal/i);
+  assert.ok(templates.every((item) => !/warranty|X Product/i.test(item.name)));
+});
+
+test("Subscription renewal reminders reuse future-time, per-row channel and message validation", () => {
+  const alerts = loadSource("utils/alert.ts");
+  const constants = loadSource("utils/constants/alert.ts");
+  const now = new Date(2026, 10, 10, 10, 0);
+  const draft = alerts.createCustomAlertDraft(now);
+  draft.rows[0].message = constants.DEFAULT_SUBSCRIPTION_ALERT_MESSAGE;
+  draft.rows[0].call = true;
+  draft.rows[0].sms = true;
+  assert.deepEqual(alerts.validateCustomAlertDraft(draft, now), { byId: {} });
+  draft.rows[0].call = false;
+  draft.rows[0].sms = false;
+  draft.rows[0].message = " ";
+  draft.rows[0].time = "09:00";
+  const errors = alerts.validateCustomAlertDraft(draft, now).byId[
+    draft.rows[0].id
+  ];
+  assert.ok(errors.channels);
+  assert.ok(errors.message);
+  assert.ok(errors.time);
+});
+
+test("Subscription standalone SVGs retain approved 20x20 geometry with no raster payload", () => {
+  for (const name of ["digital", "gaming", "productivity", "finance"]) {
+    const svg = fs.readFileSync(
+      path.join(
+        root,
+        `assets/icons/transactions/subscription-category-${name}.svg`,
+      ),
+      "utf8",
+    );
+    assert.match(svg, /<svg[^>]*width="20"[^>]*height="20"/);
+    assert.match(svg, /viewBox="0 0 20 20"/);
+    assert.doesNotMatch(svg, /<image\b|<script\b|data:image\//i);
+  }
+});
+
+test("Subscription defaults are fresh, keep End Date empty and expose eight unique categories", () => {
+  const first = subscriptionConstants.createInitialSubscriptionDraft();
+  const second = subscriptionConstants.createInitialSubscriptionDraft();
+  assert.notEqual(first, second);
+  assert.equal(first.endDate, "");
+  assert.equal(first.billingFrequency, "monthly");
+  assert.equal(first.paymentMethod, "Bank");
+  assert.equal(first.isAutoRenewal, false);
+  assert.equal(subscriptionConstants.SUBSCRIPTION_CATEGORY_OPTIONS.length, 8);
+  assert.equal(
+    new Set(
+      subscriptionConstants.SUBSCRIPTION_CATEGORY_OPTIONS.map(
+        (item) => item.id,
+      ),
+    ).size,
+    8,
+  );
+  assert.deepEqual(validateSubscriptionDraft(first, first.startDate), {
+    serviceName: "Enter a service name.",
+    category: "Please select a subscription category.",
+    amount: "Enter an amount.",
+  });
+});
+
+test("Subscription accepts all four stable frequency IDs and positive decimals without changing its draft", () => {
+  for (const { id } of subscriptionConstants.BILLING_FREQUENCY_OPTIONS) {
+    const draft = validSubscription({ billingFrequency: id });
+    const before = JSON.stringify(draft);
+    assert.deepEqual(validateSubscriptionDraft(draft, "2026-11-10"), {});
+    assert.equal(JSON.stringify(draft), before);
+  }
+  assert.ok(
+    validateSubscriptionDraft(
+      validSubscription({ billingFrequency: "invalid" }),
+      "2026-11-10",
+    ).billingFrequency,
+  );
+  for (const amount of ["", "0", "-1", "Infinity", "1e3", "12abc"]) {
+    assert.ok(
+      validateSubscriptionDraft(validSubscription({ amount }), "2026-11-10")
+        .amount,
+    );
+  }
+});
+
+test("Subscription validates date order, future starts and optional expiry/card references", () => {
+  const validate = (overrides) =>
+    validateSubscriptionDraft(validSubscription(overrides), "2026-11-10");
+  assert.ok(validate({ startDate: "2026-02-30" }).startDate);
+  assert.ok(validate({ nextBillingDate: "" }).nextBillingDate);
+  assert.ok(validate({ nextBillingDate: "2026-11-09" }).nextBillingDate);
+  assert.ok(validate({ startDate: "2027-01-01" }).nextBillingDate);
+  assert.deepEqual(
+    validate({ startDate: "2027-01-01", nextBillingDate: "2027-02-01" }),
+    {},
+  );
+  assert.ok(validate({ endDate: "2026-11-30" }).endDate);
+  assert.ok(validate({ endDate: "2026-02-30" }).endDate);
+  assert.deepEqual(validate({ endDate: "2026-12-10" }), {});
+  assert.deepEqual(
+    validate({ paymentMethod: "Credit Card", cardLastDigits: "" }),
+    {},
+  );
+  assert.deepEqual(
+    validate({ paymentMethod: "Credit Card", cardLastDigits: "007" }),
+    {},
+  );
+  assert.ok(
+    validate({ paymentMethod: "Credit Card", cardLastDigits: "1234" })
+      .cardLastDigits,
+  );
+  assert.ok(
+    validate({ paymentMethod: "Credit Card", cardLastDigits: "ab3" })
+      .cardLastDigits,
+  );
+});
 // Export checks mock the OS/file system; they never write personal files.
 function loadExportWithMocks(
   platform,

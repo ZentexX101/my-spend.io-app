@@ -4,10 +4,16 @@ import { AddTransactionSheet } from "@/components/Transactions/AddTransactionShe
 import ExpenseReview from "@/components/Transactions/ExpenseReview";
 import IncomeReview from "@/components/Transactions/IncomeReview";
 import ProductReview from "@/components/Transactions/ProductReview";
+import SubscriptionReview from "@/components/Transactions/SubscriptionReview";
+import { useSubscriptionPreview } from "@/hooks/useSubscriptionPreview";
+import { validateSubscriptionDraft } from "@/utils/validators/subscriptionValidator";
+import type { SubscriptionDraftChange } from "@/types/Subscription";
+import { createInitialSubscriptionDraft } from "@/utils/constants/subscription";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useExpensePreview } from "@/hooks/useExpensePreview";
 import { useIncomePreview } from "@/hooks/useIncomePreview";
 import { useProductFlow } from "@/hooks/useProductFlow";
+import { useSubscriptionFlow } from "@/hooks/useSubscriptionFlow";
 import { useProductPreview } from "@/hooks/useProductPreview";
 import type { AlertDeliveryKind } from "@/types/Alert";
 import type { ExpenseAlertSetup, ExpenseSheetStep } from "@/types/Expense";
@@ -49,6 +55,11 @@ export default function AddTransactionModal() {
   const { addIncome } = useIncomePreview();
   const { addExpense } = useExpensePreview();
   const { addProduct } = useProductPreview();
+  const { addSubscription } = useSubscriptionPreview();
+  const submittedSubscriptionId = useRef<string | null>(null);
+  const [subscriptionSubmitted, setSubscriptionSubmitted] = useState(false);
+  const [subscriptionReviewKind, setSubscriptionReviewKind] =
+    useState<AlertDeliveryKind | null>(null);
 
   const isOpeningHistoryRef = useRef(false);
   const isClosingFlowRef = useRef(false);
@@ -57,11 +68,13 @@ export default function AddTransactionModal() {
   const submittedProductId = useRef<string | null>(null);
 
   const [selectedType, setSelectedType] = useState<TransactionType>(() =>
-    initialType === "product"
-      ? "product"
-      : initialType === "income"
-        ? "income"
-        : "expense",
+    initialType === "subscription"
+      ? "subscription"
+      : initialType === "product"
+        ? "product"
+        : initialType === "income"
+          ? "income"
+          : "expense",
   );
 
   const [incomeDraft, setIncomeDraft] =
@@ -70,6 +83,18 @@ export default function AddTransactionModal() {
     INITIAL_EXPENSE_DRAFT,
   );
   const [productDraft, setProductDraft] = useState(createInitialProductDraft);
+  const [subscriptionDraft, setSubscriptionDraft] = useState(
+    createInitialSubscriptionDraft,
+  );
+  const updateSubscriptionField: SubscriptionDraftChange = (field, value) => {
+    setSubscriptionDraft((current) => ({
+      ...current,
+      [field]: value,
+      ...(field === "paymentMethod" && value !== "Credit Card"
+        ? { cardLastDigits: "" }
+        : {}),
+    }));
+  };
 
   const [isReviewOpen, setIsReviewOpen] = useState(false);
   const [expenseStep, setExpenseStep] = useState<ExpenseSheetStep>("details");
@@ -85,6 +110,7 @@ export default function AddTransactionModal() {
     setProductDraft((current) => ({ ...current, [field]: value }));
   };
   const productFlow = useProductFlow(updateProductField);
+  const subscriptionFlow = useSubscriptionFlow();
 
   const updateIncomeField = (field: keyof IncomeDraft, value: string) => {
     setIncomeDraft((current) => ({ ...current, [field]: value }));
@@ -118,7 +144,17 @@ export default function AddTransactionModal() {
     router.dismissTo("/product");
   };
 
+  const openSubscriptions = () => {
+    isOpeningHistoryRef.current = true;
+    Keyboard.dismiss();
+    router.dismissTo("/subscription");
+  };
+
   const returnToForm = () => {
+    if (selectedType === "subscription" && submittedSubscriptionId.current) {
+      openSubscriptions();
+      return;
+    }
     if (selectedType === "product" && submittedProductId.current) {
       openProducts();
       return;
@@ -141,6 +177,8 @@ export default function AddTransactionModal() {
   usePreventRemove(
     isReviewOpen ||
       isExpenseAlertStep ||
+      (selectedType === "subscription" &&
+        subscriptionFlow.step !== "details") ||
       (selectedType === "product" && productFlow.step !== "details"),
     ({ data }) => {
       if (isOpeningHistoryRef.current || isClosingFlowRef.current) {
@@ -150,6 +188,9 @@ export default function AddTransactionModal() {
 
       if (isReviewOpen) {
         returnToForm();
+      } else if (selectedType === "subscription") {
+        Keyboard.dismiss();
+        subscriptionFlow.goBack();
       } else if (selectedType === "product") {
         Keyboard.dismiss();
         productFlow.goBack();
@@ -183,6 +224,69 @@ export default function AddTransactionModal() {
     Keyboard.dismiss();
     setProductReviewKind(kind);
     setIsReviewOpen(true);
+  };
+
+  const openSubscriptionReview = (kind: AlertDeliveryKind | null) => {
+    Keyboard.dismiss();
+    setSubscriptionReviewKind(kind);
+    setIsReviewOpen(true);
+  };
+
+  const handleSubscriptionSubmit = () => {
+    if (submittedSubscriptionId.current) {
+      openSubscriptions();
+      return;
+    }
+    if (Object.keys(validateSubscriptionDraft(subscriptionDraft)).length) {
+      subscriptionFlow.setStep("details");
+      setIsReviewOpen(false);
+      showAlert({
+        type: "info",
+        title: "Review Subscription details",
+        message:
+          "Check the form and tap Next to see the fields that need attention.",
+      });
+      return;
+    }
+    if (
+      subscriptionReviewKind === "custom" &&
+      !subscriptionFlow.customAlerts.validate()
+    ) {
+      subscriptionFlow.setStep("alert-config");
+      setIsReviewOpen(false);
+      return;
+    }
+    try {
+      submittedSubscriptionId.current = addSubscription({
+        draft: subscriptionDraft,
+        alert: {
+          kind: subscriptionReviewKind,
+          ...(subscriptionReviewKind === "custom"
+            ? { custom: subscriptionFlow.customAlerts.draft }
+            : {}),
+        },
+      });
+    } catch (error) {
+      showAlert({
+        type: "error",
+        title: "Unable to save Subscription",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Please retry. Your entered values have been kept.",
+      });
+      return;
+    }
+    setSubscriptionSubmitted(true);
+    showAlert({
+      type: "success",
+      presentation: "animated-success",
+      title: "Subscription Added Successfully",
+      message:
+        "Preview only — saved for this session. No reminder has been scheduled or sent.",
+      confirmText: "View Subscriptions",
+      onConfirm: openSubscriptions,
+    });
   };
 
   const openExpenseForm = () => {
@@ -365,6 +469,10 @@ export default function AddTransactionModal() {
             incomeDraft={incomeDraft}
             expenseDraft={expenseDraft}
             productDraft={productDraft}
+            subscriptionDraft={subscriptionDraft}
+            subscriptionFlow={subscriptionFlow}
+            onReviewSubscription={openSubscriptionReview}
+            onChangeSubscription={updateSubscriptionField}
             onChangeProduct={updateProductField}
             onChangeExpense={updateExpenseField}
             onReviewExpense={openExpenseReview}
@@ -387,7 +495,26 @@ export default function AddTransactionModal() {
 
       {isReviewOpen && (
         <View className="absolute inset-0 bg-white">
-          {selectedType === "product" ? (
+          {selectedType === "subscription" ? (
+            <SubscriptionReview
+              input={{
+                draft: subscriptionDraft,
+                alert: {
+                  kind: subscriptionReviewKind,
+                  ...(subscriptionReviewKind === "custom"
+                    ? { custom: subscriptionFlow.customAlerts.draft }
+                    : {}),
+                },
+              }}
+              submitted={subscriptionSubmitted}
+              onBack={returnToForm}
+              onSubmit={handleSubscriptionSubmit}
+              onHome={goHome}
+              onAddExpense={
+                subscriptionSubmitted ? openSubscriptions : openExpenseForm
+              }
+            />
+          ) : selectedType === "product" ? (
             <ProductReview
               draft={productDraft}
               documents={productFlow.documents}

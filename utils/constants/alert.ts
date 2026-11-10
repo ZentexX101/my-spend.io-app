@@ -28,3 +28,18 @@ export const PRODUCT_ALERT_MESSAGE_TEMPLATES = [
     name: "Heads up: Check your product warranty.",
   },
 ];
+
+// Office Subscription examples, separate from expense-payment/warranty messages.
+export const DEFAULT_SUBSCRIPTION_ALERT_MESSAGE =
+  "Hey there, Your subscription renewal is coming up...";
+export const SUBSCRIPTION_ALERT_MESSAGE_TEMPLATES = [
+  { id: "subscription-renewal", name: DEFAULT_SUBSCRIPTION_ALERT_MESSAGE },
+  {
+    id: "subscription-payment",
+    name: "Reminder: upcoming subscription payment.",
+  },
+  {
+    id: "subscription-payment-today",
+    name: "Heads up: scheduled payment today.",
+  },
+];

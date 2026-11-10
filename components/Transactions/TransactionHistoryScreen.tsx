@@ -37,7 +37,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 const TAB_BAR_HEIGHT = 72;
 
 interface TransactionHistoryProps<T extends { id: string }> {
-  entity: "Income" | "Expense" | "Product";
+  entity: "Income" | "Expense" | "Product" | "Subscription";
   entries: T[];
   overview: ReactNode;
   categoryOptions?: { id: string; name: string }[];

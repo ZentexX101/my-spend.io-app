@@ -27,11 +27,13 @@ export default function UpcomingAlertSection({
   alertType,
   categoryLabel,
   emptyMessage,
+  title = "Upcoming Alert",
 }: {
   alerts: UpcomingAlertItem[];
   alertType: keyof typeof ALERT_ICONS;
   categoryLabel: string;
   emptyMessage: string;
+  title?: string;
 }) {
   const [now, setNow] = useState(() => Date.now());
   const Icon = ALERT_ICONS[alertType];
@@ -94,7 +96,7 @@ export default function UpcomingAlertSection({
         accessibilityRole="header"
         className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack"
       >
-        Upcoming Alert
+        {title}
       </Text>
 
       {!upcoming ? (
