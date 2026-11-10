@@ -50,6 +50,7 @@ interface IncomeDetailsFormProps {
   validationAttempt: number;
   onChange: (field: keyof IncomeDraft, value: string) => void;
   isActive?: boolean;
+  onPickerOpenChange?: (open: boolean) => void;
 }
 
 type PickerType = "source" | "date" | "payment";
@@ -66,11 +67,19 @@ export default function IncomeDetailsForm({
   validationAttempt,
   isActive = true,
   onChange,
+  onPickerOpenChange,
 }: IncomeDetailsFormProps) {
   const isEditing = variant === "edit";
   const [showNotes, setShowNotes] = useState(isEditing);
   const [viewportHeight, setViewportHeight] = useState(0);
   const [activePicker, setActivePicker] = useState<ActivePicker | null>(null);
+
+  // Prevent horizontal form swipes while a picker is open.
+  useEffect(() => {
+    onPickerOpenChange?.(activePicker !== null);
+
+    return () => onPickerOpenChange?.(false);
+  }, [activePicker, onPickerOpenChange]);
 
   const scrollViewRef = useRef<ScrollView>(null);
   const amountInputRef = useRef<TextInput>(null);
@@ -211,6 +220,7 @@ export default function IncomeDetailsForm({
         contentContainerClassName="px-5 pb-6"
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled
         scrollEnabled={activePicker === null}
         scrollEventThrottle={16}
         onScroll={(event) => {

@@ -33,11 +33,15 @@ export default function ProductDetailsStep({
   onChange,
   flow,
   onReview,
+  isActive = true,
+  onPickerOpenChange,
 }: {
   draft: ProductDraft;
   onChange: ProductDraftChange;
   flow: ReturnType<typeof useProductFlow>;
   onReview: (kind: AlertDeliveryKind | null) => void;
+  isActive?: boolean;
+  onPickerOpenChange?: (open: boolean) => void;
 }) {
   const { bottom } = useSafeAreaInsets();
   const { showInfo } = useAlertDialog();
@@ -115,6 +119,8 @@ export default function ProductDetailsStep({
             errors={errors}
             validationAttempt={validationAttempt}
             onChange={updateField}
+            isActive={isActive}
+            onPickerOpenChange={onPickerOpenChange}
           />
         )}
 

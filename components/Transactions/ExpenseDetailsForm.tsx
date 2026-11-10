@@ -47,6 +47,7 @@ interface ExpenseDetailsFormProps {
   validationAttempt: number;
   isActive?: boolean;
   onChange: (field: keyof ExpenseDraft, value: string) => void;
+  onPickerOpenChange?: (open: boolean) => void;
 }
 
 interface ExpenseInputProps extends Omit<TextInputProps, "onLayout"> {
@@ -64,6 +65,7 @@ function ExpenseInput({
   errorMessage,
   inputRef,
   onFieldLayout,
+
   ...inputProps
 }: ExpenseInputProps) {
   const localRef = useRef<TextInput>(null);
@@ -129,6 +131,7 @@ export const ExpenseDetailsForm = ({
   validationAttempt,
   isActive = true,
   onChange,
+  onPickerOpenChange,
 }: ExpenseDetailsFormProps) => {
   const isEditing = variant === "edit";
   const [showNotes, setShowNotes] = useState(
@@ -139,6 +142,13 @@ export const ExpenseDetailsForm = ({
     type: PickerType;
     anchor: LayoutRectangle;
   } | null>(null);
+
+  // Prevent horizontal form swipes while a picker is open.
+  useEffect(() => {
+    onPickerOpenChange?.(activePicker !== null);
+
+    return () => onPickerOpenChange?.(false);
+  }, [activePicker, onPickerOpenChange]);
   const scrollRef = useRef<ScrollView>(null);
   const amountRef = useRef<TextInput>(null);
   const fieldLayouts = useRef<Partial<Record<Field, LayoutRectangle>>>({});
@@ -267,6 +277,7 @@ export const ExpenseDetailsForm = ({
         className="flex-1"
         contentContainerClassName="px-5 pb-6"
         keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled
         showsVerticalScrollIndicator={false}
         scrollEnabled={activePicker === null}
         scrollEventThrottle={16}

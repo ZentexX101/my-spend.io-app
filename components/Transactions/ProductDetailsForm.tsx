@@ -95,11 +95,15 @@ export default function ProductDetailsForm({
   errors,
   validationAttempt,
   onChange,
+  isActive = true,
+  onPickerOpenChange,
 }: {
   draft: ProductDraft;
   errors: ProductFormErrors;
   validationAttempt: number;
   onChange: ProductDraftChange;
+  isActive?: boolean;
+  onPickerOpenChange?: (open: boolean) => void;
 }) {
   const scrollRef = useRef<ScrollView>(null);
   const layouts = useRef<Partial<Record<Field, LayoutRectangle>>>({});
@@ -114,6 +118,12 @@ export default function ProductDetailsForm({
     anchor: LayoutRectangle;
   } | null>(null);
 
+  // Lock horizontal paging while a Product picker is open.
+  useEffect(() => {
+    onPickerOpenChange?.(picker !== null);
+
+    return () => onPickerOpenChange?.(false);
+  }, [picker, onPickerOpenChange]);
   const performAction = useCallback((action: PendingAction) => {
     const layout = layouts.current[action.field];
     if (!layout) return;
@@ -142,6 +152,13 @@ export default function ProductDetailsForm({
     cancel();
     setPicker(null);
   }, [cancel]);
+
+  useEffect(() => {
+    if (!isActive) {
+      focused.current = null;
+      closePicker();
+    }
+  }, [isActive, closePicker]);
 
   const requestAction = useCallback(
     (action: PendingAction) => {
@@ -256,6 +273,7 @@ export default function ProductDetailsForm({
         className="flex-1"
         contentContainerClassName="px-5 pb-6"
         keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled
         showsVerticalScrollIndicator={false}
         scrollEnabled={picker === null}
         scrollEventThrottle={16}

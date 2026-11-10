@@ -9,7 +9,7 @@ import { SplashScreen, Stack } from "expo-router";
 import { useEffect } from "react";
 import { useReducedMotion } from "react-native-reanimated";
 import { ProductPreviewProvider } from "@/providers/ProductPreviewProvider";
-
+import { KeyboardProvider } from "react-native-keyboard-controller";
 SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const reduceMotion = useReducedMotion();
@@ -27,101 +27,103 @@ export default function RootLayout() {
 
   if (!fontsLoaded) return null;
   return (
-    <QueryProvider>
-      <AuthContextProvider>
-        <AlertDialogProvider>
-          <IncomePreviewProvider>
-            <ExpensePreviewProvider>
-              <ProductPreviewProvider>
-                <Stack screenOptions={{ headerShown: false }}>
-                  <Stack.Screen name="welcome" />
-                  <Stack.Screen name="index" />
-                  <Stack.Screen name="sign-in" />
-                  <Stack.Screen name="sign-up" />
-                  <Stack.Screen name="forgot-password" />
-                  <Stack.Screen name="otp" />
-                  <Stack.Screen name="verify-email" />
-                  <Stack.Screen name="reset-password" />
-                  <Stack.Screen name="onboarding/index" />
-                  <Stack.Screen
-                    name="(tabs)"
-                    options={{
-                      animation: reduceMotion ? "none" : "fade",
-                      animationDuration: 250,
-                      animationTypeForReplace: "push",
-                      contentStyle: { backgroundColor: "white" },
-                    }}
-                  />
-                  <Stack.Screen
-                    name="income"
-                    options={{
-                      animation: reduceMotion ? "none" : "fade",
-                      animationDuration: 250,
-                      contentStyle: { backgroundColor: "white" },
-                    }}
-                  />
-                  <Stack.Screen
-                    name="income-details"
-                    options={{
-                      animation: reduceMotion ? "none" : "fade",
-                      animationDuration: 250,
-                    }}
-                  />
-                  <Stack.Screen
-                    name="edit-income"
-                    options={{
-                      animationDuration: 180,
-                      presentation: "transparentModal",
-                      animation: reduceMotion ? "none" : "slide_from_bottom",
-                      contentStyle: { backgroundColor: "transparent" },
-                    }}
-                  />
-                  <Stack.Screen
-                    name="expense"
-                    options={{
-                      animation: reduceMotion ? "none" : "fade",
-                      animationDuration: 250,
-                      contentStyle: { backgroundColor: "white" },
-                    }}
-                  />
-                  <Stack.Screen
-                    name="expense-details"
-                    options={{
-                      animation: reduceMotion ? "none" : "fade",
-                      animationDuration: 250,
-                    }}
-                  />
-                  <Stack.Screen
-                    name="edit-expense"
-                    options={{
-                      presentation: "transparentModal",
-                      animation: reduceMotion ? "none" : "slide_from_bottom",
-                      animationDuration: 180,
-                      contentStyle: { backgroundColor: "transparent" },
-                    }}
-                  />
-                  <Stack.Screen
-                    name="product"
-                    options={{
-                      animation: reduceMotion ? "none" : "fade",
-                      animationDuration: 250,
-                      contentStyle: { backgroundColor: "white" },
-                    }}
-                  />
-                  <Stack.Screen
-                    name="add-transaction"
-                    options={{
-                      presentation: "transparentModal",
-                      animation: "slide_from_bottom",
-                      contentStyle: { backgroundColor: "transparent" },
-                    }}
-                  />
-                </Stack>
-              </ProductPreviewProvider>
-            </ExpensePreviewProvider>
-          </IncomePreviewProvider>
-        </AlertDialogProvider>
-      </AuthContextProvider>
-    </QueryProvider>
+    <KeyboardProvider preload={false}>
+      <QueryProvider>
+        <AuthContextProvider>
+          <AlertDialogProvider>
+            <IncomePreviewProvider>
+              <ExpensePreviewProvider>
+                <ProductPreviewProvider>
+                  <Stack screenOptions={{ headerShown: false }}>
+                    <Stack.Screen name="welcome" />
+                    <Stack.Screen name="index" />
+                    <Stack.Screen name="sign-in" />
+                    <Stack.Screen name="sign-up" />
+                    <Stack.Screen name="forgot-password" />
+                    <Stack.Screen name="otp" />
+                    <Stack.Screen name="verify-email" />
+                    <Stack.Screen name="reset-password" />
+                    <Stack.Screen name="onboarding/index" />
+                    <Stack.Screen
+                      name="(tabs)"
+                      options={{
+                        animation: reduceMotion ? "none" : "fade",
+                        animationDuration: 250,
+                        animationTypeForReplace: "push",
+                        contentStyle: { backgroundColor: "white" },
+                      }}
+                    />
+                    <Stack.Screen
+                      name="income"
+                      options={{
+                        animation: reduceMotion ? "none" : "fade",
+                        animationDuration: 250,
+                        contentStyle: { backgroundColor: "white" },
+                      }}
+                    />
+                    <Stack.Screen
+                      name="income-details"
+                      options={{
+                        animation: reduceMotion ? "none" : "fade",
+                        animationDuration: 250,
+                      }}
+                    />
+                    <Stack.Screen
+                      name="edit-income"
+                      options={{
+                        animationDuration: 180,
+                        presentation: "transparentModal",
+                        animation: reduceMotion ? "none" : "slide_from_bottom",
+                        contentStyle: { backgroundColor: "transparent" },
+                      }}
+                    />
+                    <Stack.Screen
+                      name="expense"
+                      options={{
+                        animation: reduceMotion ? "none" : "fade",
+                        animationDuration: 250,
+                        contentStyle: { backgroundColor: "white" },
+                      }}
+                    />
+                    <Stack.Screen
+                      name="expense-details"
+                      options={{
+                        animation: reduceMotion ? "none" : "fade",
+                        animationDuration: 250,
+                      }}
+                    />
+                    <Stack.Screen
+                      name="edit-expense"
+                      options={{
+                        presentation: "transparentModal",
+                        animation: reduceMotion ? "none" : "slide_from_bottom",
+                        animationDuration: 180,
+                        contentStyle: { backgroundColor: "transparent" },
+                      }}
+                    />
+                    <Stack.Screen
+                      name="product"
+                      options={{
+                        animation: reduceMotion ? "none" : "fade",
+                        animationDuration: 250,
+                        contentStyle: { backgroundColor: "white" },
+                      }}
+                    />
+                    <Stack.Screen
+                      name="add-transaction"
+                      options={{
+                        presentation: "transparentModal",
+                        animation: "slide_from_bottom",
+                        contentStyle: { backgroundColor: "transparent" },
+                      }}
+                    />
+                  </Stack>
+                </ProductPreviewProvider>
+              </ExpensePreviewProvider>
+            </IncomePreviewProvider>
+          </AlertDialogProvider>
+        </AuthContextProvider>
+      </QueryProvider>
+    </KeyboardProvider>
   );
 }
