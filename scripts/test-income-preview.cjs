@@ -1,6 +1,7 @@
 // Runs pure preview-flow checks without a device or another package.
 /* global __dirname */
 const assert = require("node:assert/strict");
+const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -31,6 +32,745 @@ function loadSource(relativePath) {
 
 const helpers = loadSource("utils/income.ts");
 const productHelpers = loadSource("utils/product.ts");
+const loanConstants = loadSource("utils/constants/loan.ts");
+const { validateLoanDraft } = loadSource("utils/validators/loanValidator.ts");
+
+function validLoan(overrides = {}) {
+  return {
+    ...loanConstants.createInitialLoanDraft(),
+    loanName: "Home Loan",
+    totalLoanAmount: "10000.50",
+    instalmentAmount: "500.25",
+    nextPaymentDate: "2026-12-10",
+    ...overrides,
+  };
+}
+
+const loanHelpers = loadSource("utils/loan.ts");
+const scheduleHelpers = loadSource("utils/loanSchedulePreview.ts");
+
+test("Loan demo schedules are independent fixtures, never calculated from financial drafts", () => {
+  const a = scheduleHelpers.createLoanSchedulePreview();
+  const b = scheduleHelpers.createLoanSchedulePreview();
+  assert.equal(a.length, 6);
+  assert.equal(new Set(a.map((row) => row.installmentId)).size, 6);
+  assert.ok(
+    a.every(
+      (row) => row.amount === 500 && !row.isPaid && !row.isAvailableAtExpense,
+    ),
+  );
+  a[0].isPaid = true;
+  assert.equal(b[0].isPaid, false);
+  assert.equal(scheduleHelpers.hasLoanScheduleChanges(b, a), true);
+  assert.equal(scheduleHelpers.hasLoanScheduleChanges(b, b), false);
+});
+
+test("Loan demo flags allow draft cancellation, commit independently and are idempotent", () => {
+  const original = scheduleHelpers.createLoanSchedulePreview();
+  const draft = original.map((row, index) => ({
+    ...row,
+    isPaid: index === 0,
+    isAvailableAtExpense: index === 1,
+  }));
+  const cancelled = original.map((row) => ({ ...row }));
+  assert.equal(
+    scheduleHelpers.hasLoanScheduleChanges(original, cancelled),
+    false,
+  );
+  const saved = scheduleHelpers.mergeLoanSchedulePreview(original, draft);
+  assert.equal(original[0].isPaid, false);
+  assert.equal(saved[0].isPaid, true);
+  assert.equal(saved[0].isAvailableAtExpense, false);
+  assert.equal(saved[1].isPaid, false);
+  assert.equal(saved[1].isAvailableAtExpense, true);
+  assert.deepEqual(
+    scheduleHelpers.mergeLoanSchedulePreview(saved, draft),
+    saved,
+  );
+  assert.deepEqual(
+    scheduleHelpers.mergeLoanSchedulePreview(saved, original),
+    saved,
+  );
+  assert.equal(scheduleHelpers.hasLoanScheduleChanges(saved, draft), false);
+});
+
+test("Loan demo updates cannot overwrite dates/amounts or inject unknown rows", () => {
+  const original = scheduleHelpers.createLoanSchedulePreview();
+  const saved = scheduleHelpers.mergeLoanSchedulePreview(original, [
+    { ...original[0], dueDate: "1900-01-01", amount: -1, isPaid: true },
+    { ...original[0], installmentId: "unknown", isPaid: true },
+  ]);
+  assert.equal(saved.length, original.length);
+  assert.equal(saved[0].dueDate, original[0].dueDate);
+  assert.equal(saved[0].amount, original[0].amount);
+  assert.equal(saved[0].isPaid, true);
+  assert.equal(saved[1].isPaid, false);
+});
+const loanNow = new Date(2026, 10, 11, 10);
+const loanInput = (overrides = {}, alert = { kind: "email" }) => ({
+  draft: validLoan(overrides),
+  alert,
+});
+
+test("Loan log filters intersect next-payment dates/type/search and never invent payment methods", () => {
+  const a = loanHelpers.createLoanSnapshot(
+    "a",
+    loanInput({ loanName: "Home Loan", nextPaymentDate: "2026-12-01" }),
+    1,
+  );
+  const b = loanHelpers.createLoanSnapshot(
+    "b",
+    loanInput({ loanName: "Car Loan", nextPaymentDate: "2026-12-10" }),
+    2,
+  );
+  const c = loanHelpers.createLoanSnapshot(
+    "c",
+    loanInput({
+      loanName: "Home Interest",
+      loanType: "interest",
+      interestPercentage: "5.5",
+      nextPaymentDate: "2026-12-10",
+    }),
+    3,
+  );
+  const records = [a, b, c];
+  const reset = {
+    startDate: "",
+    endDate: "",
+    categories: [],
+    method: "Default",
+  };
+  assert.deepEqual(
+    loanHelpers.filterLoanEntries(records, reset, "").map((entry) => entry.id),
+    ["c", "b", "a"],
+  );
+  const filter = {
+    ...reset,
+    startDate: "2026-12-01",
+    endDate: "2026-12-10",
+    categories: ["Installment"],
+  };
+  assert.deepEqual(
+    loanHelpers
+      .filterLoanEntries(records, filter, " HOME ")
+      .map((entry) => entry.id),
+    ["a"],
+  );
+  assert.deepEqual(
+    loanHelpers
+      .filterLoanEntries(records, { ...filter, startDate: "2026-12-10" }, "")
+      .map((entry) => entry.id),
+    ["b"],
+  );
+  assert.equal(
+    loanHelpers.filterLoanEntries(records, { ...reset, method: "Cash" }, "")
+      .length,
+    3,
+  );
+  assert.deepEqual(
+    records.map((entry) => entry.id),
+    ["a", "b", "c"],
+  );
+});
+
+test("Loan paid progress is bounded and completed installments have no next payment", () => {
+  const entry = loanHelpers.createLoanSnapshot(
+    "progress",
+    loanInput({
+      totalLoanAmount: "1000",
+      paidAmount: "250",
+      instalmentAmount: "100",
+    }),
+  );
+  assert.equal(loanHelpers.getLoanPaidPercent(entry), 25);
+  assert.equal(loanHelpers.isLoanCompleted(entry), false);
+  assert.equal(loanHelpers.getLoanNextPaymentAmount(entry), 100);
+  const done = { ...entry, paidAmount: 1000 };
+  assert.equal(loanHelpers.isLoanCompleted(done), true);
+  assert.equal(loanHelpers.getLoanNextPaymentAmount(done), 0);
+  assert.equal(
+    loanHelpers.getLoanPaidPercent({ ...entry, paidAmount: 2000 }),
+    100,
+  );
+  assert.equal(loanHelpers.getLoanPaidPercent({ ...entry, paidAmount: -1 }), 0);
+  assert.equal(
+    loanHelpers.getLoanPaidPercent({ ...entry, totalLoanAmount: 0 }),
+    0,
+  );
+  const interest = loanHelpers.createLoanSnapshot(
+    "interest",
+    loanInput({
+      loanType: "interest",
+      totalLoanAmount: "10000",
+      interestPercentage: "5.5",
+    }),
+  );
+  assert.equal(loanHelpers.getLoanNextPaymentAmount(interest), 550);
+  assert.equal(
+    loanHelpers.getLoanNextPaymentAmount({
+      ...interest,
+      interestPercentage: Infinity,
+    }),
+    null,
+  );
+});
+
+test("Loan overview totals are independent of log filters; upcoming excludes completed/expired/past dates", () => {
+  const record = (id, date, paid = "0") =>
+    loanHelpers.createLoanSnapshot(
+      id,
+      loanInput({
+        totalLoanAmount: "1000",
+        paidAmount: paid,
+        nextPaymentDate: date,
+      }),
+    );
+  const records = [
+    record("past", "2026-11-10"),
+    record("future", "2026-12-10"),
+    record("done", "2026-11-11", "1000"),
+    { ...record("expired", "2026-11-11"), endDate: "2026-11-10" },
+    record("today", "2026-11-11"),
+  ];
+  const before = JSON.stringify(records);
+  const stats = loanHelpers.buildLoanOverview(records, "2026-11-11");
+  assert.equal(stats.totalLoan, 5000);
+  assert.equal(stats.highestLoan, 1000);
+  assert.equal(stats.upcoming.id, "today");
+  assert.equal(JSON.stringify(records), before);
+  assert.deepEqual(loanHelpers.buildLoanOverview([], "2026-11-11"), {
+    totalLoan: 0,
+    highestLoan: 0,
+    upcoming: null,
+  });
+});
+
+test("Loan groups preserve type order and counts when collapsed without mutating records", () => {
+  const a = loanHelpers.createLoanSnapshot("a", loanInput());
+  const b = loanHelpers.createLoanSnapshot(
+    "b",
+    loanInput({ loanType: "interest", interestPercentage: "5" }),
+  );
+  const groups = loanHelpers.groupLoanEntries([b, a], ["instalment"]);
+  assert.deepEqual(
+    groups.map((group) => group.key),
+    ["instalment", "interest"],
+  );
+  assert.equal(groups[0].count, 1);
+  assert.deepEqual(groups[0].data, []);
+  assert.equal(groups[1].data[0], b);
+  assert.equal(loanHelpers.groupLoanEntries([a])[0].data[0], a);
+  assert.deepEqual(loanHelpers.groupLoanEntries([]), []);
+});
+
+test("Loan row channel badges derive from configured alerts rather than fixture counts", () => {
+  assert.deepEqual(loanHelpers.getLoanChannels({ kind: null }), []);
+  assert.deepEqual(loanHelpers.getLoanChannels({ kind: "email" }), ["Email"]);
+  const custom = loadSource("utils/alert.ts").createCustomAlertDraft(loanNow);
+  custom.rows.push({
+    ...custom.rows[0],
+    id: "sms-row",
+    call: false,
+    sms: true,
+  });
+  assert.deepEqual(loanHelpers.getLoanChannels({ kind: "custom", custom }), [
+    "Call",
+    "SMS",
+  ]);
+});
+
+test("Loan Edit round-trips decimals, preserves identity and changes only its saved snapshot", () => {
+  const original = loanHelpers.createLoanSnapshot(
+    "edit",
+    loanInput({ paidAmount: "100.25" }),
+    1234,
+  );
+  const draft = loanHelpers.loanEntryToDraft(original);
+  assert.equal(draft.paidAmount, "100.25");
+  const before = JSON.stringify(original);
+  const edited = loanHelpers.applyLoanDraft(
+    original,
+    {
+      draft: {
+        ...draft,
+        loanName: " Updated Home Loan ",
+        totalLoanAmount: "11000.75",
+        instalmentAmount: "550.25",
+      },
+      alert: original.alert,
+    },
+    loanNow,
+  );
+  assert.equal(edited.id, original.id);
+  assert.equal(edited.createdAt, 1234);
+  assert.equal(edited.loanName, "Updated Home Loan");
+  assert.equal(edited.totalLoanAmount, 11000.75);
+  assert.equal(edited.instalmentAmount, 550.25);
+  assert.equal(JSON.stringify(original), before);
+  const interest = loanHelpers.applyLoanDraft(
+    original,
+    {
+      draft: { ...draft, loanType: "interest", interestPercentage: "7.25" },
+      alert: { kind: null },
+    },
+    loanNow,
+  );
+  assert.equal(interest.instalmentAmount, undefined);
+  assert.equal(interest.paidAmount, 0);
+  assert.equal(interest.interestPercentage, 7.25);
+});
+
+test("Loan Edit retains unchanged historical dates without weakening Add or date ordering", () => {
+  const original = loanHelpers.createLoanSnapshot(
+    "historical",
+    loanInput({ nextPaymentDate: "2026-10-01", endDate: "2026-10-31" }),
+  );
+  const input = {
+    draft: loanHelpers.loanEntryToDraft(original),
+    alert: original.alert,
+  };
+  assert.throws(() => loanHelpers.assertValidLoanSubmission(input, loanNow));
+  assert.doesNotThrow(() =>
+    loanHelpers.applyLoanDraft(original, input, loanNow),
+  );
+  assert.throws(() =>
+    loanHelpers.applyLoanDraft(
+      original,
+      { ...input, draft: { ...input.draft, nextPaymentDate: "2026-10-02" } },
+      loanNow,
+    ),
+  );
+  assert.throws(() =>
+    loanHelpers.applyLoanDraft(
+      original,
+      { ...input, draft: { ...input.draft, endDate: "2026-09-30" } },
+      loanNow,
+    ),
+  );
+  assert.throws(() =>
+    loanHelpers.applyLoanDraft(
+      original,
+      { ...input, draft: { ...input.draft, paidAmount: "9999999" } },
+      loanNow,
+    ),
+  );
+});
+
+test("Loan Edit allows unchanged expired reminders but validates changes and copies saved rows", () => {
+  const custom = loadSource("utils/alert.ts").createCustomAlertDraft(
+    new Date(2026, 9, 1, 10),
+  );
+  const original = loanHelpers.createLoanSnapshot(
+    "old-alert",
+    loanInput({}, { kind: "custom", custom }),
+  );
+  const input = {
+    draft: loanHelpers.loanEntryToDraft(original),
+    alert: original.alert,
+  };
+  const edited = loanHelpers.applyLoanDraft(original, input, loanNow);
+  assert.notEqual(edited.alert.custom.rows[0], original.alert.custom.rows[0]);
+  const changed = {
+    ...custom,
+    rows: custom.rows.map((row) => ({
+      ...row,
+      message: "Changed expired reminder",
+    })),
+  };
+  assert.throws(() =>
+    loanHelpers.applyLoanDraft(
+      original,
+      { ...input, alert: { kind: "custom", custom: changed } },
+      loanNow,
+    ),
+  );
+  assert.deepEqual(
+    loanHelpers.applyLoanDraft(
+      original,
+      { ...input, alert: { kind: "email" } },
+      loanNow,
+    ).alert,
+    { kind: "email" },
+  );
+});
+
+test("Loan overview and unrestricted Reset results reflect edits/deletion instead of restoring fixtures", () => {
+  const a = loanHelpers.createLoanSnapshot(
+    "a",
+    loanInput({ totalLoanAmount: "1000", paidAmount: "0" }),
+  );
+  const b = loanHelpers.createLoanSnapshot(
+    "b",
+    loanInput({ totalLoanAmount: "2000", paidAmount: "0" }),
+  );
+  const changed = loanHelpers.applyLoanDraft(
+    a,
+    {
+      draft: {
+        ...loanHelpers.loanEntryToDraft(a),
+        totalLoanAmount: "3000",
+        paidAmount: "3000",
+      },
+      alert: a.alert,
+    },
+    loanNow,
+  );
+  assert.equal(
+    loanHelpers.buildLoanOverview([changed, b], "2026-11-11").highestLoan,
+    3000,
+  );
+  assert.equal(loanHelpers.isLoanCompleted(changed), true);
+  const remaining = [changed, b].filter((entry) => entry.id !== "b");
+  assert.deepEqual(
+    loanHelpers
+      .filterLoanEntries(
+        remaining,
+        { startDate: "", endDate: "", categories: [], method: "Default" },
+        "",
+      )
+      .map((entry) => entry.id),
+    ["a"],
+  );
+  assert.equal(
+    loanHelpers.buildLoanOverview(remaining, "2026-11-11").totalLoan,
+    3000,
+  );
+  assert.equal(
+    loanHelpers.buildLoanOverview(remaining, "2026-11-11").upcoming,
+    null,
+  );
+});
+
+test("Loan Submit revalidates fields and selected custom reminders before saving", () => {
+  assert.doesNotThrow(() =>
+    loanHelpers.assertValidLoanSubmission(loanInput(), loanNow),
+  );
+  assert.throws(() =>
+    loanHelpers.assertValidLoanSubmission(
+      loanInput({ totalLoanAmount: "0" }),
+      loanNow,
+    ),
+  );
+  assert.throws(() =>
+    loanHelpers.assertValidLoanSubmission(
+      loanInput({ nextPaymentDate: "2026-11-10" }),
+      loanNow,
+    ),
+  );
+  assert.throws(() =>
+    loanHelpers.assertValidLoanSubmission(
+      loanInput({}, { kind: "custom" }),
+      loanNow,
+    ),
+  );
+  const custom = loadSource("utils/alert.ts").createCustomAlertDraft(loanNow);
+  custom.rows[0].message = "Loan installment due soon";
+  assert.doesNotThrow(() =>
+    loanHelpers.assertValidLoanSubmission(
+      loanInput({}, { kind: "custom", custom }),
+      loanNow,
+    ),
+  );
+  custom.rows[0].time = "09:00";
+  assert.throws(() =>
+    loanHelpers.assertValidLoanSubmission(
+      loanInput({}, { kind: "custom", custom }),
+      loanNow,
+    ),
+  );
+});
+
+test("Loan Skip ignores unfinished alerts without mutating their editable draft", () => {
+  const custom = { cardLastDigits: "12", rows: [] };
+  const before = JSON.stringify(custom);
+  const skipped = loanInput({}, { kind: null, custom });
+  assert.doesNotThrow(() =>
+    loanHelpers.assertValidLoanSubmission(skipped, loanNow),
+  );
+  const snapshot = loanHelpers.createLoanSnapshot("skipped", skipped);
+  assert.deepEqual(snapshot.alert, { kind: null });
+  assert.equal(JSON.stringify(custom), before);
+});
+
+test("Loan snapshots preserve decimals and only the active type-specific amounts", () => {
+  const installment = loanHelpers.createLoanSnapshot(
+    "loan-1",
+    loanInput({
+      loanName: " Home Loan ",
+      paidAmount: "100.10",
+      interestPercentage: "unfilled hidden field",
+    }),
+    1234,
+  );
+  assert.equal(installment.id, "loan-1");
+  assert.equal(installment.createdAt, 1234);
+  assert.equal(installment.loanName, "Home Loan");
+  assert.equal(installment.totalLoanAmount, 10000.5);
+  assert.equal(installment.paidAmount, 100.1);
+  assert.equal(installment.instalmentAmount, 500.25);
+  assert.equal(installment.interestPercentage, undefined);
+  const interest = loanHelpers.createLoanSnapshot(
+    "loan-2",
+    loanInput({
+      loanType: "interest",
+      interestPercentage: "5.75",
+      paidAmount: "bad",
+      instalmentAmount: "bad",
+    }),
+  );
+  assert.equal(interest.paidAmount, 0);
+  assert.equal(interest.instalmentAmount, undefined);
+  assert.equal(interest.interestPercentage, 5.75);
+});
+
+test("Loan saved alert rows are independent of subsequent draft edits", () => {
+  const custom = loadSource("utils/alert.ts").createCustomAlertDraft(loanNow);
+  const input = loanInput({}, { kind: "custom", custom });
+  const saved = loanHelpers.createLoanSnapshot("copied", input);
+  assert.notEqual(saved.alert.custom, custom);
+  assert.notEqual(saved.alert.custom.rows, custom.rows);
+  assert.notEqual(saved.alert.custom.rows[0], custom.rows[0]);
+  custom.rows[0].message = "Changed draft";
+  custom.rows.push({ ...custom.rows[0], id: "later" });
+  assert.notEqual(saved.alert.custom.rows[0].message, "Changed draft");
+  assert.equal(saved.alert.custom.rows.length, 1);
+});
+
+test("Loan Review labels show Default, None, and actual channels across reminder rows", () => {
+  assert.equal(
+    loanHelpers.getLoanAlertLabel({ kind: "email" }),
+    "Default Alert",
+  );
+  assert.equal(
+    loanHelpers.getLoanAlertLabel({ kind: null }),
+    "No alert selected",
+  );
+  const custom = loadSource("utils/alert.ts").createCustomAlertDraft(loanNow);
+  const alert = { kind: "custom", custom };
+  assert.equal(
+    loanHelpers.getLoanAlertLabel(alert),
+    "Custom Alert (Call Only)",
+  );
+  custom.rows[0].call = false;
+  custom.rows[0].sms = true;
+  assert.equal(loanHelpers.getLoanAlertLabel(alert), "Custom Alert (SMS Only)");
+  custom.rows.push({
+    ...custom.rows[0],
+    id: "call-row",
+    call: true,
+    sms: false,
+  });
+  assert.equal(
+    loanHelpers.getLoanAlertLabel(alert),
+    "Custom Alert (Call & SMS)",
+  );
+});
+
+test("Loan alert navigation returns to the prior step and templates stay Loan-specific", () => {
+  assert.deepEqual(loanConstants.LOAN_PREVIOUS_STEP, {
+    details: "details",
+    "alert-selection": "details",
+    "alert-config": "alert-selection",
+  });
+  const constants = loadSource("utils/constants/alert.ts");
+  assert.equal(constants.LOAN_ALERT_MESSAGE_TEMPLATES.length, 3);
+  assert.equal(
+    new Set(constants.LOAN_ALERT_MESSAGE_TEMPLATES.map((item) => item.id)).size,
+    3,
+  );
+  assert.equal(
+    constants.LOAN_ALERT_MESSAGE_TEMPLATES[0].name,
+    constants.DEFAULT_LOAN_ALERT_MESSAGE,
+  );
+  assert.match(constants.DEFAULT_LOAN_ALERT_MESSAGE, /loan payment/i);
+  assert.ok(
+    constants.LOAN_ALERT_MESSAGE_TEMPLATES.every(
+      (item) => !/X Product|warranty|subscription/i.test(item.name),
+    ),
+  );
+});
+
+test("Loan custom reminders reuse optional shared 3-4 card digits and per-row channel validation", () => {
+  const alerts = loadSource("utils/alert.ts");
+  const { DEFAULT_LOAN_ALERT_MESSAGE } = loadSource("utils/constants/alert.ts");
+  const now = new Date(2026, 10, 11, 10);
+  const draft = alerts.createCustomAlertDraft(now);
+  draft.rows[0].message = DEFAULT_LOAN_ALERT_MESSAGE;
+  for (const value of ["", "123", "1234"]) {
+    draft.cardLastDigits = value;
+    assert.deepEqual(alerts.validateCustomAlertDraft(draft, now), { byId: {} });
+  }
+  draft.cardLastDigits = "12";
+  assert.ok(alerts.validateCustomAlertDraft(draft, now).cardLastDigits);
+  draft.cardLastDigits = "";
+  draft.rows.push({
+    ...alerts.createAlertRow("loan-second", now),
+    message: DEFAULT_LOAN_ALERT_MESSAGE,
+    call: false,
+    sms: false,
+  });
+  const errors = alerts.validateCustomAlertDraft(draft, now);
+  assert.equal(errors.byId[draft.rows[0].id], undefined);
+  assert.ok(errors.byId["loan-second"].channels);
+  draft.rows[1].sms = true;
+  draft.rows[1].call = true;
+  assert.deepEqual(alerts.validateCustomAlertDraft(draft, now), { byId: {} });
+  draft.rows[1].message = " ";
+  draft.rows[1].time = "09:00";
+  const invalid = alerts.validateCustomAlertDraft(draft, now).byId[
+    "loan-second"
+  ];
+  assert.ok(invalid.message);
+  assert.ok(invalid.time);
+});
+
+test("Loan defaults are fresh, optional expiry is empty, and cycles match the office Add form", () => {
+  const first = loanConstants.createInitialLoanDraft();
+  const second = loanConstants.createInitialLoanDraft();
+  assert.notEqual(first, second);
+  assert.equal(first.loanType, "instalment");
+  assert.equal(first.installmentCycle, "monthly");
+  assert.equal(first.endDate, "");
+  assert.equal(first.paidAmount, "");
+  assert.deepEqual(
+    loanConstants.LOAN_TYPE_OPTIONS.map((item) => item.id),
+    ["instalment", "interest"],
+  );
+  assert.deepEqual(
+    loanConstants.LOAN_CYCLE_OPTIONS.map((item) => item.months),
+    [1, 3, 6, 12],
+  );
+  assert.deepEqual(
+    Object.keys(validateLoanDraft(first, first.nextPaymentDate)),
+    ["loanName", "totalLoanAmount", "instalmentAmount"],
+  );
+});
+
+test("Loan decimals and optional paid amount are valid without mutating the draft", () => {
+  const draft = validLoan({ paidAmount: "0" });
+  const before = JSON.stringify(draft);
+  assert.deepEqual(validateLoanDraft(draft, "2026-11-11"), {});
+  assert.equal(JSON.stringify(draft), before);
+  assert.deepEqual(validateLoanDraft(validLoan(), "2026-11-11"), {});
+  for (const cycle of loanConstants.LOAN_CYCLE_OPTIONS)
+    assert.deepEqual(
+      validateLoanDraft(
+        validLoan({ installmentCycle: cycle.id }),
+        "2026-11-11",
+      ),
+      {},
+    );
+});
+
+test("Loan rejects malformed money, overpayment, invalid types and unknown cycles", () => {
+  for (const value of ["", "0", "-1", "Infinity", "1e3", "1,000", "2.3.4"])
+    assert.ok(
+      validateLoanDraft(validLoan({ totalLoanAmount: value }), "2026-11-11")
+        .totalLoanAmount,
+    );
+  assert.ok(
+    validateLoanDraft(validLoan({ paidAmount: "10000.51" }), "2026-11-11")
+      .paidAmount,
+  );
+  assert.ok(
+    validateLoanDraft(validLoan({ paidAmount: "-1" }), "2026-11-11").paidAmount,
+  );
+  assert.ok(
+    validateLoanDraft(validLoan({ instalmentAmount: "0" }), "2026-11-11")
+      .instalmentAmount,
+  );
+  assert.ok(
+    validateLoanDraft(validLoan({ loanType: "unknown" }), "2026-11-11")
+      .loanType,
+  );
+  assert.ok(
+    validateLoanDraft(validLoan({ installmentCycle: "weekly" }), "2026-11-11")
+      .installmentCycle,
+  );
+  assert.ok(
+    validateLoanDraft(validLoan({ loanName: "  " }), "2026-11-11").loanName,
+  );
+});
+
+test("Loan Type validates only active fields while retaining both type-specific drafts", () => {
+  const interest = validLoan({
+    loanType: "interest",
+    interestPercentage: "5.75",
+    instalmentAmount: "bad",
+    paidAmount: "bad",
+  });
+  assert.deepEqual(validateLoanDraft(interest, "2026-11-11"), {});
+  assert.equal(interest.instalmentAmount, "bad");
+  for (const value of ["", "0", "-5", "5%", "Infinity"])
+    assert.ok(
+      validateLoanDraft(
+        { ...interest, interestPercentage: value },
+        "2026-11-11",
+      ).interestPercentage,
+    );
+  assert.deepEqual(
+    validateLoanDraft(validLoan({ interestPercentage: "bad" }), "2026-11-11"),
+    {},
+  );
+});
+
+test("Loan calendars permit future payments and inclusive expiry, never past or reversed dates", () => {
+  assert.deepEqual(
+    validateLoanDraft(
+      validLoan({ nextPaymentDate: "2026-11-11", endDate: "2026-11-11" }),
+      "2026-11-11",
+    ),
+    {},
+  );
+  assert.ok(
+    validateLoanDraft(
+      validLoan({ nextPaymentDate: "2026-11-10" }),
+      "2026-11-11",
+    ).nextPaymentDate,
+  );
+  assert.ok(
+    validateLoanDraft(
+      validLoan({ nextPaymentDate: "2026-02-30" }),
+      "2026-11-11",
+    ).nextPaymentDate,
+  );
+  assert.ok(
+    validateLoanDraft(validLoan({ endDate: "2026-12-09" }), "2026-11-11")
+      .endDate,
+  );
+  assert.ok(
+    validateLoanDraft(validLoan({ endDate: "2026-02-30" }), "2026-11-11")
+      .endDate,
+  );
+});
+
+test("Loan picker symbols reuse the exact office SVGs with intrinsic geometry", () => {
+  // Approved office-file digests keep this test independent of the reference repo.
+  for (const [name, size, digest] of [
+    [
+      "installment",
+      20,
+      "6d277e9e44c3518377fe79838f963ffc162dd17dc753f535ba2adc1c9d10b6a9",
+    ],
+    [
+      "interest",
+      16,
+      "e18bd0a6ef1330201f9a7fcf956b9e8a0a51fe3a5f8577d72ba29def010a7c62",
+    ],
+  ]) {
+    const copied = fs.readFileSync(
+      path.join(root, `assets/icons/transactions/loan-type-${name}.svg`),
+      "utf8",
+    );
+    // Normalize Git's optional Windows line endings before checking original artwork.
+    assert.equal(
+      createHash("sha256").update(copied.replace(/\r\n/g, "\n")).digest("hex"),
+      digest,
+    );
+    assert.ok(copied.includes(`viewBox="0 0 ${size} ${size}"`));
+    assert.doesNotMatch(copied, /<image\b|<script\b|data:image\//i);
+  }
+});
 const subscriptionConstants = loadSource("utils/constants/subscription.ts");
 const { validateSubscriptionDraft } = loadSource(
   "utils/validators/subscriptionValidator.ts",

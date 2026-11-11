@@ -29,7 +29,7 @@ import {
 type ActivePicker = "dates" | "categories" | "method" | null;
 
 interface IncomeFilterPanelProps {
-  entity?: "Income" | "Expense" | "Product" | "Subscription";
+  entity?: "Income" | "Expense" | "Product" | "Subscription" | "Loan";
   categoryOptions?: { id: string; name: string }[];
   anchor: LayoutRectangle;
   viewport: { width: number; height: number };
@@ -220,7 +220,7 @@ export default function IncomeFilterPanel({
 
           <View className="flex-row items-center gap-2">
             <Text className="w-[76px] font-PlusJakartaSans-Regular text-xs text-primaryBlack">
-              Category:
+              {entity === "Loan" ? "Loan Type:" : "Category:"}
             </Text>
 
             <View className="min-w-0 flex-1 flex-row items-center">
@@ -255,7 +255,7 @@ export default function IncomeFilterPanel({
               >
                 {draft.categories.length === 0 ? (
                   <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
-                    All categories
+                    {entity === "Loan" ? "All loan types" : "All categories"}
                   </Text>
                 ) : (
                   draft.categories.map((name) => (
@@ -287,35 +287,37 @@ export default function IncomeFilterPanel({
             </View>
           </View>
 
-          <View className="flex-row items-center gap-2">
-            <Text className="w-[76px] font-PlusJakartaSans-Regular text-xs text-primaryBlack">
-              Trans Mthod:
-            </Text>
+          {entity !== "Loan" && (
+            <View className="flex-row items-center gap-2">
+              <Text className="w-[76px] font-PlusJakartaSans-Regular text-xs text-primaryBlack">
+                Trans Mthod:
+              </Text>
 
-            <ScalePressable
-              wrapperStyle={{ flex: 1, minWidth: 0 }}
-              accessibilityRole="button"
-              accessibilityLabel={`Payment method: ${draft.method}`}
-              accessibilityState={{ expanded: activePicker === "method" }}
-              onPress={() => setActivePicker("method")}
-              className="min-h-11 flex-row items-center justify-between gap-2 rounded border border-inputFieldBorder px-2 web:cursor-pointer"
-            >
-              {({ pressed }) => (
-                <>
-                  <Text className="flex-1 font-PlusJakartaSans-Regular text-xs text-primaryBlack">
-                    {draft.method}
-                  </Text>
-                  <IncomeIcon
-                    name="chevron-down"
-                    size={12}
-                    className={
-                      pressed ? "text-primaryGreen" : "text-primaryGray"
-                    }
-                  />
-                </>
-              )}
-            </ScalePressable>
-          </View>
+              <ScalePressable
+                wrapperStyle={{ flex: 1, minWidth: 0 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Payment method: ${draft.method}`}
+                accessibilityState={{ expanded: activePicker === "method" }}
+                onPress={() => setActivePicker("method")}
+                className="min-h-11 flex-row items-center justify-between gap-2 rounded border border-inputFieldBorder px-2 web:cursor-pointer"
+              >
+                {({ pressed }) => (
+                  <>
+                    <Text className="flex-1 font-PlusJakartaSans-Regular text-xs text-primaryBlack">
+                      {draft.method}
+                    </Text>
+                    <IncomeIcon
+                      name="chevron-down"
+                      size={12}
+                      className={
+                        pressed ? "text-primaryGreen" : "text-primaryGray"
+                      }
+                    />
+                  </>
+                )}
+              </ScalePressable>
+            </View>
+          )}
         </ScrollView>
 
         <View className="flex-row items-center gap-4">
@@ -355,6 +357,7 @@ export default function IncomeFilterPanel({
       {activePicker === "dates" && (
         <CalendarDatePicker
           mode="range"
+          maximumDate={entity === "Loan" ? null : undefined}
           anchor={popupAnchor}
           viewportHeight={viewport.height}
           viewportWidth={viewport.width}
@@ -370,7 +373,7 @@ export default function IncomeFilterPanel({
 
       {activePicker === "categories" && (
         <FilterOptionPicker
-          title="All Categories"
+          title={entity === "Loan" ? "All Loan Types" : "All Categories"}
           options={categories}
           selectedValues={draft.categories}
           anchor={popupAnchor}

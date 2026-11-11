@@ -22,12 +22,12 @@ import { getIncomeFilterExtraSpace } from "@/utils/income";
 
 type Phase = "idle" | "keyboard" | "measuring" | "space" | "scroll" | "open";
 
-export default function useIncomeFilterPosition<T = IncomeEntry>(
+export default function useIncomeFilterPosition<T = IncomeEntry, S = unknown>(
   bottomClearance: number,
 ) {
   const rootRef = useRef<View>(null);
   const toolbarRef = useRef<View>(null);
-  const listRef = useRef<SectionList<T>>(null);
+  const listRef = useRef<SectionList<T, S>>(null);
 
   const phaseRef = useRef<Phase>("idle");
   const generationRef = useRef(0);

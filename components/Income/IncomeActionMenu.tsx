@@ -1,5 +1,6 @@
 // Anchors Edit/Details/Delete actions to one row without dimming the list.
 import IncomeActionGlyph from "@/components/Income/IncomeActionGlyph";
+import { IncomeIcon } from "@/components/Income/IncomeIconButton";
 import ScalePressable from "@/components/ui/ScalePressable";
 import { useEffect } from "react";
 import {
@@ -11,10 +12,15 @@ import {
   type LayoutRectangle,
 } from "react-native";
 
-export type IncomeRowAction = "edit" | "details" | "delete";
+export type IncomeRowAction =
+  | "edit"
+  | "details"
+  | "delete"
+  | "manage-alert"
+  | "schedule";
 
 interface IncomeActionMenuProps {
-  entity?: "Income" | "Expense" | "Product" | "Subscription";
+  entity?: "Income" | "Expense" | "Product" | "Subscription" | "Loan";
   detailsLabel?: string;
   anchor: LayoutRectangle;
   viewport: { width: number; height: number };
@@ -29,7 +35,6 @@ const ACTIONS = [
   { id: "delete", label: "Delete" },
 ] as const;
 const MENU_WIDTH = 144;
-const MENU_HEIGHT = 168;
 const EDGE_GAP = 12;
 
 export default function IncomeActionMenu({
@@ -41,6 +46,15 @@ export default function IncomeActionMenu({
   onClose,
   onAction,
 }: IncomeActionMenuProps) {
+  const actions: { id: IncomeRowAction; label: string }[] =
+    entity === "Loan"
+      ? [
+          ...ACTIONS.slice(0, 2),
+          { id: "manage-alert", label: "Set Alert" },
+          { id: "schedule", label: "Loan Schedule" },
+          ACTIONS[2],
+        ]
+      : [...ACTIONS];
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
@@ -56,7 +70,10 @@ export default function IncomeActionMenu({
     Math.max(0, viewport.width - EDGE_GAP * 2),
   );
   const bottomLimit = viewport.height - bottomClearance - EDGE_GAP;
-  const height = Math.min(MENU_HEIGHT, Math.max(0, bottomLimit - EDGE_GAP));
+  const height = Math.min(
+    24 + actions.length * 44 + (actions.length - 1) * 6,
+    Math.max(0, bottomLimit - EDGE_GAP),
+  );
   const left = Math.max(
     EDGE_GAP,
     Math.min(
@@ -86,7 +103,7 @@ export default function IncomeActionMenu({
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ gap: 6 }}
         >
-          {ACTIONS.map((action) => (
+          {actions.map((action) => (
             <ScalePressable
               key={action.id}
               accessibilityRole="button"
@@ -97,12 +114,27 @@ export default function IncomeActionMenu({
               {({ pressed }) => (
                 <>
                   <View className="h-5 w-5 items-center justify-center">
-                    <IncomeActionGlyph
-                      name={action.id}
-                      className={
-                        pressed ? "text-primaryGreen" : "text-primaryBlack"
-                      }
-                    />
+                    {action.id === "manage-alert" ||
+                    action.id === "schedule" ? (
+                      <IncomeIcon
+                        name={
+                          action.id === "schedule"
+                            ? "calendar-outline"
+                            : "notifications-outline"
+                        }
+                        size={18}
+                        className={
+                          pressed ? "text-primaryGreen" : "text-primaryBlack"
+                        }
+                      />
+                    ) : (
+                      <IncomeActionGlyph
+                        name={action.id}
+                        className={
+                          pressed ? "text-primaryGreen" : "text-primaryBlack"
+                        }
+                      />
+                    )}
                   </View>
                   <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack">
                     {action.id === "details" ? detailsLabel : action.label}

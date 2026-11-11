@@ -3,6 +3,9 @@ import CommonButton from "@/components/CommonButton";
 import { TRANSACTION_TYPES } from "@/utils/constants/transaction";
 import ProductDetailsStep from "@/components/Transactions/ProductDetailsStep";
 import SubscriptionDetailsStep from "@/components/Transactions/SubscriptionDetailsStep";
+import LoanDetailsStep from "@/components/Transactions/LoanDetailsStep";
+import type { useLoanFlow } from "@/hooks/useLoanFlow";
+import type { LoanDraft, LoanDraftChange } from "@/types/Loan";
 import type { useSubscriptionFlow } from "@/hooks/useSubscriptionFlow";
 import type {
   SubscriptionDraft,
@@ -39,6 +42,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSharedValue } from "react-native-reanimated";
 
 interface AddTransactionSheetProps {
+  loanDraft: LoanDraft;
+  onChangeLoan: LoanDraftChange;
+  loanFlow: ReturnType<typeof useLoanFlow>;
+  onReviewLoan: (kind: AlertDeliveryKind | null) => void;
   subscriptionDraft: SubscriptionDraft;
   onChangeSubscription: SubscriptionDraftChange;
   subscriptionFlow: ReturnType<typeof useSubscriptionFlow>;
@@ -62,6 +69,10 @@ interface AddTransactionSheetProps {
 }
 
 export const AddTransactionSheet = ({
+  loanDraft,
+  onChangeLoan,
+  loanFlow,
+  onReviewLoan,
   selectedType,
   incomeDraft,
   expenseDraft,
@@ -107,7 +118,8 @@ export const AddTransactionSheet = ({
     !pickerOpen &&
     (selectedType !== "expense" || expenseStep === "details") &&
     (selectedType !== "product" || productFlow.step === "details") &&
-    (selectedType !== "subscription" || subscriptionFlow.step === "details");
+    (selectedType !== "subscription" || subscriptionFlow.step === "details") &&
+    (selectedType !== "loan" || loanFlow.step === "details");
 
   const selectType = (type: TransactionType) => {
     if (type === selectedType) return;
@@ -290,13 +302,16 @@ export const AddTransactionSheet = ({
       );
     }
 
-    if (type !== "income" && type !== "expense") {
+    if (type === "loan") {
       return (
-        <View className="flex-1 px-5 pt-4">
-          <Text className="text-center font-PlusJakartaSans-Regular text-primaryGray">
-            {type} form will be connected next.
-          </Text>
-        </View>
+        <LoanDetailsStep
+          draft={loanDraft}
+          onChange={onChangeLoan}
+          flow={loanFlow}
+          onReview={onReviewLoan}
+          isActive={formActive}
+          onPickerOpenChange={reportPicker}
+        />
       );
     }
 

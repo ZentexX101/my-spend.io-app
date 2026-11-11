@@ -43,3 +43,12 @@ export const SUBSCRIPTION_ALERT_MESSAGE_TEMPLATES = [
     name: "Heads up: scheduled payment today.",
   },
 ];
+
+// Office Loan templates; replace the copied Product/card placeholder in Figma.
+export const DEFAULT_LOAN_ALERT_MESSAGE =
+  "Hey there, Your loan payment is due soon...";
+export const LOAN_ALERT_MESSAGE_TEMPLATES = [
+  { id: "loan-payment", name: DEFAULT_LOAN_ALERT_MESSAGE },
+  { id: "loan-installment", name: "Reminder: upcoming loan installment." },
+  { id: "loan-payment-today", name: "Heads up: scheduled payment today." },
+];

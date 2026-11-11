@@ -5,6 +5,12 @@ import ExpenseReview from "@/components/Transactions/ExpenseReview";
 import IncomeReview from "@/components/Transactions/IncomeReview";
 import ProductReview from "@/components/Transactions/ProductReview";
 import SubscriptionReview from "@/components/Transactions/SubscriptionReview";
+import type { LoanDraftChange } from "@/types/Loan";
+import { createInitialLoanDraft } from "@/utils/constants/loan";
+import { useLoanFlow } from "@/hooks/useLoanFlow";
+import { useLoanPreview } from "@/hooks/useLoanPreview";
+import { validateLoanDraft } from "@/utils/validators/loanValidator";
+import LoanReview from "@/components/Transactions/LoanReview";
 import { useSubscriptionPreview } from "@/hooks/useSubscriptionPreview";
 import { validateSubscriptionDraft } from "@/utils/validators/subscriptionValidator";
 import type { SubscriptionDraftChange } from "@/types/Subscription";
@@ -56,6 +62,11 @@ export default function AddTransactionModal() {
   const { addExpense } = useExpensePreview();
   const { addProduct } = useProductPreview();
   const { addSubscription } = useSubscriptionPreview();
+  const { addLoan } = useLoanPreview();
+  const submittedLoanId = useRef<string | null>(null);
+  const [loanSubmitted, setLoanSubmitted] = useState(false);
+  const [loanReviewKind, setLoanReviewKind] =
+    useState<AlertDeliveryKind | null>(null);
   const submittedSubscriptionId = useRef<string | null>(null);
   const [subscriptionSubmitted, setSubscriptionSubmitted] = useState(false);
   const [subscriptionReviewKind, setSubscriptionReviewKind] =
@@ -68,13 +79,15 @@ export default function AddTransactionModal() {
   const submittedProductId = useRef<string | null>(null);
 
   const [selectedType, setSelectedType] = useState<TransactionType>(() =>
-    initialType === "subscription"
-      ? "subscription"
-      : initialType === "product"
-        ? "product"
-        : initialType === "income"
-          ? "income"
-          : "expense",
+    initialType === "loan"
+      ? "loan"
+      : initialType === "subscription"
+        ? "subscription"
+        : initialType === "product"
+          ? "product"
+          : initialType === "income"
+            ? "income"
+            : "expense",
   );
 
   const [incomeDraft, setIncomeDraft] =
@@ -83,6 +96,11 @@ export default function AddTransactionModal() {
     INITIAL_EXPENSE_DRAFT,
   );
   const [productDraft, setProductDraft] = useState(createInitialProductDraft);
+  const [loanDraft, setLoanDraft] = useState(createInitialLoanDraft);
+  const updateLoanField: LoanDraftChange = (field, value) => {
+    // Keep both type-specific drafts so switching Loan Type never destroys input.
+    setLoanDraft((current) => ({ ...current, [field]: value }));
+  };
   const [subscriptionDraft, setSubscriptionDraft] = useState(
     createInitialSubscriptionDraft,
   );
@@ -111,6 +129,7 @@ export default function AddTransactionModal() {
   };
   const productFlow = useProductFlow(updateProductField);
   const subscriptionFlow = useSubscriptionFlow();
+  const loanFlow = useLoanFlow();
 
   const updateIncomeField = (field: keyof IncomeDraft, value: string) => {
     setIncomeDraft((current) => ({ ...current, [field]: value }));
@@ -151,6 +170,10 @@ export default function AddTransactionModal() {
   };
 
   const returnToForm = () => {
+    if (selectedType === "loan" && submittedLoanId.current) {
+      openLoans();
+      return;
+    }
     if (selectedType === "subscription" && submittedSubscriptionId.current) {
       openSubscriptions();
       return;
@@ -177,6 +200,7 @@ export default function AddTransactionModal() {
   usePreventRemove(
     isReviewOpen ||
       isExpenseAlertStep ||
+      (selectedType === "loan" && loanFlow.step !== "details") ||
       (selectedType === "subscription" &&
         subscriptionFlow.step !== "details") ||
       (selectedType === "product" && productFlow.step !== "details"),
@@ -188,6 +212,9 @@ export default function AddTransactionModal() {
 
       if (isReviewOpen) {
         returnToForm();
+      } else if (selectedType === "loan") {
+        Keyboard.dismiss();
+        loanFlow.goBack();
       } else if (selectedType === "subscription") {
         Keyboard.dismiss();
         subscriptionFlow.goBack();
@@ -230,6 +257,73 @@ export default function AddTransactionModal() {
     Keyboard.dismiss();
     setSubscriptionReviewKind(kind);
     setIsReviewOpen(true);
+  };
+
+  const openLoanReview = (kind: AlertDeliveryKind | null) => {
+    Keyboard.dismiss();
+    setLoanReviewKind(kind);
+    setIsReviewOpen(true);
+  };
+
+  const openLoans = () => {
+    isOpeningHistoryRef.current = true;
+    Keyboard.dismiss();
+    router.dismissTo("/loan");
+  };
+
+  const handleLoanSubmit = () => {
+    // A ref guards rapid repeated taps before React commits the submitted UI state.
+    if (submittedLoanId.current) {
+      openLoans();
+      return;
+    }
+    if (Object.keys(validateLoanDraft(loanDraft)).length) {
+      loanFlow.setStep("details");
+      setIsReviewOpen(false);
+      showAlert({
+        type: "info",
+        title: "Review Loan details",
+        message:
+          "Check the form and tap Next to see the fields that need attention.",
+      });
+      return;
+    }
+    if (loanReviewKind === "custom" && !loanFlow.customAlerts.validate()) {
+      loanFlow.setStep("alert-config");
+      setIsReviewOpen(false);
+      return;
+    }
+    try {
+      submittedLoanId.current = addLoan({
+        draft: loanDraft,
+        alert: {
+          kind: loanReviewKind,
+          ...(loanReviewKind === "custom"
+            ? { custom: loanFlow.customAlerts.draft }
+            : {}),
+        },
+      });
+    } catch (error) {
+      showAlert({
+        type: "error",
+        title: "Unable to save Loan",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Please retry. Your entered values have been kept.",
+      });
+      return;
+    }
+    setLoanSubmitted(true);
+    showAlert({
+      type: "success",
+      presentation: "animated-success",
+      title: "Loan Added Successfully",
+      message:
+        "Preview only — saved for this session. No reminder has been scheduled or sent.",
+      confirmText: "View Loans",
+      onConfirm: openLoans,
+    });
   };
 
   const handleSubscriptionSubmit = () => {
@@ -465,6 +559,10 @@ export default function AddTransactionModal() {
           }}
         >
           <AddTransactionSheet
+            loanDraft={loanDraft}
+            onChangeLoan={updateLoanField}
+            loanFlow={loanFlow}
+            onReviewLoan={openLoanReview}
             selectedType={selectedType}
             incomeDraft={incomeDraft}
             expenseDraft={expenseDraft}
@@ -495,7 +593,24 @@ export default function AddTransactionModal() {
 
       {isReviewOpen && (
         <View className="absolute inset-0 bg-white">
-          {selectedType === "subscription" ? (
+          {selectedType === "loan" ? (
+            <LoanReview
+              input={{
+                draft: loanDraft,
+                alert: {
+                  kind: loanReviewKind,
+                  ...(loanReviewKind === "custom"
+                    ? { custom: loanFlow.customAlerts.draft }
+                    : {}),
+                },
+              }}
+              submitted={loanSubmitted}
+              onBack={returnToForm}
+              onSubmit={handleLoanSubmit}
+              onHome={goHome}
+              onAddExpense={loanSubmitted ? openLoans : openExpenseForm}
+            />
+          ) : selectedType === "subscription" ? (
             <SubscriptionReview
               input={{
                 draft: subscriptionDraft,

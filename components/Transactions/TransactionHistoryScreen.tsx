@@ -36,10 +36,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const TAB_BAR_HEIGHT = 72;
 
+export interface TransactionLogSection<T> {
+  key: string;
+  title?: string;
+  data: T[];
+  count?: number;
+}
+
 interface TransactionHistoryProps<T extends { id: string }> {
-  entity: "Income" | "Expense" | "Product" | "Subscription";
+  entity: "Income" | "Expense" | "Product" | "Subscription" | "Loan";
   entries: T[];
-  overview: ReactNode;
+  overview:
+    | ReactNode
+    | ((onActions: (entry: T, anchor: LayoutRectangle) => void) => ReactNode);
   categoryOptions?: { id: string; name: string }[];
   filterEntries: (
     entries: T[],
@@ -53,7 +62,11 @@ interface TransactionHistoryProps<T extends { id: string }> {
   onAdd: () => void;
   onEdit: (id: string) => void;
   onDetails: (id: string) => void;
-  onDelete: (id: string) => void;
+  onDelete?: (id: string) => void;
+  onManageAlert?: (id: string) => void;
+  onSchedule?: (id: string) => void;
+  groupEntries?: (entries: T[]) => TransactionLogSection<T>[];
+  renderGroupHeader?: (section: TransactionLogSection<T>) => ReactElement;
   emptyState?: ReactElement;
   pageTitle?: string;
   logTitle?: string;
@@ -69,6 +82,10 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
   onEdit,
   onDetails,
   onDelete,
+  onManageAlert,
+  onSchedule,
+  groupEntries,
+  renderGroupHeader,
   emptyState,
   pageTitle,
   logTitle,
@@ -89,7 +106,9 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
 
   // Reserve the tab bar and floating logo's overhang.
   const filterBottomClearance = bottom + TAB_BAR_HEIGHT + 24;
-  const filterPosition = useIncomeFilterPosition<T>(filterBottomClearance);
+  const filterPosition = useIncomeFilterPosition<T, TransactionLogSection<T>>(
+    filterBottomClearance,
+  );
 
   const {
     rootRef,
@@ -137,6 +156,14 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
       onEdit(id);
     } else if (action === "details") {
       onDetails(id);
+    } else if (action === "manage-alert") {
+      if (onManageAlert) onManageAlert(id);
+      else comingNext(`${entity} alerts`);
+    } else if (action === "schedule") {
+      if (onSchedule) onSchedule(id);
+      else comingNext(`${entity} schedule`);
+    } else if (!onDelete) {
+      comingNext(`${entity} deletion`);
     } else {
       showAlert({
         type: "warning",
@@ -155,15 +182,16 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
     showInfo(`${feature} will be connected in its next checkpoint.`, feature);
   };
 
-  const sections = useMemo(() => {
+  const sections = useMemo<TransactionLogSection<T>[]>(() => {
     const results = filterEntries(entries, filters, search);
 
-    // One result section, without month headings.
+    if (groupEntries) return groupEntries(results);
+    // Other features retain one result section, without month headings.
     // Empty sections allow ListEmptyComponent to display correctly.
     return results.length > 0
       ? [{ key: "transaction-log", data: results }]
       : [];
-  }, [entries, search, filters, filterEntries]);
+  }, [entries, search, filters, filterEntries, groupEntries]);
 
   const hasSearchOrFilters = Boolean(
     search.trim() ||
@@ -187,13 +215,13 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
           router.canGoBack() ? router.back() : router.replace("/(tabs)/home")
         }
         onOptions={
-          entity === "Product"
+          entity === "Product" || entity === "Loan"
             ? undefined
             : () => comingNext(`${entity} page options`)
         }
       />
 
-      <SectionList
+      <SectionList<T, TransactionLogSection<T>>
         ref={listRef}
         sections={sections}
         keyExtractor={(item) => item.id}
@@ -217,7 +245,7 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
         }
         ListHeaderComponent={
           <View className="gap-5 pb-3">
-            {overview}
+            {typeof overview === "function" ? overview(openRowMenu) : overview}
 
             <View>
               <Text className="mb-2 font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
@@ -279,6 +307,11 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
           </View>
         }
         renderItem={({ item }) => renderEntry(item, openRowMenu)}
+        renderSectionHeader={
+          renderGroupHeader
+            ? ({ section }) => renderGroupHeader(section)
+            : undefined
+        }
         ListEmptyComponent={
           !hasSearchOrFilters && emptyState ? (
             emptyState

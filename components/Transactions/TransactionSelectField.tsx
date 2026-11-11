@@ -20,6 +20,7 @@ const styles = StyleSheet.create({
 
 interface TransactionSelectFieldProps {
   isEditing?: boolean;
+  editIndicator?: "pencil" | "caret";
   label: string;
   value: string;
   placeholder: string;
@@ -34,6 +35,7 @@ interface TransactionSelectFieldProps {
 
 export default function TransactionSelectField({
   isEditing = false,
+  editIndicator = "pencil",
   label,
   value,
   placeholder,
@@ -94,6 +96,14 @@ export default function TransactionSelectField({
                   <IncomeIcon
                     name="calendar-outline"
                     size={20}
+                    className={
+                      pressed ? "text-primaryGreen" : "text-primaryGray"
+                    }
+                  />
+                ) : editIndicator === "caret" ? (
+                  <IncomeIcon
+                    name="caret-down"
+                    size={14}
                     className={
                       pressed ? "text-primaryGreen" : "text-primaryGray"
                     }
