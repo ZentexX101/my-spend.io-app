@@ -44,7 +44,8 @@ const HomeDashboard = () => {
       feature.id === "expense" ||
       feature.id === "product" ||
       feature.id === "subscription" ||
-      feature.id === "loan"
+      feature.id === "loan" ||
+      feature.id === "alert"
     ) {
       if (isOpeningFeatureRef.current) return;
 
@@ -56,6 +57,7 @@ const HomeDashboard = () => {
         product: "/product",
         subscription: "/subscription",
         loan: "/loan",
+        alert: "/notification",
       } as const;
 
       router.navigate(routes[feature.id]);
@@ -98,11 +100,7 @@ const HomeDashboard = () => {
         </View>
 
         <View className="gap-4 px-4 pt-5">
-          <HomeUpcomingAlert
-            alert={HOME_PREVIEW.upcomingAlert}
-            onPress={() => showComingSoon("Upcoming Alert")}
-            onSeeAll={() => showComingSoon("Alerts")}
-          />
+          <HomeUpcomingAlert />
 
           <HomeSubscriptionTracking
             subscriptions={HOME_PREVIEW.subscriptions}

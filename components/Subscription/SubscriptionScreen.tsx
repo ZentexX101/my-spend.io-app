@@ -2,6 +2,7 @@
 import SubscriptionCategoryIcon from "@/components/Transactions/SubscriptionCategoryIcon";
 import TransactionHistoryScreen from "@/components/Transactions/TransactionHistoryScreen";
 import TransactionLogRow from "@/components/Transactions/TransactionLogRow";
+import AlertChannelBadges from "@/components/Transactions/AlertChannelBadges";
 import TransactionOverviewHeader from "@/components/Transactions/TransactionOverviewHeader";
 import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
 import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
@@ -12,13 +13,12 @@ import { SUBSCRIPTION_CATEGORY_OPTIONS } from "@/utils/constants/subscription";
 import {
   buildSubscriptionOverview,
   filterSubscriptionEntries,
-  getSubscriptionChannels,
   getSubscriptionRenewals,
 } from "@/utils/subscription";
 import { formatDateOnly, toDateOnly } from "@/utils/date";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 export default function SubscriptionScreen() {
   const router = useRouter();
   const { entries, deleteSubscription } = useSubscriptionPreview();
@@ -115,22 +115,7 @@ export default function SubscriptionScreen() {
           amount={entry.amount}
           icon={<SubscriptionCategoryIcon category={entry.category} />}
           onActions={(anchor) => onActions(entry, anchor)}
-          titleAccessory={
-            <>
-              {getSubscriptionChannels(entry).map((channel) => (
-                <View
-                  key={channel}
-                  className={`rounded-full px-1.5 py-0.5 ${channel === "Call" ? "bg-alertCallBackground" : channel === "SMS" ? "bg-alertSmsBackground" : "bg-lightPrimaryGreen"}`}
-                >
-                  <Text
-                    className={`font-PlusJakartaSans-Regular text-[8px] ${channel === "Call" ? "text-alertCallText" : channel === "SMS" ? "text-alertSmsText" : "text-primaryGreen"}`}
-                  >
-                    {channel}
-                  </Text>
-                </View>
-              ))}
-            </>
-          }
+          titleAccessory={<AlertChannelBadges alert={entry.alert} />}
         />
       )}
     />

@@ -145,6 +145,22 @@ export default function RootLayout() {
                           }}
                         />
                         <Stack.Screen
+                          name="notification"
+                          options={{
+                            animation: reduceMotion ? "none" : "fade",
+                            animationDuration: 250,
+                            contentStyle: { backgroundColor: "white" },
+                          }}
+                        />
+                        <Stack.Screen
+                          name="edit-notification"
+                          options={{
+                            animation: reduceMotion ? "none" : "fade",
+                            animationDuration: 180,
+                            contentStyle: { backgroundColor: "white" },
+                          }}
+                        />
+                        <Stack.Screen
                           name="loan-details"
                           options={{
                             animation: reduceMotion ? "none" : "fade",

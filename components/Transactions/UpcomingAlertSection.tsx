@@ -5,6 +5,7 @@ import ProductIcon from "@/assets/icons/transactions/alert-type-product.svg";
 import LoanIcon from "@/assets/icons/transactions/alert-type-loan.svg";
 import SubscriptionIcon from "@/assets/icons/transactions/alert-type-subscription.svg";
 import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
+import { getNotificationCountdown } from "@/utils/notification";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 
@@ -80,24 +81,18 @@ export default function UpcomingAlertSection({
       : nearest;
   }, null);
 
-  const remainingMinutes = upcoming
-    ? Math.max(1, Math.ceil((upcoming.scheduledAt - now) / 60_000))
-    : 0;
-
-  const countdown = [
-    { label: "Day", value: Math.floor(remainingMinutes / 1440) },
-    { label: "Hours", value: Math.floor((remainingMinutes % 1440) / 60) },
-    { label: "Minutes", value: remainingMinutes % 60 },
-  ];
+  const countdown = getNotificationCountdown(upcoming?.scheduledAt ?? now, now);
 
   return (
     <View className="gap-2">
-      <Text
-        accessibilityRole="header"
-        className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack"
-      >
-        {title}
-      </Text>
+      {!!title && (
+        <Text
+          accessibilityRole="header"
+          className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack"
+        >
+          {title}
+        </Text>
+      )}
 
       {!upcoming ? (
         <TransactionEmptyState message={emptyMessage} />

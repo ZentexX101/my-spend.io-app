@@ -1,5 +1,6 @@
 // App-wide, in-memory Loan records; only Review Submit inserts a validated snapshot.
 import type { LoanEntry, LoanSubmission } from "@/types/Loan";
+import { applyReminderChange, type ReminderChange } from "@/utils/reminder";
 import {
   createLoanSchedulePreview,
   mergeLoanSchedulePreview,
@@ -24,6 +25,7 @@ interface LoanPreviewValue {
   addLoan: (input: LoanSubmission) => string;
   updateLoan: (id: string, input: LoanSubmission) => void;
   deleteLoan: (id: string) => void;
+  changeReminder: (id: string, change: ReminderChange) => void;
   schedulePreviews: Record<string, LoanSchedulePreviewRow[]>;
   updateSchedulePreview: (id: string, rows: LoanSchedulePreviewRow[]) => void;
 }
@@ -34,6 +36,17 @@ export const LoanPreviewContext = createContext<LoanPreviewValue | undefined>(
 export function LoanPreviewProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<LoanEntry[]>([]);
   const nextId = useRef(1);
+  const changeReminder = useCallback(
+    (id: string, change: ReminderChange) => {
+      const original = entries.find((entry) => entry.id === id);
+      if (!original) throw new Error("This Loan is no longer available.");
+      const alert = applyReminderChange(original.alert, change);
+      setEntries((current) =>
+        current.map((entry) => (entry.id === id ? { ...entry, alert } : entry)),
+      );
+    },
+    [entries],
+  );
   // Separate demo state must never change principal, paid totals or Expense records.
   const [schedulePreviews, setSchedulePreviews] = useState<
     Record<string, LoanSchedulePreviewRow[]>
@@ -84,6 +97,7 @@ export function LoanPreviewProvider({ children }: { children: ReactNode }) {
       addLoan,
       updateLoan,
       deleteLoan,
+      changeReminder,
       schedulePreviews,
       updateSchedulePreview,
     }),
@@ -92,6 +106,7 @@ export function LoanPreviewProvider({ children }: { children: ReactNode }) {
       addLoan,
       updateLoan,
       deleteLoan,
+      changeReminder,
       schedulePreviews,
       updateSchedulePreview,
     ],

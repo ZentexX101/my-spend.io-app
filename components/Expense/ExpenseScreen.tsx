@@ -1,6 +1,7 @@
 // Expense-specific state feeds the shared log UI; all actions are session-local.
 import TransactionHistoryScreen from "@/components/Transactions/TransactionHistoryScreen";
 import TransactionLogRow from "@/components/Transactions/TransactionLogRow";
+import AlertChannelBadges from "@/components/Transactions/AlertChannelBadges";
 import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
 import ExpenseCategoryIcon from "@/components/Transactions/ExpenseCategoryIcon";
 import ExpenseOverview from "@/components/Expense/ExpenseOverview";
@@ -11,7 +12,10 @@ import { EXPENSE_CATEGORY_OPTIONS } from "@/utils/constants/expense";
 import UpcomingAlertSection, {
   type UpcomingAlertItem,
 } from "@/components/Transactions/UpcomingAlertSection";
-import { getAlertRowTimestamp } from "@/utils/alert";
+import {
+  canManageTransactionAlerts,
+  getAlertRowTimestamp,
+} from "@/utils/alert";
 import {
   buildExpensePreviewOverview,
   filterExpenseEntries,
@@ -50,6 +54,8 @@ export default function ExpenseScreen() {
   const upcomingAlerts = useMemo<UpcomingAlertItem[]>(
     () =>
       entries.flatMap((entry) => {
+        if (!canManageTransactionAlerts("expense", entry.paymentMethod))
+          return [];
         if (entry.alert?.kind !== "custom" || !entry.alert.custom) return [];
 
         return entry.alert.custom.rows.flatMap((row) => {
@@ -76,6 +82,9 @@ export default function ExpenseScreen() {
   return (
     <TransactionHistoryScreen
       entity="Expense"
+      canManageAlert={(entry) =>
+        canManageTransactionAlerts("expense", entry.paymentMethod)
+      }
       entries={entries}
       categoryOptions={EXPENSE_CATEGORY_OPTIONS}
       filterEntries={filterExpenseEntries}
@@ -117,6 +126,11 @@ export default function ExpenseScreen() {
           date={entry.date}
           amount={entry.amount}
           expense
+          titleAccessory={
+            canManageTransactionAlerts("expense", entry.paymentMethod) ? (
+              <AlertChannelBadges alert={entry.alert} />
+            ) : undefined
+          }
           icon={<ExpenseCategoryIcon category={entry.category} />}
           onActions={(anchor) => onActions(entry, anchor)}
         />

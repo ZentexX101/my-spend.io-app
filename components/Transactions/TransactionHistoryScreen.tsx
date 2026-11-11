@@ -13,6 +13,9 @@ import useIncomeFilterPosition from "@/hooks/useIncomeFilterPosition";
 import type { IncomeLogFilters } from "@/types/Income";
 import { INITIAL_INCOME_LOG_FILTERS } from "@/utils/constants/income";
 import { formatIncomeDateRange } from "@/utils/income";
+import type { NotificationSource } from "@/types/Notification";
+import type { TransactionType } from "@/types/Transaction";
+import { canManageTransactionAlerts } from "@/utils/alert";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
   useCallback,
@@ -64,6 +67,7 @@ interface TransactionHistoryProps<T extends { id: string }> {
   onDetails: (id: string) => void;
   onDelete?: (id: string) => void;
   onManageAlert?: (id: string) => void;
+  canManageAlert?: (entry: T) => boolean;
   onSchedule?: (id: string) => void;
   groupEntries?: (entries: T[]) => TransactionLogSection<T>[];
   renderGroupHeader?: (section: TransactionLogSection<T>) => ReactElement;
@@ -83,6 +87,7 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
   onDetails,
   onDelete,
   onManageAlert,
+  canManageAlert,
   onSchedule,
   groupEntries,
   renderGroupHeader,
@@ -98,6 +103,14 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
     anchor: LayoutRectangle;
   } | null>(null);
   const menuRequestRef = useRef(0);
+  const selectedEntry = entries.find((entry) => entry.id === rowMenu?.id);
+  const canManageSelectedAlert =
+    entity !== "Income" &&
+    Boolean(
+      selectedEntry &&
+      (canManageAlert?.(selectedEntry) ??
+        canManageTransactionAlerts(entity.toLowerCase() as TransactionType)),
+    );
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<IncomeLogFilters>(() => ({
     ...INITIAL_INCOME_LOG_FILTERS,
@@ -157,8 +170,16 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
     } else if (action === "details") {
       onDetails(id);
     } else if (action === "manage-alert") {
+      if (!canManageSelectedAlert) return;
       if (onManageAlert) onManageAlert(id);
-      else comingNext(`${entity} alerts`);
+      else
+        router.push({
+          pathname: "/edit-notification",
+          params: {
+            source: entity.toLowerCase() as NotificationSource,
+            parentId: id,
+          },
+        });
     } else if (action === "schedule") {
       if (onSchedule) onSchedule(id);
       else comingNext(`${entity} schedule`);
@@ -364,7 +385,7 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
       {rowMenu && (
         <IncomeActionMenu
           entity={entity}
-          detailsLabel={entity === "Expense" ? "Preview" : "Details"}
+          canManageAlert={canManageSelectedAlert}
           anchor={rowMenu.anchor}
           viewport={viewport}
           bottomClearance={filterBottomClearance}

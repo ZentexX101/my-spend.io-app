@@ -7,6 +7,29 @@ import type {
 import type { IncomeEntry, IncomeLogFilters } from "@/types/Income";
 import type { ExpenseDraft } from "@/types/Transaction";
 import { parseDateOnly } from "@/utils/date";
+import { canManageTransactionAlerts } from "@/utils/alert";
+import { applyReminderChange, type ReminderChange } from "@/utils/reminder";
+
+// Save financial edits and reminder changes together, only after explicit removal.
+export function applyExpenseEdit(
+  entry: ExpenseEntry,
+  draft: ExpenseDraft,
+  categories: ExpenseCategoryOption[],
+  reminderChange?: ReminderChange,
+): ExpenseEntry {
+  const alert = reminderChange
+    ? applyReminderChange(entry.alert, reminderChange)
+    : entry.alert;
+  const eligible = canManageTransactionAlerts("expense", draft.paymentMethod);
+  if (!eligible && alert?.kind != null)
+    throw new Error(
+      "Remove Credit Card reminders before changing the payment method.",
+    );
+  return {
+    ...applyExpenseDraft(entry, draft, categories),
+    alert: eligible ? alert : { kind: null },
+  };
+}
 
 export function expenseEntryToDraft(entry: ExpenseEntry): ExpenseDraft {
   return {

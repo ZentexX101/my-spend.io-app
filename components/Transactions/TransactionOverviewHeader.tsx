@@ -10,7 +10,13 @@ export default function TransactionOverviewHeader({
   onDateRange,
   onAdd,
 }: {
-  entity: "Income" | "Expense" | "Product" | "Subscription" | "Loan";
+  entity:
+    | "Income"
+    | "Expense"
+    | "Product"
+    | "Subscription"
+    | "Loan"
+    | "Notification";
   title?: string;
   periodLabel: string;
   onReports: () => void;

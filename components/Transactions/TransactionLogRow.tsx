@@ -32,7 +32,7 @@ export default function TransactionLogRow({
   const titleElement = (
     <Text
       className={`font-PlusJakartaSans-medium-500 text-primaryBlack ${
-        isProduct ? "shrink text-xs" : "text-sm"
+        isProduct ? "shrink text-xs" : "shrink text-sm"
       }`}
     >
       {title}

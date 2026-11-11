@@ -107,12 +107,6 @@ export default function LoanScreen() {
         onDetails={(id) =>
           router.push({ pathname: "/loan-details", params: { id } })
         }
-        onManageAlert={(id) =>
-          router.push({
-            pathname: "/edit-loan",
-            params: { id, alerts: "true" },
-          })
-        }
         onDelete={deleteLoan}
         onSchedule={setScheduleId}
         emptyState={

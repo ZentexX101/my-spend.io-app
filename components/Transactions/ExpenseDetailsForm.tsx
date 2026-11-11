@@ -27,6 +27,7 @@ import {
   useRef,
   useState,
   type RefObject,
+  type ReactNode,
 } from "react";
 import {
   Keyboard,
@@ -41,6 +42,7 @@ import {
 } from "react-native";
 
 interface ExpenseDetailsFormProps {
+  children?: ReactNode;
   variant?: "add" | "edit";
   draft: ExpenseDraft;
   errors: ExpenseFormErrors;
@@ -125,6 +127,7 @@ type PickerType = "date" | "payment" | "category" | "event";
 type Field = keyof ExpenseDraft;
 
 export const ExpenseDetailsForm = ({
+  children,
   variant = "add",
   draft,
   errors,
@@ -409,6 +412,7 @@ export const ExpenseDetailsForm = ({
             </Text>
           </ScalePressable>
         )}
+        {children}
       </ScrollView>
       {activePicker?.type === "date" && viewportHeight > 0 && (
         <CalendarDatePicker

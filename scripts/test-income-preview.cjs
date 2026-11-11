@@ -47,6 +47,731 @@ function validLoan(overrides = {}) {
 }
 
 const loanHelpers = loadSource("utils/loan.ts");
+const notificationHelpers = loadSource("utils/notification.ts");
+const reminderHelpers = loadSource("utils/reminder.ts");
+
+test("Log channel badges ignore skipped drafts and deduplicate active channels", () => {
+  const custom = notificationFixtures().expenses[0].alert;
+  assert.deepEqual(reminderHelpers.getReminderChannels(), []);
+  assert.deepEqual(
+    reminderHelpers.getReminderChannels({ kind: null, custom: custom.custom }),
+    [],
+  );
+  assert.deepEqual(
+    reminderHelpers.getReminderChannels({
+      kind: "email",
+      custom: custom.custom,
+    }),
+    ["Email"],
+  );
+  assert.deepEqual(reminderHelpers.getReminderChannels(custom), [
+    "Call",
+    "SMS",
+  ]);
+  assert.deepEqual(
+    reminderHelpers.getReminderChannels({
+      kind: "custom",
+      custom: {
+        cardLastDigits: "",
+        rows: custom.custom.rows.map((row) => ({ ...row, date: "invalid" })),
+      },
+    }),
+    [],
+  );
+});
+
+test("Alert eligibility excludes Income and limits Expense to Credit Card", () => {
+  const { canManageTransactionAlerts } = loadSource("utils/alert.ts");
+  for (const method of [
+    undefined,
+    "",
+    "Cash",
+    "Bank",
+    "Debit Card",
+    "Credit Card",
+  ]) {
+    assert.equal(canManageTransactionAlerts("income", method), false);
+    assert.equal(
+      canManageTransactionAlerts("expense", method),
+      method === "Credit Card",
+    );
+    for (const source of ["product", "subscription", "loan"])
+      assert.equal(canManageTransactionAlerts(source, method), true);
+  }
+});
+
+test("Notifications ignore legacy Income and non-Credit-Card Expense reminders", () => {
+  const sources = notificationFixtures();
+  sources.incomes = [{ id: "legacy-income", alert: { kind: "email" } }];
+  const credit = sources.expenses[0];
+  for (const method of ["Cash", "Bank", "Debit Card", ""]) {
+    sources.expenses = [
+      credit,
+      { ...credit, id: method, paymentMethod: method },
+    ];
+    const entries = notificationHelpers.collectNotificationEntries(sources);
+    assert.equal(entries.length, 5);
+    assert.ok(!entries.some((entry) => entry.source === "income"));
+    assert.deepEqual(
+      entries
+        .filter((entry) => entry.source === "expense")
+        .map((entry) => entry.parentId),
+      [credit.id, credit.id],
+    );
+  }
+});
+
+test("Expense payment-method edits require explicit reminder removal and preserve the original on rejection", () => {
+  const expense = loadSource("utils/expense.ts");
+  const original = {
+    id: "expense-1",
+    name: "Bill",
+    amount: 25.5,
+    date: "2026-11-10",
+    category: { id: "utilities", name: "Utilities" },
+    event: "",
+    paymentMethod: "Credit Card",
+    transactionId: "ref-1",
+    notes: "Original",
+    alert: { kind: "email" },
+  };
+  const before = JSON.stringify(original);
+  const draft = { ...expense.expenseEntryToDraft(original), amount: "26.75" };
+  const kept = expense.applyExpenseEdit(original, draft, []);
+  assert.deepEqual(kept.alert, original.alert);
+  assert.equal(kept.amount, 26.75);
+  const cash = { ...draft, paymentMethod: "Cash" };
+  assert.throws(
+    () => expense.applyExpenseEdit(original, cash, []),
+    /Remove Credit Card reminders/,
+  );
+  assert.equal(JSON.stringify(original), before);
+  const changed = expense.applyExpenseEdit(original, cash, [], {
+    type: "setup",
+    setup: { kind: null },
+    expected: original.alert,
+  });
+  assert.equal(changed.paymentMethod, "Cash");
+  assert.deepEqual(changed.alert, { kind: null });
+  assert.equal(changed.amount, 26.75);
+  assert.equal(changed.id, original.id);
+  assert.equal(changed.notes, original.notes);
+  assert.equal(changed.transactionId, "");
+  assert.equal(JSON.stringify(original), before);
+  assert.throws(
+    () =>
+      expense.applyExpenseEdit(original, cash, [], {
+        type: "setup",
+        setup: { kind: null },
+        expected: { kind: null },
+      }),
+    /changed/,
+  );
+  assert.equal(JSON.stringify(original), before);
+});
+
+test("New Subscription snapshots reach Notifications for Email and Custom; Skip creates no reminder", () => {
+  const base = notificationFixtures();
+  const custom = base.expenses[0].alert;
+  for (const alert of [{ kind: null }, { kind: "email" }, custom]) {
+    const entry = subscriptionHelpers.createSubscriptionSnapshot("new-sub", {
+      draft: validSubscription(),
+      alert,
+    });
+    const notifications = notificationHelpers.collectNotificationEntries({
+      expenses: [],
+      products: [],
+      loans: [],
+      subscriptions: [entry],
+    });
+    assert.equal(
+      notifications.length,
+      alert.kind === null ? 0 : alert.kind === "email" ? 1 : 2,
+    );
+    assert.ok(
+      notifications.every(
+        (row) =>
+          row.source === "subscription" &&
+          row.parentId === entry.id &&
+          row.title === entry.serviceName,
+      ),
+    );
+    const groups = notificationHelpers.groupNotificationEntries(
+      notifications,
+      "",
+      [],
+      [],
+    );
+    assert.equal(groups.length, alert.kind === null ? 0 : 1);
+  }
+});
+
+test("Set Alert activates a skipped Subscription and Home reacts to its edits and deletion", () => {
+  const now = new Date(2026, 10, 11, 8);
+  const entry = subscriptionHelpers.createSubscriptionSnapshot("skipped-sub", {
+    draft: validSubscription(),
+    alert: { kind: null },
+  });
+  const sources = {
+    expenses: [],
+    products: [],
+    loans: [],
+    subscriptions: [entry],
+  };
+  assert.equal(
+    notificationHelpers.collectNotificationEntries(sources).length,
+    0,
+  );
+  entry.alert = reminderHelpers.applyReminderChange(
+    entry.alert,
+    {
+      type: "setup",
+      expected: { kind: null },
+      setup: notificationFixtures().expenses[0].alert,
+    },
+    now,
+  );
+  let rows = notificationHelpers.collectNotificationEntries(sources);
+  assert.equal(rows.length, 2);
+  assert.equal(
+    notificationHelpers.getNextNotification(rows, now.getTime()).rowId,
+    "alert-1",
+  );
+  const original = entry.alert.custom.rows[0];
+  entry.alert = reminderHelpers.applyReminderChange(
+    entry.alert,
+    {
+      type: "row",
+      expected: original,
+      row: { ...original, date: "2026-12-15" },
+    },
+    now,
+  );
+  rows = notificationHelpers.collectNotificationEntries(sources);
+  assert.equal(
+    notificationHelpers.getNextNotification(rows, now.getTime()).rowId,
+    "alert-2",
+  );
+  entry.alert = reminderHelpers.applyReminderChange(
+    entry.alert,
+    { type: "delete", rowId: "alert-1" },
+    now,
+  );
+  entry.alert = reminderHelpers.applyReminderChange(
+    entry.alert,
+    { type: "delete", rowId: "alert-2" },
+    now,
+  );
+  assert.equal(sources.subscriptions.length, 1);
+  assert.equal(entry.serviceName, "Netflix");
+  assert.equal(
+    notificationHelpers.collectNotificationEntries(sources).length,
+    0,
+  );
+});
+
+test("Notification date, item type and channel filters intersect; reset restores undated Email", () => {
+  const entries = notificationHelpers.collectNotificationEntries(
+    notificationFixtures(),
+  );
+  const reset = notificationHelpers.createNotificationFilters();
+  assert.equal(
+    notificationHelpers.filterNotificationEntries(entries, reset).length,
+    5,
+  );
+  assert.equal(
+    notificationHelpers.filterNotificationEntries(entries, {
+      ...reset,
+      startDate: "2026-12-10",
+      endDate: "2026-12-10",
+      categories: ["Expense"],
+      method: "SMS",
+    }).length,
+    1,
+  );
+  assert.equal(
+    notificationHelpers.filterNotificationEntries(entries, {
+      ...reset,
+      method: "Email",
+    }).length,
+    1,
+  );
+  assert.equal(
+    notificationHelpers.filterNotificationEntries(entries, {
+      ...reset,
+      method: "Email",
+      startDate: "2026-01-01",
+    }).length,
+    0,
+  );
+  assert.equal(
+    notificationHelpers.filterNotificationEntries(entries, {
+      ...reset,
+      categories: ["loan"],
+    }).length,
+    1,
+  );
+  assert.equal(
+    notificationHelpers.filterNotificationEntries(entries, {
+      ...reset,
+      startDate: "2027-01-01",
+    }).length,
+    0,
+  );
+  assert.equal(notificationHelpers.getNotificationStats(entries).total, 5);
+  assert.deepEqual(notificationHelpers.createNotificationFilters(), reset);
+});
+
+test("Home nearest reminder excludes past, undated and invalid times and advances on edits/deletion", () => {
+  const entries = notificationHelpers.collectNotificationEntries(
+    notificationFixtures(),
+  );
+  const timestamp = new Date(2026, 11, 10, 10, 0).getTime();
+  const next = notificationHelpers.getNextNotification(entries, timestamp);
+  assert.equal(next.scheduledAt, new Date(2026, 11, 10, 10, 30).getTime());
+  const remaining = entries.filter(
+    (entry) => entry.scheduledAt !== next.scheduledAt,
+  );
+  assert.equal(
+    notificationHelpers.getNextNotification(remaining, timestamp).time,
+    "11:00",
+  );
+  assert.equal(
+    notificationHelpers.getNextNotification(
+      entries,
+      new Date(2028, 0, 1).getTime(),
+    ),
+    null,
+  );
+  assert.equal(
+    notificationHelpers.getNextNotification(
+      [{ ...next, scheduledAt: Infinity }],
+      timestamp,
+    ),
+    null,
+  );
+  assert.deepEqual(
+    notificationHelpers
+      .getNotificationCountdown(timestamp + (1440 + 125) * 60_000, timestamp)
+      .map((item) => item.value),
+    ["01", "02", "05"],
+  );
+  assert.deepEqual(
+    notificationHelpers
+      .getNotificationCountdown(timestamp - 1, timestamp)
+      .map((item) => item.value),
+    ["00", "00", "00"],
+  );
+});
+
+test("Reminder row editing snapshots data and preserves all sibling reminders and card reference", () => {
+  const original = notificationFixtures().expenses[0].alert;
+  const before = JSON.stringify(original);
+  const row = {
+    ...original.custom.rows[0],
+    message: "Updated reminder",
+    call: false,
+  };
+  const updated = reminderHelpers.applyReminderChange(
+    original,
+    { type: "row", row, expected: original.custom.rows[0] },
+    new Date(2026, 10, 11),
+  );
+  assert.equal(JSON.stringify(original), before);
+  assert.equal(updated.custom.rows.length, 2);
+  assert.equal(updated.custom.rows[0].message, "Updated reminder");
+  assert.deepEqual(updated.custom.rows[1], original.custom.rows[1]);
+  assert.notEqual(updated.custom.rows[1], original.custom.rows[1]);
+  row.message = "Later draft mutation";
+  assert.equal(updated.custom.rows[0].message, "Updated reminder");
+  assert.equal(updated.custom.cardLastDigits, original.custom.cardLastDigits);
+});
+
+test("Reminder mutation rejects stale/missing rows and invalid changed date/time/channel/message", () => {
+  const original = notificationFixtures().expenses[0].alert;
+  const expected = original.custom.rows[0];
+  const now = new Date(2026, 10, 11);
+  for (const fields of [
+    { date: "2020-01-01" },
+    { time: "99:00" },
+    { message: " " },
+    { call: false, sms: false },
+  ]) {
+    assert.throws(() =>
+      reminderHelpers.applyReminderChange(
+        original,
+        { type: "row", row: { ...expected, ...fields }, expected },
+        now,
+      ),
+    );
+  }
+  assert.throws(() =>
+    reminderHelpers.applyReminderChange(
+      original,
+      { type: "row", row: { ...expected, id: "missing" }, expected },
+      now,
+    ),
+  );
+  assert.throws(() =>
+    reminderHelpers.applyReminderChange(
+      original,
+      {
+        type: "row",
+        row: expected,
+        expected: { ...expected, message: "stale" },
+      },
+      now,
+    ),
+  );
+});
+
+test("Reminder deletion removes one row, clears the last/Email and never mutates the parent", () => {
+  const original = notificationFixtures().expenses[0].alert;
+  const parent = {
+    id: "test",
+    amount: 500,
+    paidAmount: 100,
+    documents: { invoice: "original" },
+    alert: original,
+  };
+  const updated = {
+    ...parent,
+    alert: reminderHelpers.applyReminderChange(parent.alert, {
+      type: "delete",
+      rowId: "alert-1",
+    }),
+  };
+  assert.equal(updated.alert.custom.rows.length, 1);
+  assert.equal(updated.alert.custom.rows[0].id, "alert-2");
+  assert.equal(parent.alert.custom.rows.length, 2);
+  assert.equal(updated.documents, parent.documents);
+  assert.equal(updated.amount, parent.amount);
+  assert.equal(updated.paidAmount, parent.paidAmount);
+  assert.deepEqual(
+    reminderHelpers.applyReminderChange(updated.alert, {
+      type: "delete",
+      rowId: "alert-2",
+    }),
+    { kind: null },
+  );
+  assert.deepEqual(
+    reminderHelpers.applyReminderChange(
+      { kind: "email" },
+      { type: "delete", rowId: null },
+    ),
+    { kind: null },
+  );
+  assert.throws(() =>
+    reminderHelpers.applyReminderChange(original, {
+      type: "delete",
+      rowId: "missing",
+    }),
+  );
+  assert.throws(() =>
+    reminderHelpers.applyReminderChange(original, {
+      type: "delete",
+      rowId: null,
+    }),
+  );
+});
+
+test("Full Alert Manager preserves unchanged historical rows and validates newly edited rows", () => {
+  const original = notificationFixtures().expenses[0].alert;
+  original.custom.rows[0].date = "2020-01-01";
+  const now = new Date(2026, 10, 11);
+  const setup = {
+    ...original,
+    custom: {
+      ...original.custom,
+      rows: original.custom.rows.map((row) => ({ ...row })),
+    },
+  };
+  setup.custom.rows[1].message = "New message";
+  const updated = reminderHelpers.applyReminderChange(
+    original,
+    { type: "setup", setup, expected: original },
+    now,
+  );
+  assert.equal(updated.custom.rows[0].date, "2020-01-01");
+  setup.custom.rows[0].message = "Changing a past reminder requires a new time";
+  assert.throws(() =>
+    reminderHelpers.applyReminderChange(
+      original,
+      { type: "setup", setup, expected: original },
+      now,
+    ),
+  );
+  assert.throws(() =>
+    reminderHelpers.applyReminderChange(
+      original,
+      { type: "setup", setup: { kind: "email" }, expected: { kind: null } },
+      now,
+    ),
+  );
+});
+
+test("Alert Manager can add first/remultiple reminders, switch Email/None and reject duplicate IDs", () => {
+  const setup = notificationFixtures().expenses[0].alert;
+  const now = new Date(2026, 10, 11);
+  const saved = reminderHelpers.applyReminderChange(
+    undefined,
+    { type: "setup", setup, expected: { kind: null } },
+    now,
+  );
+  assert.equal(saved.custom.rows.length, 2);
+  assert.deepEqual(
+    reminderHelpers.applyReminderChange(saved, {
+      type: "setup",
+      setup: { kind: "email" },
+      expected: saved,
+    }),
+    { kind: "email" },
+  );
+  assert.deepEqual(
+    reminderHelpers.applyReminderChange(saved, {
+      type: "setup",
+      setup: { kind: null },
+      expected: saved,
+    }),
+    { kind: null },
+  );
+  setup.custom.rows.push({ ...setup.custom.rows[0] });
+  assert.throws(() =>
+    reminderHelpers.applyReminderChange(
+      undefined,
+      { type: "setup", setup, expected: { kind: null } },
+      now,
+    ),
+  );
+  assert.throws(() =>
+    reminderHelpers.applyReminderChange(
+      undefined,
+      {
+        type: "setup",
+        setup: { kind: "custom", custom: { cardLastDigits: "", rows: [] } },
+        expected: { kind: null },
+      },
+      now,
+    ),
+  );
+});
+
+test("Reminder CSV handles commas, quotes, newlines, Bangla, default schedules and spreadsheet formulas", () => {
+  const entries = notificationHelpers.collectNotificationEntries(
+    notificationFixtures(),
+  );
+  const csv = notificationHelpers.notificationEntriesToCsv([
+    {
+      ...entries[0],
+      title: "=SUM(1,2)",
+      message: 'বাংলা, "message"\nsecond line',
+    },
+    entries.find((entry) => entry.defaultSchedule),
+  ]);
+  assert.ok(csv.startsWith("\uFEFF"));
+  assert.ok(csv.includes("'=SUM(1,2)"));
+  assert.ok(csv.includes('বাংলা, ""message""\nsecond line'));
+  assert.ok(csv.includes('"Default schedule"'));
+  assert.equal(
+    notificationHelpers.notificationEntriesToCsv([]).split("\r\n").length,
+    1,
+  );
+});
+
+function notificationFixtures() {
+  const custom = {
+    kind: "custom",
+    custom: {
+      cardLastDigits: "",
+      rows: [
+        {
+          id: "alert-1",
+          date: "2026-12-10",
+          time: "10:30",
+          message: "Payment reminder",
+          call: true,
+          sms: true,
+        },
+        {
+          id: "alert-2",
+          date: "2026-12-11",
+          time: "11:00",
+          message: "Warranty reminder",
+          call: false,
+          sms: true,
+        },
+      ],
+    },
+  };
+  return {
+    expenses: [
+      {
+        id: "same-id",
+        name: "Laptop payment",
+        paymentMethod: "Credit Card",
+        category: { id: "loan", name: "Loan" },
+        alert: custom,
+      },
+    ],
+    products: [
+      {
+        id: "same-id",
+        name: "Laptop warranty",
+        category: { id: "computers", name: "Computers" },
+        alert: custom,
+      },
+    ],
+    loans: [
+      {
+        id: "same-id",
+        loanName: "Home Loan",
+        loanType: "instalment",
+        alert: { kind: "email", custom: custom.custom },
+      },
+    ],
+    subscriptions: [
+      {
+        id: "same-id",
+        serviceName: "Figma",
+        category: { id: "digital", name: "Digital" },
+        alert: { kind: null, custom: custom.custom },
+      },
+    ],
+  };
+}
+
+test("Notification adapter collects active reminders with source-scoped stable IDs and no mutations", () => {
+  const sources = notificationFixtures();
+  const before = JSON.stringify(sources);
+  const entries = notificationHelpers.collectNotificationEntries(sources);
+  assert.equal(entries.length, 5);
+  assert.equal(new Set(entries.map((row) => row.id)).size, 5);
+  assert.equal(JSON.stringify(sources), before);
+  assert.deepEqual(
+    notificationHelpers.collectNotificationEntries(sources),
+    entries,
+  );
+  assert.equal(
+    entries.filter((row) => row.source === "subscription").length,
+    0,
+  );
+  assert.ok(
+    entries
+      .filter((row) => row.source === "expense")
+      .every((row) => row.parentId === "same-id" && row.rowId),
+  );
+});
+
+test("Notification totals count reminders once and each selected channel independently", () => {
+  const entries = notificationHelpers.collectNotificationEntries(
+    notificationFixtures(),
+  );
+  assert.deepEqual(notificationHelpers.getNotificationStats(entries), {
+    total: 5,
+    call: 2,
+    sms: 4,
+    email: 1,
+  });
+  const email = entries.find((row) => row.defaultSchedule);
+  assert.equal(email.scheduledAt, null);
+  assert.equal(email.date, null);
+  assert.equal(email.time, null);
+  assert.equal(email.rowId, null);
+  assert.deepEqual(email.channels, ["Email"]);
+});
+
+test("Notification normalization ignores invalid/inactive drafts but preserves configured history", () => {
+  const sources = notificationFixtures();
+  const rows = sources.expenses[0].alert.custom.rows;
+  rows.push({ ...rows[0] });
+  rows.push({ ...rows[0], id: "bad-date", date: "2026-02-30" });
+  rows.push({ ...rows[0], id: "bad-time", time: "25:00" });
+  rows.push({ ...rows[0], id: "empty", message: " " });
+  rows.push({ ...rows[0], id: "no-channel", call: false, sms: false });
+  rows.push({ ...rows[0], id: "historical", date: "2020-01-01" });
+  const entries = notificationHelpers.collectNotificationEntries(sources);
+  assert.equal(entries.length, 7); // Both source fixtures share the supplied custom draft.
+  assert.equal(entries.filter((row) => row.rowId === "historical").length, 2);
+  assert.ok(!entries.some((row) => row.rowId?.startsWith("bad-")));
+  assert.equal(entries.at(-1).defaultSchedule, true);
+});
+
+test("Notification groups preview four, expand, collapse and search without changing totals", () => {
+  const sources = notificationFixtures();
+  sources.products = [];
+  const rows = sources.expenses[0].alert.custom.rows;
+  for (let index = 3; index <= 7; index++)
+    rows.push({ ...rows[0], id: `alert-${index}` });
+  const entries = notificationHelpers.collectNotificationEntries(sources);
+  const sections = notificationHelpers.groupNotificationEntries(
+    entries,
+    "",
+    [],
+    [],
+  );
+  assert.deepEqual(
+    sections.map((section) => section.key),
+    ["expense", "loan"],
+  );
+  assert.equal(sections[0].data.length, 4);
+  assert.equal(sections[0].total, 7);
+  assert.equal(
+    notificationHelpers.groupNotificationEntries(
+      entries,
+      "",
+      ["expense"],
+      [],
+    )[0].data.length,
+    7,
+  );
+  assert.equal(
+    notificationHelpers.groupNotificationEntries(
+      entries,
+      "",
+      ["expense"],
+      ["expense"],
+    )[0].data.length,
+    0,
+  );
+  assert.equal(
+    notificationHelpers.groupNotificationEntries(entries, "  LAPTOP  ", [], [])
+      .length,
+    1,
+  );
+  assert.deepEqual(
+    notificationHelpers.groupNotificationEntries(entries, "missing", [], []),
+    [],
+  );
+  assert.equal(notificationHelpers.getNotificationStats(entries).total, 8);
+});
+
+test("Notification derivation follows parent edits/deletion and supports all four groups", () => {
+  const sources = notificationFixtures();
+  sources.subscriptions[0].alert = { kind: "email" };
+  let entries = notificationHelpers.collectNotificationEntries(sources);
+  assert.equal(
+    notificationHelpers.groupNotificationEntries(entries, "", [], []).length,
+    4,
+  );
+  sources.expenses[0] = {
+    ...sources.expenses[0],
+    name: "Updated name",
+    alert: { kind: null },
+  };
+  sources.products = [];
+  sources.loans = [];
+  entries = notificationHelpers.collectNotificationEntries(sources);
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].source, "subscription");
+  sources.subscriptions = [];
+  assert.deepEqual(notificationHelpers.collectNotificationEntries(sources), []);
+  assert.deepEqual(notificationHelpers.getNotificationStats([]), {
+    total: 0,
+    call: 0,
+    sms: 0,
+    email: 0,
+  });
+});
 const scheduleHelpers = loadSource("utils/loanSchedulePreview.ts");
 
 test("Loan demo schedules are independent fixtures, never calculated from financial drafts", () => {

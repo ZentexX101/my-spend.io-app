@@ -20,8 +20,15 @@ export type IncomeRowAction =
   | "schedule";
 
 interface IncomeActionMenuProps {
-  entity?: "Income" | "Expense" | "Product" | "Subscription" | "Loan";
+  entity?:
+    | "Income"
+    | "Expense"
+    | "Product"
+    | "Subscription"
+    | "Loan"
+    | "Notification";
   detailsLabel?: string;
+  canManageAlert?: boolean;
   anchor: LayoutRectangle;
   viewport: { width: number; height: number };
   bottomClearance: number;
@@ -40,21 +47,23 @@ const EDGE_GAP = 12;
 export default function IncomeActionMenu({
   entity = "Income",
   detailsLabel = "Details",
+  canManageAlert = entity !== "Income" && entity !== "Expense",
   anchor,
   viewport,
   bottomClearance,
   onClose,
   onAction,
 }: IncomeActionMenuProps) {
-  const actions: { id: IncomeRowAction; label: string }[] =
-    entity === "Loan"
-      ? [
-          ...ACTIONS.slice(0, 2),
-          { id: "manage-alert", label: "Set Alert" },
-          { id: "schedule", label: "Loan Schedule" },
-          ACTIONS[2],
-        ]
-      : [...ACTIONS];
+  const actions: { id: IncomeRowAction; label: string }[] = [
+    ...ACTIONS.slice(0, 2),
+    ...(canManageAlert && entity !== "Income"
+      ? [{ id: "manage-alert" as const, label: "Set Alert" }]
+      : []),
+    ...(entity === "Loan"
+      ? [{ id: "schedule" as const, label: "Loan Schedule" }]
+      : []),
+    ACTIONS[2],
+  ];
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",

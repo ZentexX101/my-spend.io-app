@@ -44,6 +44,11 @@ module.exports = {
         alertCallText: "#750094",
         alertSmsBackground: "#DDFBFF",
         alertSmsText: "#009492",
+        notificationTotalBackground: "#FFEADA",
+        notificationTotalText: "#F56600",
+        notificationSmsBackground: "#DAEEFF",
+        notificationSmsText: "#1684DE",
+        notificationEmailBackground: "#F3FFE4",
       },
       fontFamily: {
         "HelveticaNeue-Bold": ["HelveticaNeue-Bold"],

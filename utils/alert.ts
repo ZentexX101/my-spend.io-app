@@ -8,6 +8,16 @@ import type {
 } from "@/types/Alert";
 import { DEFAULT_CARD_ALERT_MESSAGE } from "@/utils/constants/alert";
 import { parseDateOnly, toDateOnly } from "@/utils/date";
+import type { TransactionType } from "@/types/Transaction";
+
+// One eligibility rule for Add, Edit, log actions and reminder state adapters.
+export function canManageTransactionAlerts(
+  source: TransactionType,
+  paymentMethod?: string,
+): boolean {
+  if (source === "income") return false;
+  return source !== "expense" || paymentMethod === "Credit Card";
+}
 
 export function getAlertSelectionTarget(
   kind: AlertDeliveryKind | null,

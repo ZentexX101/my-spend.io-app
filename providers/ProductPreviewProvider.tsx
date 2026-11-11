@@ -8,6 +8,7 @@ import {
 } from "@/utils/product";
 import { hasCustomAlertErrors, validateCustomAlertDraft } from "@/utils/alert";
 import { validateProductDraft } from "@/utils/validators/productValidator";
+import { applyReminderChange, type ReminderChange } from "@/utils/reminder";
 import {
   createContext,
   useCallback,
@@ -22,6 +23,7 @@ interface ProductPreviewValue {
   addProduct: (input: ProductSubmission) => string;
   updateProduct: (id: string, input: ProductSubmission) => void;
   deleteProduct: (id: string) => void;
+  changeReminder: (id: string, change: ReminderChange) => void;
 }
 
 export const ProductPreviewContext = createContext<
@@ -32,6 +34,17 @@ export function ProductPreviewProvider({ children }: { children: ReactNode }) {
   const { addExpense } = useExpensePreview();
   const [entries, setEntries] = useState<ProductEntry[]>([]);
   const nextId = useRef(1);
+  const changeReminder = useCallback(
+    (id: string, change: ReminderChange) => {
+      const original = entries.find((entry) => entry.id === id);
+      if (!original) throw new Error("This Product is no longer available.");
+      const alert = applyReminderChange(original.alert, change);
+      setEntries((current) =>
+        current.map((entry) => (entry.id === id ? { ...entry, alert } : entry)),
+      );
+    },
+    [entries],
+  );
 
   const addProduct = useCallback(
     (input: ProductSubmission) => {
@@ -105,8 +118,14 @@ export function ProductPreviewProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ entries, addProduct, updateProduct, deleteProduct }),
-    [entries, addProduct, updateProduct, deleteProduct],
+    () => ({
+      entries,
+      addProduct,
+      updateProduct,
+      deleteProduct,
+      changeReminder,
+    }),
+    [entries, addProduct, updateProduct, deleteProduct, changeReminder],
   );
 
   return (

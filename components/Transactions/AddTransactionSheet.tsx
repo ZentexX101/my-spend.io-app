@@ -33,7 +33,10 @@ import type {
   TransactionType,
 } from "@/types/Transaction";
 import { PREVIEW_CAN_USE_CUSTOM_ALERTS } from "@/utils/constants/alert";
-import { getAlertSelectionTarget } from "@/utils/alert";
+import {
+  canManageTransactionAlerts,
+  getAlertSelectionTarget,
+} from "@/utils/alert";
 import { validateIncomeDraft } from "@/utils/validators/incomeValidator";
 import { validateExpenseDraft } from "@/utils/validators/expenseValidator";
 import { useState } from "react";
@@ -213,7 +216,7 @@ export const AddTransactionSheet = ({
 
     Keyboard.dismiss();
 
-    if (expenseDraft.paymentMethod === "Credit Card") {
+    if (canManageTransactionAlerts("expense", expenseDraft.paymentMethod)) {
       onChangeExpenseStep("alert-selection");
     } else {
       openExpenseReview();

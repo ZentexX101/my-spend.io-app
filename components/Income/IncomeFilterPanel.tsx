@@ -29,7 +29,13 @@ import {
 type ActivePicker = "dates" | "categories" | "method" | null;
 
 interface IncomeFilterPanelProps {
-  entity?: "Income" | "Expense" | "Product" | "Subscription" | "Loan";
+  entity?:
+    | "Income"
+    | "Expense"
+    | "Product"
+    | "Subscription"
+    | "Loan"
+    | "Notification";
   categoryOptions?: { id: string; name: string }[];
   anchor: LayoutRectangle;
   viewport: { width: number; height: number };
@@ -37,6 +43,7 @@ interface IncomeFilterPanelProps {
   value: IncomeLogFilters;
   onClose: () => void;
   onApply: (filters: IncomeLogFilters) => void;
+  methodOptions?: { id: string; label: string; value: string }[];
 }
 
 // UI adapter: the selector does not depend on source icons or API details.
@@ -74,6 +81,7 @@ export default function IncomeFilterPanel({
   value,
   onClose,
   onApply,
+  methodOptions = METHOD_OPTIONS,
 }: IncomeFilterPanelProps) {
   const categories = categoryOptions
     ? categoryOptions.map((item) => ({
@@ -220,7 +228,11 @@ export default function IncomeFilterPanel({
 
           <View className="flex-row items-center gap-2">
             <Text className="w-[76px] font-PlusJakartaSans-Regular text-xs text-primaryBlack">
-              {entity === "Loan" ? "Loan Type:" : "Category:"}
+              {entity === "Notification"
+                ? "Item Type:"
+                : entity === "Loan"
+                  ? "Loan Type:"
+                  : "Category:"}
             </Text>
 
             <View className="min-w-0 flex-1 flex-row items-center">
@@ -255,7 +267,11 @@ export default function IncomeFilterPanel({
               >
                 {draft.categories.length === 0 ? (
                   <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
-                    {entity === "Loan" ? "All loan types" : "All categories"}
+                    {entity === "Notification"
+                      ? "All item types"
+                      : entity === "Loan"
+                        ? "All loan types"
+                        : "All categories"}
                   </Text>
                 ) : (
                   draft.categories.map((name) => (
@@ -290,13 +306,13 @@ export default function IncomeFilterPanel({
           {entity !== "Loan" && (
             <View className="flex-row items-center gap-2">
               <Text className="w-[76px] font-PlusJakartaSans-Regular text-xs text-primaryBlack">
-                Trans Mthod:
+                {entity === "Notification" ? "Channel:" : "Trans Mthod:"}
               </Text>
 
               <ScalePressable
                 wrapperStyle={{ flex: 1, minWidth: 0 }}
                 accessibilityRole="button"
-                accessibilityLabel={`Payment method: ${draft.method}`}
+                accessibilityLabel={`${entity === "Notification" ? "Channel" : "Payment method"}: ${draft.method}`}
                 accessibilityState={{ expanded: activePicker === "method" }}
                 onPress={() => setActivePicker("method")}
                 className="min-h-11 flex-row items-center justify-between gap-2 rounded border border-inputFieldBorder px-2 web:cursor-pointer"
@@ -357,7 +373,9 @@ export default function IncomeFilterPanel({
       {activePicker === "dates" && (
         <CalendarDatePicker
           mode="range"
-          maximumDate={entity === "Loan" ? null : undefined}
+          maximumDate={
+            entity === "Loan" || entity === "Notification" ? null : undefined
+          }
           anchor={popupAnchor}
           viewportHeight={viewport.height}
           viewportWidth={viewport.width}
@@ -373,7 +391,13 @@ export default function IncomeFilterPanel({
 
       {activePicker === "categories" && (
         <FilterOptionPicker
-          title={entity === "Loan" ? "All Loan Types" : "All Categories"}
+          title={
+            entity === "Notification"
+              ? "Item Types"
+              : entity === "Loan"
+                ? "All Loan Types"
+                : "All Categories"
+          }
           options={categories}
           selectedValues={draft.categories}
           anchor={popupAnchor}
@@ -386,8 +410,12 @@ export default function IncomeFilterPanel({
 
       {activePicker === "method" && (
         <FilterOptionPicker
-          title="All Payment Methods"
-          options={METHOD_OPTIONS}
+          title={
+            entity === "Notification"
+              ? "Notification Channels"
+              : "All Payment Methods"
+          }
+          options={methodOptions}
           selectedValues={[draft.method]}
           multiple={false}
           anchor={popupAnchor}

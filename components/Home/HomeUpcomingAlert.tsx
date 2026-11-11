@@ -1,95 +1,95 @@
-// Displays the nearest upcoming alert and its remaining countdown.
-import UpcomingProductIcon from "@/assets/icons/home/upcoming-product.svg";
-import type { HomeUpcomingAlert as HomeUpcomingAlertData } from "@/types/Home";
-import { Pressable, Text, View } from "react-native";
+// Home reads the nearest future configured reminder; default Email has no invented date.
+import UpcomingAlertSection from "@/components/Transactions/UpcomingAlertSection";
+import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
+import ScalePressable from "@/components/ui/ScalePressable";
+import { useNotificationPreview } from "@/hooks/useNotificationPreview";
+import {
+  getNextNotification,
+  NOTIFICATION_DETAIL_ROUTES,
+  NOTIFICATION_GROUPS,
+} from "@/utils/notification";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import { AppState, Text, View } from "react-native";
 
-interface HomeUpcomingAlertProps {
-  alert: HomeUpcomingAlertData;
-  onPress: () => void;
-  onSeeAll: () => void;
-}
-
-export const HomeUpcomingAlert = ({
-  alert,
-  onPress,
-  onSeeAll,
-}: HomeUpcomingAlertProps) => {
+export const HomeUpcomingAlert = () => {
+  const { entries } = useNotificationPreview();
+  const router = useRouter();
+  const [now, setNow] = useState(() => Date.now());
+  useFocusEffect(
+    useCallback(() => {
+      let timer: ReturnType<typeof setInterval> | undefined;
+      const stop = () => {
+        if (timer !== undefined) {
+          clearInterval(timer);
+          timer = undefined;
+        }
+      };
+      const start = () => {
+        stop();
+        setNow(Date.now());
+        timer = setInterval(() => setNow(Date.now()), 30_000);
+      };
+      if (AppState.currentState === "active") start();
+      const listener = AppState.addEventListener("change", (state) =>
+        state === "active" ? start() : stop(),
+      );
+      return () => {
+        stop();
+        listener.remove();
+      };
+    }, []),
+  );
+  const nearest = getNextNotification(entries, now);
   return (
     <View className="gap-2">
       <View className="flex-row items-center justify-between">
         <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
           Upcoming Alert
         </Text>
-
-        <Pressable
+        <ScalePressable
           accessibilityRole="button"
-          accessibilityLabel="See all upcoming alerts"
-          hitSlop={8}
-          onPress={onSeeAll}
+          accessibilityLabel="See all reminders"
+          className="min-h-11 min-w-11 items-end justify-center web:cursor-pointer"
+          onPress={() => router.navigate("/notification")}
         >
-          <Text className="font-PlusJakartaSans-Regular text-[10px] text-[#454545] underline">
+          <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray underline">
             See all
           </Text>
-        </Pressable>
+        </ScalePressable>
       </View>
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Upcoming alert for ${alert.title}`}
-        onPress={onPress}
-        className="h-[86px] flex-row items-center justify-between rounded-lg border border-[#FFEBBF] bg-[#FFF7EB] px-2 py-3"
-      >
-        <View className="mr-2 flex-1 flex-row items-center">
-          <View className="h-[50px] w-[50px] items-center justify-center rounded-md bg-[#FFEBBF]">
-            <UpcomingProductIcon />
-          </View>
-
-          <View className="ml-1 flex-1">
-            <View className="self-start rounded bg-[#FFE3BC] px-2 py-1">
-              <Text className="font-PlusJakartaSans-Regular text-[8px] text-[#AE6600]">
-                {alert.category}
-              </Text>
-            </View>
-
-            <Text
-              numberOfLines={1}
-              className="mt-1 font-PlusJakartaSans-medium-500 text-xs text-primaryBlack"
-            >
-              {alert.title}
-            </Text>
-
-            <Text
-              numberOfLines={1}
-              className="mt-1 font-PlusJakartaSans-Regular text-[8px] text-[#888888]"
-            >
-              Shop Name: {alert.shopName}
-            </Text>
-          </View>
-        </View>
-
-        <View className="w-[98px] flex-row">
-          {alert.countdown.map((item, index) => (
-            <View
-              key={item.label}
-              className={`flex-1 items-center rounded border border-inputFieldBorder bg-white px-1 py-1.5 ${
-                index < alert.countdown.length - 1 ? "mr-1" : ""
-              }`}
-            >
-              <Text className="font-PlusJakartaSans-medium-500 text-[10px] text-primaryBlack">
-                {item.value}
-              </Text>
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.75}
-                className="font-PlusJakartaSans-Regular text-[6px] text-[#6D6D6D]"
-              >
-                {item.label}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </Pressable>
+      {nearest ? (
+        <ScalePressable
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${nearest.title} details`}
+          onPress={() =>
+            router.push({
+              pathname: NOTIFICATION_DETAIL_ROUTES[nearest.source],
+              params: { id: nearest.parentId },
+            })
+          }
+        >
+          <UpcomingAlertSection
+            title=""
+            alertType={nearest.source}
+            categoryLabel={
+              NOTIFICATION_GROUPS.find((group) => group.key === nearest.source)!
+                .label
+            }
+            emptyMessage="No upcoming reminders."
+            alerts={[
+              {
+                id: nearest.id,
+                title: nearest.title,
+                subtitle: nearest.message,
+                scheduledAt: nearest.scheduledAt!,
+              },
+            ]}
+          />
+        </ScalePressable>
+      ) : (
+        <TransactionEmptyState message="You don't have any upcoming reminders." />
+      )}
     </View>
   );
 };

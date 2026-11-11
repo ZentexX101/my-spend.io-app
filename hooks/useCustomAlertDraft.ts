@@ -140,8 +140,19 @@ export function useCustomAlertDraft(
     updateRow(id, "message", message);
   };
 
-  const validate = () => {
+  const validate = (unchangedDraft?: CustomAlertDraft) => {
     const next = validateCustomAlertDraft(draft);
+    // Historical saved reminders may stay unchanged during reminder-only editing.
+    if (unchangedDraft) {
+      for (const row of draft.rows) {
+        if (
+          unchangedDraft.rows.some(
+            (original) => JSON.stringify(original) === JSON.stringify(row),
+          )
+        )
+          delete next.byId[row.id];
+      }
+    }
     setErrors(next);
 
     if (hasCustomAlertErrors(next)) {

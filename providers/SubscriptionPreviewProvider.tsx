@@ -3,6 +3,7 @@ import type {
   SubscriptionEntry,
   SubscriptionSubmission,
 } from "@/types/Subscription";
+import { applyReminderChange, type ReminderChange } from "@/utils/reminder";
 import {
   assertValidSubscription,
   createSubscriptionSnapshot,
@@ -21,6 +22,7 @@ interface SubscriptionPreviewValue {
   addSubscription: (input: SubscriptionSubmission) => string;
   updateSubscription: (id: string, input: SubscriptionSubmission) => void;
   deleteSubscription: (id: string) => void;
+  changeReminder: (id: string, change: ReminderChange) => void;
 }
 export const SubscriptionPreviewContext = createContext<
   SubscriptionPreviewValue | undefined
@@ -32,6 +34,18 @@ export function SubscriptionPreviewProvider({
 }) {
   const [entries, setEntries] = useState<SubscriptionEntry[]>([]);
   const nextId = useRef(1);
+  const changeReminder = useCallback(
+    (id: string, change: ReminderChange) => {
+      const original = entries.find((entry) => entry.id === id);
+      if (!original)
+        throw new Error("This Subscription is no longer available.");
+      const alert = applyReminderChange(original.alert, change);
+      setEntries((current) =>
+        current.map((entry) => (entry.id === id ? { ...entry, alert } : entry)),
+      );
+    },
+    [entries],
+  );
   const addSubscription = useCallback((input: SubscriptionSubmission) => {
     assertValidSubscription(input);
     const id = `subscription-preview-${nextId.current++}`;
@@ -63,8 +77,15 @@ export function SubscriptionPreviewProvider({
       addSubscription,
       updateSubscription,
       deleteSubscription,
+      changeReminder,
     }),
-    [entries, addSubscription, updateSubscription, deleteSubscription],
+    [
+      entries,
+      addSubscription,
+      updateSubscription,
+      deleteSubscription,
+      changeReminder,
+    ],
   );
   return (
     <SubscriptionPreviewContext.Provider value={value}>

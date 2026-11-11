@@ -34,6 +34,7 @@ interface CustomAlertFormProps {
   controller: ReturnType<typeof useCustomAlertDraft>;
   messageTemplates?: { id: string; name: string }[];
   showCardField?: boolean;
+  allowAdd?: boolean;
 }
 
 type ActivePicker =
@@ -82,6 +83,7 @@ export default function CustomAlertForm({
   controller,
   messageTemplates,
   showCardField = true,
+  allowAdd = true,
 }: CustomAlertFormProps) {
   const {
     draft,
@@ -528,21 +530,23 @@ export default function CustomAlertForm({
             </View>
           </View>
         ))}
-        <ScalePressable
-          accessibilityRole="button"
-          onPress={() => {
-            Keyboard.dismiss();
-            cardFocused.current = false;
-            focusedMessageId.current = null;
-            scrollToAdded.current = true;
-            addAlert();
-          }}
-          className="min-h-11 items-end justify-center web:cursor-pointer"
-        >
-          <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack underline">
-            Add New Alert
-          </Text>
-        </ScalePressable>
+        {allowAdd && (
+          <ScalePressable
+            accessibilityRole="button"
+            onPress={() => {
+              Keyboard.dismiss();
+              cardFocused.current = false;
+              focusedMessageId.current = null;
+              scrollToAdded.current = true;
+              addAlert();
+            }}
+            className="min-h-11 items-end justify-center web:cursor-pointer"
+          >
+            <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack underline">
+              Add New Alert
+            </Text>
+          </ScalePressable>
+        )}
         <View style={{ height: extraSpace }} />
       </ScrollView>
       {isPositioning && (
