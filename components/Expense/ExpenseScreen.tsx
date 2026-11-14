@@ -60,7 +60,8 @@ export default function ExpenseScreen() {
 
         return entry.alert.custom.rows.flatMap((row) => {
           const scheduledAt = getAlertRowTimestamp(row);
-          if (scheduledAt === null || (!row.call && !row.sms)) return [];
+          if (scheduledAt === null || (!row.call && !row.sms && !row.email))
+            return [];
 
           return [
             {

@@ -35,6 +35,9 @@ interface CustomAlertFormProps {
   messageTemplates?: { id: string; name: string }[];
   showCardField?: boolean;
   allowAdd?: boolean;
+  allowEmail?: boolean;
+  allowDeleteLast?: boolean;
+  emailOnly?: boolean;
 }
 
 type ActivePicker =
@@ -84,6 +87,9 @@ export default function CustomAlertForm({
   messageTemplates,
   showCardField = true,
   allowAdd = true,
+  allowEmail = false,
+  allowDeleteLast = false,
+  emailOnly = false,
 }: CustomAlertFormProps) {
   const {
     draft,
@@ -328,7 +334,7 @@ export default function CustomAlertForm({
 
   const currentRow = draft.rows.find((row) => row.id === activePicker?.id);
   const removeReminder = (id: string) => {
-    if (draft.rows.length <= 1) return;
+    if (!allowDeleteLast && draft.rows.length <= 1) return;
 
     closePicker();
     focusedMessageId.current = null;
@@ -444,21 +450,50 @@ export default function CustomAlertForm({
                 {index === 0 ? "Alert Manager" : `Alert Manager ${index + 1}`}
               </Text>
 
-              <View className="flex-row items-center">
-                <ChannelChoice
-                  label="Call"
-                  alertNumber={index + 1}
-                  checked={row.call}
-                  onPress={() => updateChannels(row.id, "call", !row.call)}
-                />
-                <ChannelChoice
-                  label="SMS"
-                  alertNumber={index + 1}
-                  checked={row.sms}
-                  onPress={() => updateChannels(row.id, "sms", !row.sms)}
-                />
+              <View className="flex-row flex-wrap items-center">
+                {emailOnly && (
+                  <Text className="px-1 font-PlusJakartaSans-medium-500 text-xs text-primaryBlack">
+                    Email
+                  </Text>
+                )}
+                {allowEmail && !emailOnly && (
+                  <ChannelChoice
+                    label="Email"
+                    alertNumber={index + 1}
+                    checked={Boolean(row.email)}
+                    onPress={() => updateChannels(row.id, "email", !row.email)}
+                  />
+                )}
+                {!emailOnly && (
+                  <View className="flex-row items-center">
+                    {allowEmail && (
+                      <Text
+                        accessible={false}
+                        accessibilityElementsHidden
+                        importantForAccessibility="no"
+                        pointerEvents="none"
+                        className="font-PlusJakartaSans-Regular text-primaryGray"
+                        style={{ marginHorizontal: 8, fontSize: 20, lineHeight: 24 }}
+                      >
+                        |
+                      </Text>
+                    )}
+                    <ChannelChoice
+                      label="Call"
+                      alertNumber={index + 1}
+                      checked={row.call}
+                      onPress={() => updateChannels(row.id, "call", !row.call)}
+                    />
+                    <ChannelChoice
+                      label="SMS"
+                      alertNumber={index + 1}
+                      checked={row.sms}
+                      onPress={() => updateChannels(row.id, "sms", !row.sms)}
+                    />
+                  </View>
+                )}
 
-                {draft.rows.length > 1 && (
+                {(allowDeleteLast || draft.rows.length > 1) && (
                   <IncomeIconButton
                     appearance="plain"
                     tone="danger"

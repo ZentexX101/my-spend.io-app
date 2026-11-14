@@ -8,6 +8,8 @@ export interface AlertRowDraft {
   message: string;
   call: boolean;
   sms: boolean;
+  // Managed rows can use Email OR Call/SMS. Optional for existing Add drafts.
+  email?: boolean;
 }
 
 export interface CustomAlertDraft {

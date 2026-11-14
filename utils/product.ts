@@ -180,5 +180,6 @@ export function getProductChannels(
   const channels: ("Call" | "SMS" | "Email")[] = [];
   if (entry.alert.custom.rows.some((row) => row.call)) channels.push("Call");
   if (entry.alert.custom.rows.some((row) => row.sms)) channels.push("SMS");
+  if (entry.alert.custom.rows.some((row) => row.email)) channels.push("Email");
   return channels;
 }

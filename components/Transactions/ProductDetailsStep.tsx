@@ -81,12 +81,12 @@ export default function ProductDetailsStep({
     }
 
     if (flow.step === "alert-selection") {
-      if (flow.alertKind !== "custom") {
+      if (flow.alertKind === null) {
         openReview();
         return;
       }
 
-      if (!PREVIEW_CAN_USE_CUSTOM_ALERTS) {
+      if (flow.alertKind === "custom" && !PREVIEW_CAN_USE_CUSTOM_ALERTS) {
         showInfo("Subscription selection will be connected later.", "Get Pro");
         return;
       }
@@ -98,7 +98,13 @@ export default function ProductDetailsStep({
       return;
     }
 
-    if (flow.customAlerts.validate()) openReview();
+    if (
+      (flow.alertKind === "email"
+        ? flow.emailAlerts
+        : flow.customAlerts
+      ).validate()
+    )
+      openReview();
   };
   const handleSkip = () => {
     if (busy) return;
@@ -142,9 +148,17 @@ export default function ProductDetailsStep({
 
         {flow.step === "alert-config" && (
           <CustomAlertForm
-            controller={flow.customAlerts}
+            key={flow.alertKind}
+            controller={
+              flow.alertKind === "email" ? flow.emailAlerts : flow.customAlerts
+            }
+            emailOnly={flow.alertKind === "email"}
+            allowEmail={flow.alertKind === "custom"}
             messageTemplates={PRODUCT_ALERT_MESSAGE_TEMPLATES}
-            showCardField={isProductCardMethod(draft.paymentMethod)}
+            showCardField={
+              flow.alertKind === "custom" &&
+              isProductCardMethod(draft.paymentMethod)
+            }
           />
         )}
       </Animated.View>

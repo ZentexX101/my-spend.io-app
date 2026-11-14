@@ -85,7 +85,7 @@ export default function SubscriptionDetailsStep({
         showUpgrade();
         return;
       }
-      if (target === "custom-config") {
+      if (target === "custom-config" || target === "email-config") {
         // The main form owns the only card reference; don't create a second editable copy.
         flow.customAlerts.updateCard(
           draft.paymentMethod === "Credit Card" ? draft.cardLastDigits : "",
@@ -95,7 +95,13 @@ export default function SubscriptionDetailsStep({
       } else openReview();
       return;
     }
-    if (flow.customAlerts.validate()) openReview();
+    if (
+      (flow.alertKind === "email"
+        ? flow.emailAlerts
+        : flow.customAlerts
+      ).validate()
+    )
+      openReview();
   };
 
   return (
@@ -121,7 +127,12 @@ export default function SubscriptionDetailsStep({
         )}
         {flow.step === "alert-config" && isActive && (
           <CustomAlertForm
-            controller={flow.customAlerts}
+            key={flow.alertKind}
+            controller={
+              flow.alertKind === "email" ? flow.emailAlerts : flow.customAlerts
+            }
+            emailOnly={flow.alertKind === "email"}
+            allowEmail={flow.alertKind === "custom"}
             messageTemplates={SUBSCRIPTION_ALERT_MESSAGE_TEMPLATES}
             showCardField={false}
           />

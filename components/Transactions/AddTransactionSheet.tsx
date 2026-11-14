@@ -17,6 +17,7 @@ import { ExpenseDetailsForm } from "@/components/Transactions/ExpenseDetailsForm
 import IncomeDetailsForm from "@/components/Transactions/IncomeDetailsForm";
 import AlertMethodSelection from "@/components/Transactions/AlertMethodSelection";
 import CustomAlertForm from "@/components/Transactions/CustomAlertForm";
+import { buildAddReminderSetup } from "@/utils/reminder";
 import { TransactionTypeTabs } from "@/components/Transactions/TransactionTypeTabs";
 import ScalePressable from "@/components/ui/ScalePressable";
 import { useCustomAlertDraft } from "@/hooks/useCustomAlertDraft";
@@ -110,6 +111,7 @@ export const AddTransactionSheet = ({
   const [expenseValidationAttempt, setExpenseValidationAttempt] = useState(0);
   const [alertKind, setAlertKind] = useState<AlertDeliveryKind | null>(null);
   const customAlerts = useCustomAlertDraft();
+  const emailAlerts = useCustomAlertDraft(undefined, undefined, false, "email");
 
   const isAlertSelection =
     selectedType === "expense" && expenseStep === "alert-selection";
@@ -159,8 +161,14 @@ export const AddTransactionSheet = ({
 
   const handleNext = () => {
     if (isAlertConfig) {
-      if (customAlerts.validate()) {
-        openExpenseReview({ kind: "custom", custom: customAlerts.draft });
+      if ((alertKind === "email" ? emailAlerts : customAlerts).validate()) {
+        openExpenseReview(
+          buildAddReminderSetup(
+            alertKind,
+            customAlerts.draft,
+            emailAlerts.draft,
+          ),
+        );
       }
       return;
     }
@@ -184,12 +192,11 @@ export const AddTransactionSheet = ({
         return;
       }
 
-      if (target === "custom-config") {
+      if (target === "custom-config" || target === "email-config") {
         onChangeExpenseStep("alert-config");
         return;
       }
 
-      openExpenseReview({ kind: "email" });
       return;
     }
 
@@ -352,7 +359,13 @@ export const AddTransactionSheet = ({
               }
             />
           ) : (
-            <CustomAlertForm controller={customAlerts} />
+            <CustomAlertForm
+              key={alertKind}
+              controller={alertKind === "email" ? emailAlerts : customAlerts}
+              emailOnly={alertKind === "email"}
+              allowEmail={alertKind === "custom"}
+              showCardField={alertKind === "custom"}
+            />
           )}
         </View>
 

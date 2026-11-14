@@ -142,6 +142,7 @@ export function getSubscriptionChannels(
   const result: ("Call" | "SMS" | "Email")[] = [];
   if (entry.alert.custom.rows.some((row) => row.call)) result.push("Call");
   if (entry.alert.custom.rows.some((row) => row.sms)) result.push("SMS");
+  if (entry.alert.custom.rows.some((row) => row.email)) result.push("Email");
   return result;
 }
 

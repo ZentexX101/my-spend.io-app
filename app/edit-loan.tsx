@@ -1,4 +1,4 @@
-// Resolves the selected session Loan; Set Alert reuses this editor's alert substep.
+// Resolves the saved Loan; reminders use the independent shared manager.
 import CommonButton from "@/components/CommonButton";
 import EditLoanSheet from "@/components/Loan/EditLoanSheet";
 import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
@@ -8,9 +8,8 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function EditLoanRoute() {
-  const { id, alerts } = useLocalSearchParams<{
+  const { id } = useLocalSearchParams<{
     id?: string | string[];
-    alerts?: string | string[];
   }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -35,14 +34,5 @@ export default function EditLoanRoute() {
         <CommonButton buttonText="Back to Loans" onPressFunc={close} />
       </View>
     );
-  return (
-    <EditLoanSheet
-      key={entry.id}
-      entry={entry}
-      initiallyEditAlerts={
-        (Array.isArray(alerts) ? alerts[0] : alerts) === "true"
-      }
-      onClose={close}
-    />
-  );
+  return <EditLoanSheet key={entry.id} entry={entry} onClose={close} />;
 }

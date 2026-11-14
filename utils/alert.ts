@@ -73,8 +73,11 @@ export function validateCustomAlertDraft(
   for (const row of draft.rows) {
     const rowErrors: AlertRowErrors = {};
 
-    if (!row.call && !row.sms) {
-      rowErrors.channels = "Choose Call, SMS, or both for this alert.";
+    if (
+      (!row.call && !row.sms && !row.email) ||
+      (row.email && (row.call || row.sms))
+    ) {
+      rowErrors.channels = "Choose Email or Call/SMS for this alert.";
     }
 
     const date = parseDateOnly(row.date);

@@ -1,3 +1,4 @@
+import { buildAddReminderSetup } from "@/utils/reminder";
 // Owns transaction drafts, reviews and session saving.
 // A single keyboard-aware container controls the sheet's available space.
 import { AddTransactionSheet } from "@/components/Transactions/AddTransactionSheet";
@@ -288,7 +289,14 @@ export default function AddTransactionModal() {
       });
       return;
     }
-    if (loanReviewKind === "custom" && !loanFlow.customAlerts.validate()) {
+    if (
+      loanReviewKind !== null &&
+      !(
+        loanReviewKind === "email"
+          ? loanFlow.emailAlerts
+          : loanFlow.customAlerts
+      ).validate()
+    ) {
       loanFlow.setStep("alert-config");
       setIsReviewOpen(false);
       return;
@@ -296,12 +304,11 @@ export default function AddTransactionModal() {
     try {
       submittedLoanId.current = addLoan({
         draft: loanDraft,
-        alert: {
-          kind: loanReviewKind,
-          ...(loanReviewKind === "custom"
-            ? { custom: loanFlow.customAlerts.draft }
-            : {}),
-        },
+        alert: buildAddReminderSetup(
+          loanReviewKind,
+          loanFlow.customAlerts.draft,
+          loanFlow.emailAlerts.draft,
+        ),
       });
     } catch (error) {
       showAlert({
@@ -343,8 +350,12 @@ export default function AddTransactionModal() {
       return;
     }
     if (
-      subscriptionReviewKind === "custom" &&
-      !subscriptionFlow.customAlerts.validate()
+      subscriptionReviewKind !== null &&
+      !(
+        subscriptionReviewKind === "email"
+          ? subscriptionFlow.emailAlerts
+          : subscriptionFlow.customAlerts
+      ).validate()
     ) {
       subscriptionFlow.setStep("alert-config");
       setIsReviewOpen(false);
@@ -353,12 +364,11 @@ export default function AddTransactionModal() {
     try {
       submittedSubscriptionId.current = addSubscription({
         draft: subscriptionDraft,
-        alert: {
-          kind: subscriptionReviewKind,
-          ...(subscriptionReviewKind === "custom"
-            ? { custom: subscriptionFlow.customAlerts.draft }
-            : {}),
-        },
+        alert: buildAddReminderSetup(
+          subscriptionReviewKind,
+          subscriptionFlow.customAlerts.draft,
+          subscriptionFlow.emailAlerts.draft,
+        ),
       });
     } catch (error) {
       showAlert({
@@ -427,7 +437,19 @@ export default function AddTransactionModal() {
       return;
     }
 
-    submittedExpenseId.current = addExpense(expenseDraft, expenseAlert);
+    try {
+      submittedExpenseId.current = addExpense(expenseDraft, expenseAlert);
+    } catch (error) {
+      showAlert({
+        type: "error",
+        title: "Unable to save Expense",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Please review your reminders and retry.",
+      });
+      return;
+    }
     setExpenseSubmitted(true);
 
     showAlert({
@@ -461,8 +483,12 @@ export default function AddTransactionModal() {
     }
 
     if (
-      productReviewKind === "custom" &&
-      !productFlow.customAlerts.validate()
+      productReviewKind !== null &&
+      !(
+        productReviewKind === "email"
+          ? productFlow.emailAlerts
+          : productFlow.customAlerts
+      ).validate()
     ) {
       productFlow.setStep("alert-config");
       setIsReviewOpen(false);
@@ -473,12 +499,11 @@ export default function AddTransactionModal() {
       submittedProductId.current = addProduct({
         draft: productDraft,
         documents: productFlow.documents,
-        alert: {
-          kind: productReviewKind,
-          ...(productReviewKind === "custom"
-            ? { custom: productFlow.customAlerts.draft }
-            : {}),
-        },
+        alert: buildAddReminderSetup(
+          productReviewKind,
+          productFlow.customAlerts.draft,
+          productFlow.emailAlerts.draft,
+        ),
       });
     } catch (error) {
       showAlert({
@@ -597,12 +622,11 @@ export default function AddTransactionModal() {
             <LoanReview
               input={{
                 draft: loanDraft,
-                alert: {
-                  kind: loanReviewKind,
-                  ...(loanReviewKind === "custom"
-                    ? { custom: loanFlow.customAlerts.draft }
-                    : {}),
-                },
+                alert: buildAddReminderSetup(
+                  loanReviewKind,
+                  loanFlow.customAlerts.draft,
+                  loanFlow.emailAlerts.draft,
+                ),
               }}
               submitted={loanSubmitted}
               onBack={returnToForm}
@@ -614,12 +638,11 @@ export default function AddTransactionModal() {
             <SubscriptionReview
               input={{
                 draft: subscriptionDraft,
-                alert: {
-                  kind: subscriptionReviewKind,
-                  ...(subscriptionReviewKind === "custom"
-                    ? { custom: subscriptionFlow.customAlerts.draft }
-                    : {}),
-                },
+                alert: buildAddReminderSetup(
+                  subscriptionReviewKind,
+                  subscriptionFlow.customAlerts.draft,
+                  subscriptionFlow.emailAlerts.draft,
+                ),
               }}
               submitted={subscriptionSubmitted}
               onBack={returnToForm}

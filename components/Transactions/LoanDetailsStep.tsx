@@ -55,11 +55,17 @@ export default function LoanDetailsStep({
         PREVIEW_CAN_USE_CUSTOM_ALERTS,
       );
       if (target === "upgrade") upgrade();
-      else if (target === "custom-config") {
+      else if (target === "custom-config" || target === "email-config") {
         Keyboard.dismiss();
         flow.setStep("alert-config");
       } else openReview();
-    } else if (flow.customAlerts.validate()) openReview();
+    } else if (
+      (flow.alertKind === "email"
+        ? flow.emailAlerts
+        : flow.customAlerts
+      ).validate()
+    )
+      openReview();
   };
 
   // Details owns its existing validated Next/footer; do not nest a second scroll body.
@@ -86,7 +92,13 @@ export default function LoanDetailsStep({
           />
         ) : isActive ? (
           <CustomAlertForm
-            controller={flow.customAlerts}
+            key={flow.alertKind}
+            controller={
+              flow.alertKind === "email" ? flow.emailAlerts : flow.customAlerts
+            }
+            emailOnly={flow.alertKind === "email"}
+            allowEmail={flow.alertKind === "custom"}
+            showCardField={flow.alertKind === "custom"}
             messageTemplates={LOAN_ALERT_MESSAGE_TEMPLATES}
           />
         ) : null}

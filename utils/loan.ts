@@ -109,6 +109,8 @@ export function getLoanAlertLabel(alert: LoanAlertSetup): string {
   if (alert.kind === "email") return "Default Alert";
   if (alert.kind !== "custom") return "No alert selected";
   const rows = alert.custom?.rows ?? [];
+  if (rows.some((row) => row.email))
+    return `Alerts (${getLoanChannels(alert).join(" & ")})`;
   const call = rows.some((row) => row.call);
   const sms = rows.some((row) => row.sms);
   return call && sms
@@ -154,6 +156,7 @@ export function getLoanChannels(
   const channels: ("Call" | "SMS" | "Email")[] = [];
   if (alert.custom.rows.some((row) => row.call)) channels.push("Call");
   if (alert.custom.rows.some((row) => row.sms)) channels.push("SMS");
+  if (alert.custom.rows.some((row) => row.email)) channels.push("Email");
   return channels;
 }
 

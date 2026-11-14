@@ -21,5 +21,19 @@ export function useSubscriptionFlow(initial?: SubscriptionAlertSetup) {
   const goBack = () =>
     setStep((current) => SUBSCRIPTION_PREVIOUS_STEP[current]);
 
-  return { step, setStep, alertKind, setAlertKind, customAlerts, goBack };
+  const emailAlerts = useCustomAlertDraft(
+    DEFAULT_SUBSCRIPTION_ALERT_MESSAGE,
+    undefined,
+    false,
+    "email",
+  );
+  return {
+    step,
+    setStep,
+    alertKind,
+    setAlertKind,
+    customAlerts,
+    emailAlerts,
+    goBack,
+  };
 }

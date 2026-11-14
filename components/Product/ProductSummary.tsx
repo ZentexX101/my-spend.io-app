@@ -1,6 +1,7 @@
 // Shares the same warranty field presentation between Review and saved Details.
 import type { AlertDeliveryKind } from "@/types/Alert";
 import type { ProductDraft } from "@/types/Product";
+import { getReminderChannels, type ReminderSetup } from "@/utils/reminder";
 import { parseDateOnly } from "@/utils/date";
 import { formatIncomeAmount } from "@/utils/income";
 import { isProductCardMethod } from "@/utils/validators/productValidator";
@@ -20,11 +21,13 @@ export default function ProductSummary({
   title = "Warranty Review",
   draft,
   alertKind,
+  alert,
   compact = false,
 }: {
   title?: string;
   draft: ProductDraft;
   alertKind: AlertDeliveryKind | null;
+  alert?: ReminderSetup;
   compact?: boolean;
 }) {
   const rows = [
@@ -53,7 +56,9 @@ export default function ProductSummary({
       label: "Alert Manager:",
       value:
         alertKind === "custom"
-          ? "Custom Alert"
+          ? alert
+            ? `Alerts (${getReminderChannels(alert).join(" & ")})`
+            : "Custom Alert"
           : alertKind === "email"
             ? "Default Alert"
             : "No alert selected",

@@ -161,13 +161,14 @@ export function collectNotificationEntries(
           seen.has(row.id) ||
           scheduledAt === null ||
           !row.message.trim() ||
-          (!row.call && !row.sms)
+          (!row.call && !row.sms && !row.email)
         )
           continue;
         seen.add(row.id);
         const channels: NotificationChannel[] = [];
         if (row.call) channels.push("Call");
         if (row.sms) channels.push("SMS");
+        if (row.email) channels.push("Email");
         entries.push({
           ...identity,
           id: JSON.stringify([

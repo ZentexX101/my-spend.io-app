@@ -21,7 +21,11 @@ import {
 interface ProductPreviewValue {
   entries: ProductEntry[];
   addProduct: (input: ProductSubmission) => string;
-  updateProduct: (id: string, input: ProductSubmission) => void;
+  updateProduct: (
+    id: string,
+    input: ProductSubmission,
+    preserveReminders?: boolean,
+  ) => void;
   deleteProduct: (id: string) => void;
   changeReminder: (id: string, change: ReminderChange) => void;
 }
@@ -83,9 +87,10 @@ export function ProductPreviewProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const updateProduct = useCallback(
-    (id: string, input: ProductSubmission) => {
+    (id: string, input: ProductSubmission, preserveReminders = false) => {
       const original = entries.find((entry) => entry.id === id);
       if (!original) throw new Error("This Product is no longer available.");
+      if (preserveReminders) input = { ...input, alert: original.alert };
       if (
         Object.keys(
           validateProductDraft(input.draft, { allowExpiredWarranty: true }),

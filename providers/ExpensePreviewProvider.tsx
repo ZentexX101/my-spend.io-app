@@ -51,6 +51,17 @@ export function ExpensePreviewProvider({ children }: { children: ReactNode }) {
   );
   const addExpense = useCallback(
     (draft: ExpenseDraft, alert: ExpenseAlertSetup) => {
+      // Revalidate timed reminders on Submit, even after time spent on Review.
+      if (alert.kind === "custom") {
+        alert = applyReminderChange(
+          { kind: null },
+          {
+            type: "setup",
+            expected: { kind: null },
+            setup: alert,
+          },
+        );
+      }
       if (
         !canManageTransactionAlerts("expense", draft.paymentMethod) &&
         alert.kind !== null

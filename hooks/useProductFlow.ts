@@ -47,6 +47,12 @@ export function useProductFlow(
     DEFAULT_WARRANTY_ALERT_MESSAGE,
     initial?.alert.custom,
   );
+  const emailAlerts = useCustomAlertDraft(
+    DEFAULT_WARRANTY_ALERT_MESSAGE,
+    undefined,
+    false,
+    "email",
+  );
 
   useEffect(() => {
     mountedRef.current = true;
@@ -132,5 +138,6 @@ export function useProductFlow(
     removeDocument,
     goBack,
     customAlerts,
+    emailAlerts,
   };
 }

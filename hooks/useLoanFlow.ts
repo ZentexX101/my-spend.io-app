@@ -19,5 +19,19 @@ export function useLoanFlow(
     initial?.custom,
   );
   const goBack = () => setStep((current) => LOAN_PREVIOUS_STEP[current]);
-  return { step, setStep, alertKind, setAlertKind, customAlerts, goBack };
+  const emailAlerts = useCustomAlertDraft(
+    DEFAULT_LOAN_ALERT_MESSAGE,
+    undefined,
+    false,
+    "email",
+  );
+  return {
+    step,
+    setStep,
+    alertKind,
+    setAlertKind,
+    customAlerts,
+    emailAlerts,
+    goBack,
+  };
 }

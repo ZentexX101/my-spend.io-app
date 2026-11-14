@@ -50,6 +50,110 @@ const loanHelpers = loadSource("utils/loan.ts");
 const notificationHelpers = loadSource("utils/notification.ts");
 const reminderHelpers = loadSource("utils/reminder.ts");
 
+test("Managed Email and Call/SMS rows survive normalization, filters, CSV and nearest reminder lookup", () => {
+  const sources = notificationFixtures();
+  const owner = sources.expenses[0];
+  const row = owner.alert.custom.rows[0];
+  owner.alert = reminderHelpers.applyReminderChange(
+    owner.alert,
+    {
+      type: "row",
+      expected: row,
+      row: { ...row, email: true, call: false, sms: false },
+    },
+    new Date(2026, 10, 14),
+  );
+  const entries = notificationHelpers
+    .collectNotificationEntries(sources)
+    .filter((entry) => entry.source === "expense");
+  assert.equal(entries.length, 2);
+  const email = entries.find((entry) => entry.channels.includes("Email"));
+  assert.equal(email.rowId, row.id);
+  assert.equal(email.defaultSchedule, false);
+  assert.ok(email.scheduledAt);
+  assert.equal(
+    notificationHelpers.getNextNotification(entries, new Date(2026, 10, 14).getTime()).id,
+    email.id,
+  );
+  assert.deepEqual(reminderHelpers.getReminderChannels(owner.alert), [
+    "SMS",
+    "Email",
+  ]);
+  const filtered = notificationHelpers.filterNotificationEntries(entries, {
+    startDate: "2026-12-10",
+    endDate: "2026-12-10",
+    categories: ["expense"],
+    method: "Email",
+  });
+  assert.equal(filtered.length, 1);
+  assert.equal(filtered[0].id, email.id);
+  assert.match(notificationHelpers.notificationEntriesToCsv(filtered), /Email/);
+  assert.equal(notificationHelpers.getNotificationStats(entries).total, 2);
+});
+
+test("Managed Email rows reject mixed channels, missing methods and past changed schedules", () => {
+  const { validateCustomAlertDraft, hasCustomAlertErrors } =
+    loadSource("utils/alert.ts");
+  const row = notificationFixtures().expenses[0].alert.custom.rows[0];
+  const validate = (overrides) =>
+    validateCustomAlertDraft(
+      {
+        cardLastDigits: "",
+        rows: [{ ...row, call: false, sms: false, email: true, ...overrides }],
+      },
+      new Date(2026, 10, 14),
+    );
+  assert.equal(hasCustomAlertErrors(validate({})), false);
+  assert.ok(validate({ call: true }).byId[row.id].channels);
+  assert.ok(validate({ sms: true }).byId[row.id].channels);
+  assert.ok(validate({ email: false }).byId[row.id].channels);
+  assert.ok(validate({ date: "2026-11-01" }).byId[row.id].date);
+});
+
+test("Changing one Email reminder preserves sibling IDs and deleting the last retains its owner", () => {
+  const original = notificationFixtures().expenses[0].alert;
+  original.custom.rows[0] = {
+    ...original.custom.rows[0],
+    email: true,
+    call: false,
+    sms: false,
+  };
+  const before = JSON.stringify(original);
+  const expected = original.custom.rows[0];
+  const updated = reminderHelpers.applyReminderChange(
+    original,
+    {
+      type: "row",
+      expected,
+      row: { ...expected, message: "Email changed" },
+    },
+    new Date(2026, 10, 14),
+  );
+  assert.deepEqual(updated.custom.rows[1], original.custom.rows[1]);
+  assert.equal(JSON.stringify(original), before);
+  assert.throws(
+    () =>
+      reminderHelpers.applyReminderChange(updated, {
+        type: "row",
+        expected,
+        row: { ...expected, message: "Stale edit" },
+      }),
+    /changed/,
+  );
+  const remaining = reminderHelpers.applyReminderChange(updated, {
+    type: "delete",
+    rowId: expected.id,
+  });
+  assert.equal(remaining.custom.rows.length, 1);
+  assert.deepEqual(
+    reminderHelpers.applyReminderChange(remaining, {
+      type: "delete",
+      rowId: remaining.custom.rows[0].id,
+    }),
+    { kind: null },
+  );
+});
+
 test("Log channel badges ignore skipped drafts and deduplicate active channels", () => {
   const custom = notificationFixtures().expenses[0].alert;
   assert.deepEqual(reminderHelpers.getReminderChannels(), []);

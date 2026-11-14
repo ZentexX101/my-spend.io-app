@@ -1,14 +1,13 @@
-// Edits a private reminder draft using the existing keyboard-safe alert form/pickers.
+// Shared row-based manager; Update saves reminders independently of transaction edits.
 import CommonButton from "@/components/CommonButton";
 import IncomePageHeader from "@/components/Income/IncomePageHeader";
-import AlertMethodSelection from "@/components/Transactions/AlertMethodSelection";
 import CustomAlertForm from "@/components/Transactions/CustomAlertForm";
-import ScalePressable from "@/components/ui/ScalePressable";
 import { useCustomAlertDraft } from "@/hooks/useCustomAlertDraft";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
-import type { AlertDeliveryKind, CustomAlertDraft } from "@/types/Alert";
+import type { CustomAlertDraft } from "@/types/Alert";
 import type { ReminderChange, ReminderSetup } from "@/utils/reminder";
 import type { NotificationSource } from "@/types/Notification";
+import { createAlertRow } from "@/utils/alert";
 import {
   DEFAULT_CARD_ALERT_MESSAGE,
   DEFAULT_WARRANTY_ALERT_MESSAGE,
@@ -19,7 +18,7 @@ import {
   LOAN_ALERT_MESSAGE_TEMPLATES,
   SUBSCRIPTION_ALERT_MESSAGE_TEMPLATES,
 } from "@/utils/constants/alert";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Keyboard, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,7 +30,7 @@ export default function EditNotificationScreen({
   rowId,
   onSave,
   onClose,
-  saveLabel = "Save Changes",
+  saveLabel = "Update",
 }: {
   title: string;
   source: NotificationSource;
@@ -42,19 +41,7 @@ export default function EditNotificationScreen({
   saveLabel?: string;
 }) {
   const insets = useSafeAreaInsets();
-  // Freeze the starting snapshot: live parent changes must not silently reseed edits.
   const baseline = useRef(original).current;
-  const selectedRow =
-    baseline.kind === "custom"
-      ? baseline.custom?.rows.find((row) => row.id === rowId)
-      : undefined;
-  const initialDraft: CustomAlertDraft | undefined =
-    baseline.kind === "custom" && baseline.custom
-      ? {
-          ...baseline.custom,
-          rows: selectedRow ? [selectedRow] : baseline.custom.rows,
-        }
-      : undefined;
   const defaults = {
     expense: DEFAULT_CARD_ALERT_MESSAGE,
     product: DEFAULT_WARRANTY_ALERT_MESSAGE,
@@ -67,8 +54,38 @@ export default function EditNotificationScreen({
     loan: LOAN_ALERT_MESSAGE_TEMPLATES,
     subscription: SUBSCRIPTION_ALERT_MESSAGE_TEMPLATES,
   };
-  const controller = useCustomAlertDraft(defaults[source], initialDraft);
-  const [kind, setKind] = useState<AlertDeliveryKind | null>(baseline.kind);
+  const selectedRow =
+    baseline.kind === "custom"
+      ? baseline.custom?.rows.find((row) => row.id === rowId)
+      : undefined;
+  // Legacy undated Email gets a proposed time; opening/cancelling never saves it.
+  const initialDraft = useRef<CustomAlertDraft>(
+    baseline.kind === "custom" && baseline.custom
+      ? {
+          ...baseline.custom,
+          rows: selectedRow ? [selectedRow] : baseline.custom.rows,
+        }
+      : {
+          cardLastDigits: "",
+          rows:
+            baseline.kind === "email"
+              ? [
+                  {
+                    ...createAlertRow("default-email"),
+                    message: defaults[source],
+                    call: false,
+                    sms: false,
+                    email: true,
+                  },
+                ]
+              : [],
+        },
+  ).current;
+  const controller = useCustomAlertDraft(
+    defaults[source],
+    initialDraft,
+    !selectedRow,
+  );
   const { showError } = useAlertDialog();
   const saving = useRef(false);
   const close = () => {
@@ -77,7 +94,9 @@ export default function EditNotificationScreen({
   };
   const save = () => {
     if (saving.current) return;
-    if (kind === "custom" && !controller.validate(initialDraft)) return;
+    const savedDraft = baseline.kind === "custom" ? initialDraft : undefined;
+    if (controller.draft.rows.length && !controller.validate(savedDraft))
+      return;
     try {
       saving.current = true;
       if (selectedRow)
@@ -89,10 +108,9 @@ export default function EditNotificationScreen({
       else
         onSave({
           type: "setup",
-          setup: {
-            kind,
-            ...(kind === "custom" ? { custom: controller.draft } : {}),
-          },
+          setup: controller.draft.rows.length
+            ? { kind: "custom", custom: controller.draft }
+            : { kind: null },
           expected: baseline,
         });
       close();
@@ -101,22 +119,20 @@ export default function EditNotificationScreen({
       showError(
         error instanceof Error
           ? error.message
-          : "Unable to save. Your draft has been kept.",
-        "Unable to update reminder",
+          : "Please retry. Your draft has been kept.",
+        "Unable to update reminders",
       );
     }
   };
-
   return (
     <KeyboardAvoidingView
       behavior="height"
+      className="flex-1 bg-white"
       style={{
-        flex: 1,
         paddingTop: insets.top,
         paddingLeft: insets.left,
         paddingRight: insets.right,
       }}
-      className="bg-white"
     >
       <IncomePageHeader
         title={selectedRow ? "Edit Your Alert" : "Alert Manager"}
@@ -128,49 +144,19 @@ export default function EditNotificationScreen({
       >
         {title}
       </Text>
-      {!selectedRow && (
-        <View className="px-5 pb-3">
-          <AlertMethodSelection
-            embedded
-            selectedKind={kind}
-            canUseCustomAlerts
-            onSelect={(value) => {
-              Keyboard.dismiss();
-              setKind(value);
-            }}
-            onUpgrade={() => {}}
-          />
-          <ScalePressable
-            accessibilityRole="radio"
-            accessibilityState={{ checked: kind === null }}
-            onPress={() => {
-              Keyboard.dismiss();
-              setKind(null);
-            }}
-            className="min-h-11 justify-center web:cursor-pointer"
-          >
-            <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryGreen">
-              No alert
-            </Text>
-          </ScalePressable>
-        </View>
-      )}
-      {kind === "custom" ? (
-        <CustomAlertForm
-          controller={controller}
-          messageTemplates={templates[source]}
-          allowAdd={!selectedRow}
-          showCardField={!selectedRow}
-        />
-      ) : (
-        <View className="flex-1 px-5">
-          <Text className="font-PlusJakartaSans-Regular text-sm text-primaryGray">
-            {kind === "email"
-              ? "Default Email Alert. Delivery timing will come from the backend."
-              : "No reminder will be configured for this item."}
-          </Text>
-        </View>
-      )}
+      <Text className="px-5 pb-3 font-PlusJakartaSans-Regular text-xs text-primaryGray">
+        {baseline.kind === "email"
+          ? "Choose a date and time for your existing Email alert before updating."
+          : "Choose Email or Call/SMS for each reminder. Update saves alerts separately from transaction changes."}
+      </Text>
+      <CustomAlertForm
+        controller={controller}
+        messageTemplates={templates[source]}
+        allowEmail
+        allowAdd={!selectedRow}
+        allowDeleteLast={!selectedRow}
+        showCardField={!selectedRow}
+      />
       <View
         className="gap-2 px-5 pt-2"
         style={{ paddingBottom: Math.max(insets.bottom, 12) }}

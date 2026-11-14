@@ -11,8 +11,31 @@ import {
 } from "@/utils/alert";
 
 export interface ReminderSetup {
+  // "custom" retains the existing row-container name; rows may be Email or Call/SMS.
+  // This local representation is not a paid-plan entitlement or an API payload.
   kind: AlertDeliveryKind | null;
   custom?: CustomAlertDraft;
+}
+
+// Add keeps separate Email/Custom drafts; saved rows use the shared manager representation.
+// Skip never submits unfinished drafts. No schedule is invented by this snapshot helper.
+export function buildAddReminderSetup(
+  kind: AlertDeliveryKind | null,
+  custom: CustomAlertDraft,
+  email: CustomAlertDraft,
+): ReminderSetup {
+  if (kind === null) return { kind: null };
+  const selected = kind === "email" ? email : custom;
+  return {
+    kind: "custom",
+    custom: {
+      ...selected,
+      rows: selected.rows.map((row) => ({
+        ...row,
+        ...(kind === "email" ? { email: true, call: false, sms: false } : {}),
+      })),
+    },
+  };
 }
 
 // Display only saved, active channels, consistently across transaction logs.
@@ -27,6 +50,7 @@ export function getReminderChannels(
   const channels: ("Call" | "SMS" | "Email")[] = [];
   if (rows.some((row) => row.call)) channels.push("Call");
   if (rows.some((row) => row.sms)) channels.push("SMS");
+  if (rows.some((row) => row.email)) channels.push("Email");
   return channels;
 }
 export type ReminderChange =

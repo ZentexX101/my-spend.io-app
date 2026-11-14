@@ -32,7 +32,7 @@ interface ScheduleUpdateResult {
 interface LoanPreviewValue {
   entries: LoanEntry[];
   addLoan: (input: LoanSubmission) => string;
-  updateLoan: (id: string, input: LoanSubmission) => void;
+  updateLoan: (id: string, input: LoanSubmission, preserveReminders?: boolean) => void;
   deleteLoan: (id: string) => void;
   changeReminder: (id: string, change: ReminderChange) => void;
   schedulePreviews: Record<string, LoanSchedulePreviewRow[]>;
@@ -164,11 +164,12 @@ export function LoanPreviewProvider({ children }: { children: ReactNode }) {
   );
 
   const updateLoan = useCallback(
-    (id: string, input: LoanSubmission) => {
+    (id: string, input: LoanSubmission, preserveReminders = false) => {
       const current = loansRef.current;
       const original = current.find((entry) => entry.id === id);
       if (!original) throw new Error("This Loan is no longer available.");
 
+      if (preserveReminders) input = { ...input, alert: original.alert };
       const updated = applyLoanDraft(original, input);
       publishLoans(current.map((entry) => (entry.id === id ? updated : entry)));
     },

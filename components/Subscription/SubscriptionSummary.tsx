@@ -6,6 +6,7 @@ import type {
 import { BILLING_FREQUENCY_OPTIONS } from "@/utils/constants/subscription";
 import { parseDateOnly } from "@/utils/date";
 import { formatIncomeAmount } from "@/utils/income";
+import { getReminderChannels } from "@/utils/reminder";
 import { Text, View } from "react-native";
 const formatDate = (value: string) =>
   parseDateOnly(value)?.toLocaleDateString("en-GB", {
@@ -54,7 +55,7 @@ export default function SubscriptionSummary({
         alert.kind === "email"
           ? "Default Alert"
           : alert.kind === "custom"
-            ? "Custom Alert"
+            ? `Alerts (${getReminderChannels(alert).join(" & ")})`
             : "No alert selected",
     },
   ];

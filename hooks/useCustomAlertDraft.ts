@@ -13,11 +13,16 @@ import {
 } from "@/utils/alert";
 import { useRef, useState } from "react";
 
-type AlertTextField = Exclude<keyof AlertRowDraft, "id" | "call" | "sms">;
+type AlertTextField = Exclude<
+  keyof AlertRowDraft,
+  "id" | "call" | "sms" | "email"
+>;
 
 export function useCustomAlertDraft(
   defaultMessage = DEFAULT_CARD_ALERT_MESSAGE,
   initialDraft?: CustomAlertDraft,
+  allowEmpty = false,
+  defaultChannel: "call" | "email" = "call",
 ) {
   const [draft, setDraft] = useState(() => {
     if (initialDraft)
@@ -32,6 +37,9 @@ export function useCustomAlertDraft(
       rows: initial.rows.map((row) => ({
         ...row,
         message: defaultMessage,
+        ...(defaultChannel === "email"
+          ? { email: true, call: false, sms: false }
+          : {}),
       })),
     };
   });
@@ -42,6 +50,7 @@ export function useCustomAlertDraft(
     () => initialDraft?.rows.map((row) => row.id) ?? [],
   );
   const nextId = useRef(1);
+  const reservedIds = useRef(new Set(initialDraft?.rows.map((row) => row.id)));
 
   const clearRowError = (id: string, field: AlertTextField | "channels") => {
     setErrors((current) => {
@@ -63,13 +72,24 @@ export function useCustomAlertDraft(
 
   const updateChannels = (
     id: string,
-    channel: "call" | "sms",
+    channel: "call" | "sms" | "email",
     value: boolean,
   ) => {
     setDraft((current) => ({
       ...current,
       rows: current.rows.map((row) =>
-        row.id === id ? { ...row, [channel]: value } : row,
+        row.id === id
+          ? {
+              ...row,
+              [channel]: value,
+              ...(value && channel === "email"
+                ? { call: false, sms: false }
+                : {}),
+              ...(value && channel !== "email" && row.email
+                ? { email: false }
+                : {}),
+            }
+          : row,
       ),
     }));
     clearRowError(id, "channels");
@@ -88,11 +108,15 @@ export function useCustomAlertDraft(
   const addAlert = () => {
     do {
       nextId.current += 1;
-    } while (draft.rows.some((row) => row.id === `alert-${nextId.current}`));
+    } while (reservedIds.current.has(`alert-${nextId.current}`));
+    reservedIds.current.add(`alert-${nextId.current}`);
 
     const row = {
       ...createAlertRow(`alert-${nextId.current}`),
       message: defaultMessage,
+      ...(defaultChannel === "email"
+        ? { email: true, call: false, sms: false }
+        : {}),
     };
 
     setDraft((current) => ({
@@ -104,10 +128,10 @@ export function useCustomAlertDraft(
 
   const removeAlert = (id: string) => {
     // Retain one editable reminder; Skip bypasses optional alert setup.
-    if (draft.rows.length <= 1) return;
+    if (!allowEmpty && draft.rows.length <= 1) return;
 
     setDraft((current) =>
-      current.rows.length > 1
+      allowEmpty || current.rows.length > 1
         ? {
             ...current,
             rows: current.rows.filter((row) => row.id !== id),

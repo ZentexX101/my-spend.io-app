@@ -20,7 +20,11 @@ import {
 interface SubscriptionPreviewValue {
   entries: SubscriptionEntry[];
   addSubscription: (input: SubscriptionSubmission) => string;
-  updateSubscription: (id: string, input: SubscriptionSubmission) => void;
+  updateSubscription: (
+    id: string,
+    input: SubscriptionSubmission,
+    preserveReminders?: boolean,
+  ) => void;
   deleteSubscription: (id: string) => void;
   changeReminder: (id: string, change: ReminderChange) => void;
 }
@@ -54,10 +58,11 @@ export function SubscriptionPreviewProvider({
     return id;
   }, []);
   const updateSubscription = useCallback(
-    (id: string, input: SubscriptionSubmission) => {
+    (id: string, input: SubscriptionSubmission, preserveReminders = false) => {
       const original = entries.find((entry) => entry.id === id);
       if (!original)
         throw new Error("This Subscription is no longer available.");
+      if (preserveReminders) input = { ...input, alert: original.alert };
       assertValidSubscription(input, original);
       const updated = createSubscriptionSnapshot(id, input, original);
       setEntries((current) =>

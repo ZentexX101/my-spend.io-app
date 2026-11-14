@@ -225,6 +225,7 @@ export default function ProductDetailsScreen({
               title="Warranty Summary"
               draft={productEntryToDraft(entry)}
               alertKind={entry.alert.kind}
+              alert={entry.alert}
               compact={compact}
             />
             <ProductDocumentPreviews
