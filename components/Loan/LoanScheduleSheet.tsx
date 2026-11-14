@@ -6,6 +6,7 @@ import IncomeIconButton, {
 import ScalePressable from "@/components/ui/ScalePressable";
 import ScrollIndicator from "@/components/ui/ScrollIndicator";
 import { useLoanPreview } from "@/hooks/useLoanPreview";
+import { useAlertDialog } from "@/hooks/useAlertDialog";
 import type { LoanEntry } from "@/types/Loan";
 import { parseDateOnly } from "@/utils/date";
 import { formatIncomeAmount } from "@/utils/income";
@@ -13,7 +14,6 @@ import { getLoanChannels } from "@/utils/loan";
 import {
   createLoanSchedulePreview,
   hasLoanScheduleChanges,
-  mergeLoanSchedulePreview,
 } from "@/utils/loanSchedulePreview";
 import { useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
@@ -76,6 +76,7 @@ export default function LoanScheduleSheet({
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const { schedulePreviews, updateSchedulePreview } = useLoanPreview();
+  const { showError } = useAlertDialog();
   const [original, setOriginal] = useState(
     () => schedulePreviews[entry.id] ?? createLoanSchedulePreview(),
   );
@@ -84,13 +85,17 @@ export default function LoanScheduleSheet({
   const [contentHeight, setContentHeight] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
   const offset = useSharedValue(0);
+
   const onScroll = useAnimatedScrollHandler((event) => {
     offset.value = event.contentOffset.y;
   });
+
   const channels = getLoanChannels(entry.alert).filter(
     (channel) => channel === "SMS" || channel === "Call",
   );
+
   const changed = hasLoanScheduleChanges(original, rows);
+
   const toggle = (id: string, field: "isPaid" | "isAvailableAtExpense") => {
     setMessage("");
     setRows((current) =>
@@ -99,19 +104,29 @@ export default function LoanScheduleSheet({
       ),
     );
   };
+
   const save = () => {
     if (!changed) return;
+
     try {
-      updateSchedulePreview(entry.id, rows);
-      const committed = mergeLoanSchedulePreview(original, rows);
+      const { rows: committed, expensesAdded } = updateSchedulePreview(
+        entry.id,
+        rows,
+      );
+
       setOriginal(committed);
       setRows(committed);
-      setMessage("Demo changes saved for this session only.");
-    } catch (error) {
       setMessage(
+        expensesAdded
+          ? `${expensesAdded} demo Expense ${expensesAdded === 1 ? "entry" : "entries"} added. Saved for this session only.`
+          : "Demo payment status saved for this session only.",
+      );
+    } catch (error) {
+      showError(
         error instanceof Error
           ? error.message
-          : "Unable to save. Please retry.",
+          : "Unable to save. Please retry. Your selections have been kept.",
+        "Unable to update demo schedule",
       );
     }
   };
@@ -133,6 +148,7 @@ export default function LoanScheduleSheet({
           onPress={onClose}
           className="absolute inset-0 bg-black/50"
         />
+
         <View
           accessibilityViewIsModal
           className="flex-1 overflow-hidden rounded-t-xl bg-white"
@@ -152,6 +168,7 @@ export default function LoanScheduleSheet({
               onPress={onClose}
             />
           </View>
+
           <View className="px-5 pb-3">
             <Text
               numberOfLines={2}
@@ -160,10 +177,12 @@ export default function LoanScheduleSheet({
               {entry.loanName}
             </Text>
             <Text className="font-PlusJakartaSans-Regular text-xs text-primaryGray">
-              Demo schedule — sample dates and amounts, not your repayment plan.
-              Checkboxes do not change loan balances or create Expenses.
+              Demo schedule: sample dates and amounts. Add to Expense records a
+              session-only Expense using today&apos;s date and Bank. Mark as
+              Paid changes only the demo status, not loan balances.
             </Text>
           </View>
+
           <View
             className="min-h-0 flex-1"
             onLayout={(event) =>
@@ -185,6 +204,7 @@ export default function LoanScheduleSheet({
                   "en-GB",
                   { day: "2-digit", month: "short", year: "numeric" },
                 );
+
                 return (
                   <View
                     key={row.installmentId}
@@ -193,6 +213,7 @@ export default function LoanScheduleSheet({
                     <Text className="mb-1 font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
                       Next Installment Date: {date}
                     </Text>
+
                     <View className="flex-row flex-wrap items-center justify-between gap-2">
                       <Text className="font-PlusJakartaSans-medium-500 text-sm text-primaryBlack">
                         Installment Amount
@@ -201,6 +222,7 @@ export default function LoanScheduleSheet({
                         {formatIncomeAmount(row.amount)}
                       </Text>
                     </View>
+
                     <View className="flex-row flex-wrap items-center justify-between gap-x-2">
                       <View className="flex-row flex-wrap gap-x-3">
                         <ScheduleChoice
@@ -220,6 +242,7 @@ export default function LoanScheduleSheet({
                           onPress={() => toggle(row.installmentId, "isPaid")}
                         />
                       </View>
+
                       <View className="flex-row gap-1">
                         {channels.map((channel) => (
                           <View
@@ -239,6 +262,7 @@ export default function LoanScheduleSheet({
                 );
               })}
             </Animated.ScrollView>
+
             <ScrollIndicator
               contentHeight={contentHeight}
               viewportHeight={viewportHeight}
@@ -248,6 +272,7 @@ export default function LoanScheduleSheet({
               trackStyle={{ right: 5 }}
             />
           </View>
+
           <View
             className="gap-2 px-5 pt-2"
             style={{ paddingBottom: insets.bottom + 16 }}
@@ -260,6 +285,7 @@ export default function LoanScheduleSheet({
                 {message}
               </Text>
             )}
+
             <CommonButton
               buttonText="Update"
               disabledCondition1={!changed}
