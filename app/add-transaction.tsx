@@ -43,9 +43,12 @@ import {
   useNavigation,
   useRouter,
 } from "expo-router";
-import { useRef, useState } from "react";
 import { Keyboard, Pressable, View } from "react-native";
-import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { useEffect, useRef, useState } from "react";
+import {
+  KeyboardAvoidingView,
+  KeyboardController,
+} from "react-native-keyboard-controller";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -90,6 +93,17 @@ export default function AddTransactionModal() {
             ? "income"
             : "expense",
   );
+  const incomeReviewOpeningRef = useRef(false);
+  const incomeReviewRequestRef = useRef(0);
+
+  useEffect(() => {
+    incomeReviewOpeningRef.current = false;
+
+    return () => {
+      incomeReviewRequestRef.current += 1;
+      incomeReviewOpeningRef.current = false;
+    };
+  }, [selectedType]);
 
   const [incomeDraft, setIncomeDraft] =
     useState<IncomeDraft>(INITIAL_INCOME_DRAFT);
@@ -237,11 +251,44 @@ export default function AddTransactionModal() {
     router.back();
   };
 
-  const openIncomeReview = () => {
-    Keyboard.dismiss();
-    setIsReviewOpen(true);
-  };
+  const openIncomeReview = async () => {
+    if (incomeReviewOpeningRef.current || isReviewOpen) return;
 
+    incomeReviewOpeningRef.current = true;
+    const request = ++incomeReviewRequestRef.current;
+
+    try {
+      await KeyboardController.dismiss();
+
+      if (
+        request !== incomeReviewRequestRef.current ||
+        isClosingFlowRef.current ||
+        isOpeningHistoryRef.current
+      ) {
+        return;
+      }
+
+      setIsReviewOpen(true);
+    } catch {
+      if (
+        request !== incomeReviewRequestRef.current ||
+        isClosingFlowRef.current ||
+        isOpeningHistoryRef.current
+      ) {
+        return;
+      }
+
+      showAlert({
+        type: "error",
+        title: "Unable to open Income review",
+        message: "Please tap Next again. Your entered values have been kept.",
+      });
+    } finally {
+      if (request === incomeReviewRequestRef.current) {
+        incomeReviewOpeningRef.current = false;
+      }
+    }
+  };
   const openExpenseReview = (alert: ExpenseAlertSetup) => {
     Keyboard.dismiss();
     setExpenseAlert(alert);
@@ -562,7 +609,6 @@ export default function AddTransactionModal() {
       {/* One owner for keyboard resizing; no overlap measurements or timers. */}
       <KeyboardAvoidingView
         behavior="height"
-        enabled={!isReviewOpen}
         pointerEvents={isReviewOpen ? "none" : "box-none"}
         accessibilityElementsHidden={isReviewOpen}
         importantForAccessibility={
