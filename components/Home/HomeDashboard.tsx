@@ -1,6 +1,5 @@
-// Composes the Home dashboard sections and handles temporary feature actions.
+// Composes Home sections and opens implemented feature routes.
 import { useFocusEffect, useRouter } from "expo-router";
-
 import { useCallback, useRef } from "react";
 import HomeBalanceSummary from "@/components/Home/HomeBalanceSummary";
 import HomeFeatureGrid from "@/components/Home/HomeFeatureGrid";
@@ -13,6 +12,12 @@ import { useAuth } from "@/providers/AuthContexProvider";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import type { HomeFeature, HomeSubscription } from "@/types/Home";
 import { HOME_FEATURES, HOME_PREVIEW } from "@/utils/constants/home";
+import {
+  loadIncomeReportModule,
+  loadExpenseReportModule,
+  loadProductReportModule,
+  loadSubscriptionReportModule,
+} from "@/utils/reportModules";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -28,6 +33,32 @@ const HomeDashboard = () => {
   useFocusEffect(
     useCallback(() => {
       isOpeningFeatureRef.current = false;
+
+      const incomeIdleHandle = requestIdleCallback(() => {
+        void loadIncomeReportModule().catch(() => {
+          // Optional preload failed; Reports can attempt loading normally.
+        });
+      });
+      // Warm Expense modules too, without mounting charts or capturing draft data.
+      const expenseIdleHandle = requestIdleCallback(() => {
+        void loadExpenseReportModule().catch(() => {
+          // A failed optional preload must not block Home or normal report entry.
+        });
+      });
+      const productIdleHandle = requestIdleCallback(() => {
+        void loadProductReportModule().catch(() => {});
+      });
+
+      const subscriptionIdleHandle = requestIdleCallback(() => {
+        void loadSubscriptionReportModule().catch(() => {});
+      });
+
+      return () => {
+        cancelIdleCallback(incomeIdleHandle);
+        cancelIdleCallback(expenseIdleHandle);
+        cancelIdleCallback(productIdleHandle);
+        cancelIdleCallback(subscriptionIdleHandle);
+      };
     }, []),
   );
 
@@ -45,10 +76,10 @@ const HomeDashboard = () => {
       feature.id === "product" ||
       feature.id === "subscription" ||
       feature.id === "loan" ||
-      feature.id === "alert"
+      feature.id === "alert" ||
+      feature.id === "report"
     ) {
       if (isOpeningFeatureRef.current) return;
-
       isOpeningFeatureRef.current = true;
 
       const routes = {
@@ -58,9 +89,10 @@ const HomeDashboard = () => {
         subscription: "/subscription",
         loan: "/loan",
         alert: "/notification",
+        report: "/reports",
       } as const;
 
-      router.navigate(routes[feature.id]);
+      router.push(routes[feature.id]);
       return;
     }
 

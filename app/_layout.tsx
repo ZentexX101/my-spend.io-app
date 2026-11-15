@@ -38,7 +38,13 @@ export default function RootLayout() {
                 <ProductPreviewProvider>
                   <SubscriptionPreviewProvider>
                     <LoanPreviewProvider>
-                      <Stack screenOptions={{ headerShown: false }}>
+                      <Stack
+                        screenOptions={{
+                          headerShown: false,
+                          animation: reduceMotion ? "none" : "slide_from_right",
+                          contentStyle: { backgroundColor: "white" },
+                        }}
+                      >
                         <Stack.Screen name="welcome" />
                         <Stack.Screen name="index" />
                         <Stack.Screen name="sign-in" />
@@ -48,6 +54,7 @@ export default function RootLayout() {
                         <Stack.Screen name="verify-email" />
                         <Stack.Screen name="reset-password" />
                         <Stack.Screen name="onboarding/index" />
+                        <Stack.Screen name="reports" />
                         <Stack.Screen
                           name="(tabs)"
                           options={{
@@ -57,21 +64,8 @@ export default function RootLayout() {
                             contentStyle: { backgroundColor: "white" },
                           }}
                         />
-                        <Stack.Screen
-                          name="income"
-                          options={{
-                            animation: reduceMotion ? "none" : "fade",
-                            animationDuration: 250,
-                            contentStyle: { backgroundColor: "white" },
-                          }}
-                        />
-                        <Stack.Screen
-                          name="income-details"
-                          options={{
-                            animation: reduceMotion ? "none" : "fade",
-                            animationDuration: 250,
-                          }}
-                        />
+                        <Stack.Screen name="income" />
+                        <Stack.Screen name="income-details" />
                         <Stack.Screen
                           name="edit-income"
                           options={{
@@ -83,21 +77,8 @@ export default function RootLayout() {
                             contentStyle: { backgroundColor: "transparent" },
                           }}
                         />
-                        <Stack.Screen
-                          name="expense"
-                          options={{
-                            animation: reduceMotion ? "none" : "fade",
-                            animationDuration: 250,
-                            contentStyle: { backgroundColor: "white" },
-                          }}
-                        />
-                        <Stack.Screen
-                          name="expense-details"
-                          options={{
-                            animation: reduceMotion ? "none" : "fade",
-                            animationDuration: 250,
-                          }}
-                        />
+                        <Stack.Screen name="expense" />
+                        <Stack.Screen name="expense-details" />
                         <Stack.Screen
                           name="edit-expense"
                           options={{
@@ -109,22 +90,8 @@ export default function RootLayout() {
                             contentStyle: { backgroundColor: "transparent" },
                           }}
                         />
-                        <Stack.Screen
-                          name="product"
-                          options={{
-                            animation: reduceMotion ? "none" : "fade",
-                            animationDuration: 250,
-                            contentStyle: { backgroundColor: "white" },
-                          }}
-                        />
-                        <Stack.Screen
-                          name="product-details"
-                          options={{
-                            animation: reduceMotion ? "none" : "fade",
-                            animationDuration: 250,
-                            contentStyle: { backgroundColor: "white" },
-                          }}
-                        />
+                        <Stack.Screen name="product" />
+                        <Stack.Screen name="product-details" />
                         <Stack.Screen
                           name="edit-product"
                           options={{
@@ -136,38 +103,10 @@ export default function RootLayout() {
                             contentStyle: { backgroundColor: "transparent" },
                           }}
                         />
-                        <Stack.Screen
-                          name="loan"
-                          options={{
-                            animation: reduceMotion ? "none" : "fade",
-                            animationDuration: 250,
-                            contentStyle: { backgroundColor: "white" },
-                          }}
-                        />
-                        <Stack.Screen
-                          name="notification"
-                          options={{
-                            animation: reduceMotion ? "none" : "fade",
-                            animationDuration: 250,
-                            contentStyle: { backgroundColor: "white" },
-                          }}
-                        />
-                        <Stack.Screen
-                          name="edit-notification"
-                          options={{
-                            animation: reduceMotion ? "none" : "fade",
-                            animationDuration: 180,
-                            contentStyle: { backgroundColor: "white" },
-                          }}
-                        />
-                        <Stack.Screen
-                          name="loan-details"
-                          options={{
-                            animation: reduceMotion ? "none" : "fade",
-                            animationDuration: 250,
-                            contentStyle: { backgroundColor: "white" },
-                          }}
-                        />
+                        <Stack.Screen name="loan" />
+                        <Stack.Screen name="notification" />
+                        <Stack.Screen name="edit-notification" />
+                        <Stack.Screen name="loan-details" />
                         <Stack.Screen
                           name="edit-loan"
                           options={{
@@ -179,22 +118,8 @@ export default function RootLayout() {
                             contentStyle: { backgroundColor: "transparent" },
                           }}
                         />
-                        <Stack.Screen
-                          name="subscription"
-                          options={{
-                            animation: reduceMotion ? "none" : "fade",
-                            animationDuration: 250,
-                            contentStyle: { backgroundColor: "white" },
-                          }}
-                        />
-                        <Stack.Screen
-                          name="subscription-details"
-                          options={{
-                            animation: reduceMotion ? "none" : "fade",
-                            animationDuration: 250,
-                            contentStyle: { backgroundColor: "white" },
-                          }}
-                        />
+                        <Stack.Screen name="subscription" />
+                        <Stack.Screen name="subscription-details" />
                         <Stack.Screen
                           name="edit-subscription"
                           options={{

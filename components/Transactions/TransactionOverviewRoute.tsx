@@ -1,4 +1,4 @@
-// Shares skeleton entry, deferred rendering, safe areas and loading-time Back handling.
+// Shares deferred entry, customizable skeletons and loading-time Back handling.
 import TransactionOverviewSkeleton from "@/components/Transactions/TransactionOverviewSkeleton";
 import { useIsFocused, type ParamListBase } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -25,11 +25,15 @@ const CONTENT_FADE = FadeIn.duration(120).reduceMotion(ReduceMotion.System);
 interface TransactionOverviewRouteProps {
   title: string;
   children: ReactNode;
+  renderSkeleton?: (onBack: () => void) => ReactNode;
+  contentOwnsSafeArea?: boolean;
 }
 
 export default function TransactionOverviewRoute({
   title,
   children,
+  renderSkeleton,
+  contentOwnsSafeArea = false,
 }: TransactionOverviewRouteProps) {
   const router = useRouter();
   const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
@@ -41,7 +45,6 @@ export default function TransactionOverviewRoute({
   const cancelEntryRef = useRef<(() => void) | null>(null);
   const leavingRef = useRef(false);
 
-  // Both skeleton Back controls cancel pending loading before navigating.
   const handleSkeletonBack = useCallback(() => {
     if (leavingRef.current) return;
 
@@ -59,7 +62,6 @@ export default function TransactionOverviewRoute({
     useCallback(() => {
       leavingRef.current = false;
 
-      // Loaded screens retain their existing Back and overlay behaviour.
       if (Platform.OS !== "android" || contentReady) return;
 
       const subscription = BackHandler.addEventListener(
@@ -81,7 +83,6 @@ export default function TransactionOverviewRoute({
     let frame: number | null = null;
     let fallback: ReturnType<typeof setTimeout> | null = null;
 
-    // Cancel scheduled work without replacing the currently visible content.
     const clearPending = () => {
       if (fallback !== null) {
         clearTimeout(fallback);
@@ -110,12 +111,10 @@ export default function TransactionOverviewRoute({
       frame = requestAnimationFrame(() => {
         frame = null;
 
-        // Back may begin after the frame was scheduled.
         if (!active || closing || !navigation.isFocused()) return;
 
         revealed = true;
 
-        // Keep the heavy render lower priority than urgent interactions.
         startTransition(() => {
           setContentReady(true);
         });
@@ -138,7 +137,7 @@ export default function TransactionOverviewRoute({
       if (reduceMotion) {
         revealContent();
       } else {
-        // Safety fallback only; normal entry uses transitionEnd.
+        // Normal entry uses transitionEnd; this handles a missed event.
         fallback = setTimeout(revealContent, 800);
       }
     };
@@ -157,16 +156,13 @@ export default function TransactionOverviewRoute({
       },
     );
 
-    // Observe navigation without preventing removal.
     const unsubscribeRemove = navigation.addListener(
       "beforeRemove",
       pauseLoading,
     );
-
     const unsubscribeBlur = navigation.addListener("blur", pauseLoading);
     const unsubscribeFocus = navigation.addListener("focus", resumeLoading);
 
-    // Resume if an interactive iOS Back gesture is cancelled.
     const unsubscribeGesture = navigation.addListener("gestureCancel", () => {
       resumeLoading();
       revealContent();
@@ -191,13 +187,16 @@ export default function TransactionOverviewRoute({
     };
   }, [navigation, reduceMotion]);
 
+  // Reports owns its loaded safe areas; the wrapper owns skeleton safe areas.
+  const applyInsets = !contentReady || !contentOwnsSafeArea;
+
   return (
     <View
       className="flex-1 bg-white"
       style={{
-        paddingTop: top,
-        paddingLeft: left,
-        paddingRight: right,
+        paddingTop: applyInsets ? top : 0,
+        paddingLeft: applyInsets ? left : 0,
+        paddingRight: applyInsets ? right : 0,
       }}
     >
       {isFocused && <StatusBar style="dark" />}
@@ -206,6 +205,8 @@ export default function TransactionOverviewRoute({
         <Animated.View className="flex-1" entering={CONTENT_FADE}>
           {children}
         </Animated.View>
+      ) : renderSkeleton ? (
+        renderSkeleton(handleSkeletonBack)
       ) : (
         <TransactionOverviewSkeleton
           title={title}

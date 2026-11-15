@@ -1,6 +1,23 @@
-// Shared overview heading and actions for Income, Expense and Product.
+// Shares overview actions and routes supported entities to their report tab.
 import IncomeIconButton from "@/components/Income/IncomeIconButton";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useRef } from "react";
 import { Text, View } from "react-native";
+
+type OverviewEntity =
+  | "Income"
+  | "Expense"
+  | "Product"
+  | "Subscription"
+  | "Loan"
+  | "Notification";
+
+const REPORT_TYPES = {
+  Income: "income",
+  Expense: "expense",
+  Product: "product",
+  Subscription: "subscription",
+} as const;
 
 export default function TransactionOverviewHeader({
   entity,
@@ -10,19 +27,37 @@ export default function TransactionOverviewHeader({
   onDateRange,
   onAdd,
 }: {
-  entity:
-    | "Income"
-    | "Expense"
-    | "Product"
-    | "Subscription"
-    | "Loan"
-    | "Notification";
+  entity: OverviewEntity;
   title?: string;
   periodLabel: string;
   onReports: () => void;
   onDateRange: () => void;
   onAdd: () => void;
 }) {
+  const router = useRouter();
+  const openingRef = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      openingRef.current = false;
+    }, []),
+  );
+
+  const openReports = () => {
+    if (entity === "Loan" || entity === "Notification") {
+      onReports();
+      return;
+    }
+
+    if (openingRef.current) return;
+    openingRef.current = true;
+
+    router.push({
+      pathname: "/reports",
+      params: { tab: REPORT_TYPES[entity] },
+    });
+  };
+
   return (
     <View>
       <View className="flex-row items-center justify-between">
@@ -34,9 +69,10 @@ export default function TransactionOverviewHeader({
             icon="open-outline"
             label={`Open ${entity} reports`}
             tone="green"
-            onPress={onReports}
+            onPress={openReports}
           />
         </View>
+
         <IncomeIconButton
           icon="calendar-outline"
           label="Change overview date range"
@@ -49,6 +85,7 @@ export default function TransactionOverviewHeader({
           onPress={onAdd}
         />
       </View>
+
       <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
         {periodLabel}
       </Text>
