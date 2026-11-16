@@ -59,13 +59,11 @@ const OnboardingScreen = () => {
   const handleStartTrial = () => {
     // Trial activation and home navigation will be added with subscription screens.
     router.replace("/home");
-    console.log("Start free trial");
   };
 
   const handleSeePlans = () => {
     // Plan navigation will be added after the subscription plan screen exists.
     router.replace("/home");
-    console.log("See all plans");
   };
 
   return (

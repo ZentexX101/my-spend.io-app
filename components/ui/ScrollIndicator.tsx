@@ -1,6 +1,5 @@
-// Displays a reusable vertical scroll indicator for a scrollable list.
-// The parent owns scrolling and supplies the list measurements.
-import { useState } from "react";
+// Shared vertical indicator with optional readiness reporting for popup handoffs.
+import { useEffect, useState } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -15,6 +14,7 @@ interface ScrollIndicatorProps {
   thumbHeight?: number;
   proportional?: boolean;
   trackStyle?: StyleProp<ViewStyle>;
+  onReady?: () => void;
 }
 
 export default function ScrollIndicator({
@@ -25,10 +25,11 @@ export default function ScrollIndicator({
   thumbHeight = 40,
   proportional = false,
   trackStyle,
+  onReady,
 }: ScrollIndicatorProps) {
   const [trackHeight, setTrackHeight] = useState(0);
+  const needsIndicator = contentHeight > viewportHeight;
 
-  // Optional shared progress avoids re-rendering a large form on every scroll.
   const thumbStyle = useAnimatedStyle(() => {
     const maximumOffset = Math.max(1, contentHeight - viewportHeight);
     const progress = Math.min(
@@ -38,30 +39,50 @@ export default function ScrollIndicator({
         (animatedScrollOffset?.value ?? scrollOffset) / maximumOffset,
       ),
     );
-    const requested = proportional
+
+    const requestedHeight = proportional
       ? Math.max(
           thumbHeight,
           trackHeight * (viewportHeight / Math.max(1, contentHeight)),
         )
       : thumbHeight;
-    const height = Math.min(Math.max(requested, 0), trackHeight);
+
+    const height = Math.min(Math.max(requestedHeight, 0), trackHeight);
+
     return {
       height,
-      transform: [{ translateY: progress * Math.max(0, trackHeight - height) }],
+      transform: [
+        {
+          translateY: progress * Math.max(0, trackHeight - height),
+        },
+      ],
     };
   });
 
-  // A list that fits inside its viewport does not need a scrollbar.
-  if (viewportHeight <= 0 || contentHeight <= viewportHeight) {
-    return null;
-  }
+  useEffect(() => {
+    if (
+      !onReady ||
+      viewportHeight <= 0 ||
+      contentHeight <= 0 ||
+      (needsIndicator && trackHeight <= 0)
+    ) {
+      return;
+    }
+
+    // Allow the prepared thumb to receive a frame before revealing its popup.
+    const frame = requestAnimationFrame(onReady);
+    return () => cancelAnimationFrame(frame);
+  }, [onReady, viewportHeight, contentHeight, needsIndicator, trackHeight]);
+
+  if (viewportHeight <= 0 || !needsIndicator) return null;
 
   return (
     <View
       pointerEvents="none"
       className="absolute overflow-hidden"
       onLayout={(event) => {
-        setTrackHeight(event.nativeEvent.layout.height);
+        const height = event.nativeEvent.layout.height;
+        setTrackHeight((previous) => (previous === height ? previous : height));
       }}
       style={[
         {

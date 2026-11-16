@@ -18,7 +18,7 @@ import {
 import TransactionSelectField from "@/components/Transactions/TransactionSelectField";
 import FieldError from "@/components/ui/FieldError";
 import ScalePressable from "@/components/ui/ScalePressable";
-import IncomeActionGlyph from "@/components/Income/IncomeActionGlyph";
+import FieldEditIcon from "@/assets/icons/income/income-edit-field.svg";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Keyboard,
@@ -277,9 +277,9 @@ export default function IncomeDetailsForm({
               className="h-11 w-11 items-center justify-center web:cursor-pointer"
             >
               {({ pressed }) => (
-                <IncomeActionGlyph
-                  name="field"
-                  className={pressed ? "text-primaryGreen" : "text-primaryGray"}
+                <FieldEditIcon
+                  accessible={false}
+                  color={pressed ? "#00A46B" : "#545454"}
                 />
               )}
             </ScalePressable>
@@ -382,11 +382,9 @@ export default function IncomeDetailsForm({
                 className="h-11 w-11 items-center justify-center web:cursor-pointer"
               >
                 {({ pressed }) => (
-                  <IncomeActionGlyph
-                    name="field"
-                    className={
-                      pressed ? "text-primaryGreen" : "text-primaryGray"
-                    }
+                  <FieldEditIcon
+                    accessible={false}
+                    color={pressed ? "#00A46B" : "#545454"}
                   />
                 )}
               </ScalePressable>

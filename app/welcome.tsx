@@ -2,18 +2,24 @@ import CommonButton from "@/components/CommonButton";
 import Logo from "@/components/ui/Logo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { Image } from "expo-image";
+import AppStartup, { useStartupReady } from "@/components/Startup/AppStartup";
+import { useAlertDialog } from "@/hooks/useAlertDialog";
+import { useReducedMotion } from "react-native-reanimated";
 import {
   Animated,
-  Image,
+  type FlatList,
+  type NativeSyntheticEvent,
+  type NativeScrollEvent,
   Text,
   useAnimatedValue,
   useWindowDimensions,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const ONBOARING_SLIDES = [
+const ONBOARDING_SLIDES = [
   {
     id: 1,
     image: require("@/assets/onboarding/1st.png"),
@@ -25,12 +31,12 @@ const ONBOARING_SLIDES = [
     id: 2,
     image: require("@/assets/onboarding/2nd.png"),
     title: "Expense Tracking",
-    description: "Add expenses as you spend. See your daily total instantly..",
+    description: "Add expenses as you spend. See your daily total instantly.",
   },
   {
     id: 3,
     image: require("@/assets/onboarding/3rd.png"),
-    title: "Purchase & Warranty Tracking Management",
+    title: "Purchase & Warranty Tracking",
     description:
       "Save receipts digitally. Get reminders before warranties expire.",
   },
@@ -42,28 +48,70 @@ const ONBOARING_SLIDES = [
   },
 ];
 
-const Welcome = () => {
+const WelcomeContent = () => {
   const router = useRouter();
   const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = useWindowDimensions();
   const [currentIndex, setCurrentIndex] = useState(0);
   const scrollX = useAnimatedValue(0);
-  const flatlistRef = useRef<any>(null);
+  const flatlistRef =
+    useRef<FlatList<(typeof ONBOARDING_SLIDES)[number]>>(null);
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
+  const markStartupReady = useStartupReady();
+  const { showError } = useAlertDialog();
+  const [loadedImages, setLoadedImages] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const [failedImages, setFailedImages] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const [firstDisplayed, setFirstDisplayed] = useState(false);
+  const [laidOut, setLaidOut] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const finishPending = useRef(false);
+  useEffect(() => {
+    if (
+      laidOut &&
+      firstDisplayed &&
+      loadedImages.size === ONBOARDING_SLIDES.length
+    )
+      markStartupReady();
+  }, [laidOut, firstDisplayed, loadedImages, markStartupReady]);
+  const markImageLoaded = (id: number) =>
+    setLoadedImages((current) => new Set(current).add(id));
 
   const handleNext = async () => {
-    if (currentIndex < ONBOARING_SLIDES.length - 1) {
+    if (finishPending.current) return;
+    if (currentIndex < ONBOARDING_SLIDES.length - 1) {
+      const next = currentIndex + 1;
+      setCurrentIndex(next);
       flatlistRef.current?.scrollToIndex({
-        index: currentIndex + 1,
-        animated: true,
+        index: next,
+        animated: !reduceMotion,
       });
-    } else {
-      // Last slide - mark onboarding as seen and go to sign-in
+      return;
+    }
+    finishPending.current = true;
+    setFinishing(true);
+    try {
       await AsyncStorage.setItem("hasSeenOnboarding", "true");
       router.replace("/sign-in");
+    } catch {
+      finishPending.current = false;
+      setFinishing(false);
+      showError(
+        "Your welcome progress could not be saved. Please tap Get Started again.",
+        "Unable to continue",
+      );
     }
   };
 
   //   render all slide images
-  const renderSlides = ({ item, index }) => {
+  const renderSlides = ({
+    item,
+  }: {
+    item: (typeof ONBOARDING_SLIDES)[number];
+  }) => {
     return (
       <View
         style={{ width: SCREEN_WIDTH, height: SCREEN_HEIGHT }}
@@ -72,7 +120,18 @@ const Welcome = () => {
         <Image
           source={item.image}
           style={{ width: "100%", height: "100%" }}
-          resizeMode="cover"
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          transition={0}
+          onLoad={() => markImageLoaded(item.id)}
+          onDisplay={() => {
+            if (item.id === 1) setFirstDisplayed(true);
+          }}
+          onError={() => {
+            setFailedImages((current) => new Set(current).add(item.id));
+            markImageLoaded(item.id);
+            if (item.id === 1) setFirstDisplayed(true);
+          }}
         />
       </View>
     );
@@ -84,15 +143,17 @@ const Welcome = () => {
   );
 
   //   when we stay on a slide after scrolling
-  const onMomentumScrollEnd = (event: any) => {
+  const onMomentumScrollEnd = (
+    event: NativeSyntheticEvent<NativeScrollEvent>,
+  ) => {
     const index = Math.round(event.nativeEvent.contentOffset.x / SCREEN_WIDTH);
-    setCurrentIndex(index);
+    setCurrentIndex(Math.max(0, Math.min(ONBOARDING_SLIDES.length - 1, index)));
   };
 
   //   pagination dots
   const renderPagination = () => (
     <View className="flex-row justify-center items-center " style={{ gap: 8 }}>
-      {ONBOARING_SLIDES.map((_, index) => {
+      {ONBOARDING_SLIDES.map((_, index) => {
         const inputRange = [
           (index - 1) * SCREEN_WIDTH,
           index * SCREEN_WIDTH,
@@ -131,15 +192,19 @@ const Welcome = () => {
     </View>
   );
 
-  const isLastSlide = currentIndex === ONBOARING_SLIDES.length - 1;
+  const isLastSlide = currentIndex === ONBOARDING_SLIDES.length - 1;
   return (
-    <View className="flex-1 bg-white">
+    <View className="flex-1 bg-white" onLayout={() => setLaidOut(true)}>
       {/* Background slides */}
       <Animated.FlatList
         ref={flatlistRef}
-        data={ONBOARING_SLIDES}
+        data={ONBOARDING_SLIDES}
         renderItem={renderSlides}
         keyExtractor={(item) => item.id.toString()}
+        initialNumToRender={ONBOARDING_SLIDES.length}
+        maxToRenderPerBatch={ONBOARDING_SLIDES.length}
+        removeClippedSubviews={false}
+        scrollEnabled={!finishing}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
@@ -154,8 +219,14 @@ const Welcome = () => {
         })}
       />
       {/* overlay ui */}
-      <SafeAreaView
+      <View
         className="flex-1 z-10 justify-between"
+        style={{
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        }}
         pointerEvents="box-none"
       >
         {/* header with logo and skip */}
@@ -172,7 +243,7 @@ const Welcome = () => {
             className="items-center justify-center mb-6 h-32 relative"
             pointerEvents="none"
           >
-            {ONBOARING_SLIDES.map((item, index) => {
+            {ONBOARDING_SLIDES.map((item, index) => {
               const inputRange = [
                 (index - 1) * SCREEN_WIDTH,
                 index * SCREEN_WIDTH,
@@ -212,16 +283,27 @@ const Welcome = () => {
           <View className="mb-6">{renderPagination()}</View>
           {/* Next/Get Started Button */}
 
+          {failedImages.has(ONBOARDING_SLIDES[currentIndex].id) && (
+            <Text className="mb-2 text-center font-PlusJakartaSans-Regular text-xs text-primaryGray">
+              Illustration unavailable. You can still continue.
+            </Text>
+          )}
           <CommonButton
             onPressFunc={handleNext}
-            condition={isLastSlide}
-            activeText="Get Started"
-            inactiveText="Next"
+            buttonText={isLastSlide ? "Get Started" : "Next"}
+            condition={finishing}
+            showLoadingIndicator
           />
         </View>
-      </SafeAreaView>
+      </View>
     </View>
   );
 };
 
-export default Welcome;
+export default function Welcome() {
+  return (
+    <AppStartup>
+      <WelcomeContent />
+    </AppStartup>
+  );
+}

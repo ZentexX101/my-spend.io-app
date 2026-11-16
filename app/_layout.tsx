@@ -5,29 +5,41 @@ import { QueryProvider } from "@/providers/QueryProvider";
 import { ExpensePreviewProvider } from "@/providers/ExpensePreviewProvider";
 import { IncomePreviewProvider } from "@/providers/IncomePreviewProvider";
 import { useFonts } from "expo-font";
-import { SplashScreen, Stack } from "expo-router";
+import { SplashScreen, Stack, usePathname } from "expo-router";
 import { useEffect } from "react";
 import { useReducedMotion } from "react-native-reanimated";
 import { ProductPreviewProvider } from "@/providers/ProductPreviewProvider";
 import { SubscriptionPreviewProvider } from "@/providers/SubscriptionPreviewProvider";
 import { LoanPreviewProvider } from "@/providers/LoanPreviewProvider";
 import { KeyboardProvider } from "react-native-keyboard-controller";
-SplashScreen.preventAutoHideAsync();
+void SplashScreen.preventAutoHideAsync().catch(() => {});
 export default function RootLayout() {
   const reduceMotion = useReducedMotion();
+  const pathname = usePathname();
 
   // importing fonts
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     "PlusJakartaSans-Regular": require("@/assets/fonts/PlusJakartaSans-Regular.ttf"),
     "PlusJakartaSans-SemiBold": require("@/assets/fonts/PlusJakartaSans-SemiBold.ttf"),
     "PlusJakartaSans-medium-500": require("@/assets/fonts/PlusJakartaSans-Medium.ttf"),
     "PlusJakartaSans-Bold-700": require("@/assets/fonts/PlusJakartaSans-Bold.ttf"),
   });
+  const ready = fontsLoaded || Boolean(fontError);
   useEffect(() => {
-    if (fontsLoaded) SplashScreen.hideAsync();
-  }, [fontsLoaded]);
-
-  if (!fontsLoaded) return null;
+    // Index waits for the saved welcome flag; Welcome owns its first-run cover.
+    if (!ready || pathname === "/" || pathname === "/welcome") return;
+    let second: number | null = null;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        void SplashScreen.hideAsync().catch(() => {});
+      });
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      if (second !== null) cancelAnimationFrame(second);
+    };
+  }, [ready, pathname]);
+  if (!ready) return null;
   return (
     <KeyboardProvider preload={false}>
       <QueryProvider>
@@ -74,7 +86,9 @@ export default function RootLayout() {
                             animation: reduceMotion
                               ? "none"
                               : "slide_from_bottom",
-                            contentStyle: { backgroundColor: "transparent" },
+                            contentStyle: {
+                              backgroundColor: "transparent",
+                            },
                           }}
                         />
                         <Stack.Screen name="expense" />
@@ -87,7 +101,9 @@ export default function RootLayout() {
                               ? "none"
                               : "slide_from_bottom",
                             animationDuration: 180,
-                            contentStyle: { backgroundColor: "transparent" },
+                            contentStyle: {
+                              backgroundColor: "transparent",
+                            },
                           }}
                         />
                         <Stack.Screen name="product" />
@@ -100,7 +116,9 @@ export default function RootLayout() {
                               ? "none"
                               : "slide_from_bottom",
                             animationDuration: 180,
-                            contentStyle: { backgroundColor: "transparent" },
+                            contentStyle: {
+                              backgroundColor: "transparent",
+                            },
                           }}
                         />
                         <Stack.Screen name="loan" />
@@ -115,7 +133,9 @@ export default function RootLayout() {
                               ? "none"
                               : "slide_from_bottom",
                             animationDuration: 180,
-                            contentStyle: { backgroundColor: "transparent" },
+                            contentStyle: {
+                              backgroundColor: "transparent",
+                            },
                           }}
                         />
                         <Stack.Screen name="subscription" />
@@ -128,7 +148,9 @@ export default function RootLayout() {
                               ? "none"
                               : "slide_from_bottom",
                             animationDuration: 180,
-                            contentStyle: { backgroundColor: "transparent" },
+                            contentStyle: {
+                              backgroundColor: "transparent",
+                            },
                           }}
                         />
                         <Stack.Screen
@@ -136,7 +158,9 @@ export default function RootLayout() {
                           options={{
                             presentation: "transparentModal",
                             animation: "slide_from_bottom",
-                            contentStyle: { backgroundColor: "transparent" },
+                            contentStyle: {
+                              backgroundColor: "transparent",
+                            },
                           }}
                         />
                       </Stack>

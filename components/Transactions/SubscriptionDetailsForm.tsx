@@ -7,7 +7,7 @@ import CalendarDatePicker from "@/components/ui/CalendarDatePicker";
 import FieldError from "@/components/ui/FieldError";
 import ScalePressable from "@/components/ui/ScalePressable";
 import ScrollIndicator from "@/components/ui/ScrollIndicator";
-import IncomeActionGlyph from "@/components/Income/IncomeActionGlyph";
+import FieldEditIcon from "@/assets/icons/income/income-edit-field.svg";
 import { useLayoutSettledCallback } from "@/hooks/useLayoutSettledCallback";
 import type {
   SubscriptionDraft,
@@ -279,9 +279,9 @@ export default function SubscriptionDetailsForm({
             className="h-full w-11 items-center justify-center web:cursor-pointer"
           >
             {({ pressed }) => (
-              <IncomeActionGlyph
-                name="field"
-                className={pressed ? "text-primaryGreen" : "text-primaryGray"}
+              <FieldEditIcon
+                accessible={false}
+                color={pressed ? "#00A46B" : "#545454"}
               />
             )}
           </ScalePressable>

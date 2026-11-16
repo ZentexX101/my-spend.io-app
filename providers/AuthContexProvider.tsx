@@ -16,6 +16,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { User } from "../types/User";
@@ -84,6 +85,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
   const [userToken, setUserToken] = useState<string | null>(null);
+  const googleSignInPending = useRef(false);
 
   //configure google sighn in on mount
   useEffect(() => {
@@ -229,10 +231,6 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
           };
         }
       } catch (error: any) {
-        console.log("URL:", error.config?.url);
-        console.log("BASE URL:", error.config?.baseURL);
-        console.log("STATUS:", error.response?.status);
-        console.log("DATA:", error.response?.data);
         const status = isAxiosError(error) ? error.response?.status : undefined;
 
         const message = getErrorMessage(
@@ -260,6 +258,11 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
   // sign in google oath api (google sign in pop up)
 
   const signInWithGoogle = useCallback(async () => {
+    if (googleSignInPending.current) {
+      return { success: false, message: "Sign in in progress" };
+    }
+    googleSignInPending.current = true;
+
     try {
       await GoogleSignin.hasPlayServices({
         showPlayServicesUpdateDialog: true,
@@ -269,18 +272,19 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       // this allows the user to pick a different acount on retry
       try {
         await GoogleSignin.signOut();
-      } catch (e) {
+      } catch {
         //ignore sign out errors- user might not be signed in yet
       }
+
       const signInResult = await GoogleSignin.signIn();
       const idToken = signInResult.data?.idToken;
-      const serverAuthCode = signInResult.data?.serverAuthCode;
 
       if (!idToken) {
         return { success: false, message: "No Id token recieved from google" };
       }
 
       //send to backend -use Idtoken instead of serverAuthCode to avoid redirect_uri_mismacth
+
       const response = await googleLogin(idToken);
 
       if (response.success) {
@@ -302,7 +306,9 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
               message: "Please verify your email address",
             };
           }
+
           await setSession(userData, token, refreshToken);
+
           //return extra data if needed for isNewuser check in UI
           return { success: true, data: data };
         } else {
@@ -322,12 +328,13 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       } else if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
         return { success: false, message: "Play services not available" };
       } else {
-        console.error("Google Sign-In Error:", error);
         return {
           success: false,
           message: getErrorMessage(error, "Google sign in failed"),
         };
       }
+    } finally {
+      googleSignInPending.current = false;
     }
   }, [setSession]);
 

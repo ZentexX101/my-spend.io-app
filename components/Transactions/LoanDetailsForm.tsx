@@ -1,7 +1,7 @@
 // Controlled Loan details, shared pickers, inline errors and a validated Next callback.
 // The parent keyboard controller owns resizing; this body only reveals focused fields.
 import CommonButton from "@/components/CommonButton";
-import IncomeActionGlyph from "@/components/Income/IncomeActionGlyph";
+import FieldEditIcon from "@/assets/icons/income/income-edit-field.svg";
 import GroupedOptionPicker from "@/components/Transactions/GroupedOptionPicker";
 import LoanTypeIcon from "@/components/Transactions/LoanTypeIcon";
 import TransactionSelectField from "@/components/Transactions/TransactionSelectField";
@@ -265,9 +265,9 @@ export default function LoanDetailsForm({
             className="h-full w-11 items-center justify-center web:cursor-pointer"
           >
             {({ pressed }) => (
-              <IncomeActionGlyph
-                name="field"
-                className={pressed ? "text-primaryGreen" : "text-primaryGray"}
+              <FieldEditIcon
+                accessible={false}
+                color={pressed ? "#00A46B" : "#545454"}
               />
             )}
           </ScalePressable>

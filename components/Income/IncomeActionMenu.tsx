@@ -1,5 +1,7 @@
 // Anchors Edit/Details/Delete actions to one row without dimming the list.
-import IncomeActionGlyph from "@/components/Income/IncomeActionGlyph";
+import DeleteIcon from "@/assets/icons/income/income-action-delete.svg";
+import DetailsIcon from "@/assets/icons/income/income-action-details.svg";
+import EditIcon from "@/assets/icons/income/income-action-edit.svg";
 import { IncomeIcon } from "@/components/Income/IncomeIconButton";
 import ScalePressable from "@/components/ui/ScalePressable";
 import { useEffect } from "react";
@@ -136,12 +138,20 @@ export default function IncomeActionMenu({
                           pressed ? "text-primaryGreen" : "text-primaryBlack"
                         }
                       />
+                    ) : action.id === "edit" ? (
+                      <EditIcon
+                        accessible={false}
+                        color={pressed ? "#00A46B" : "#212121"}
+                      />
+                    ) : action.id === "details" ? (
+                      <DetailsIcon
+                        accessible={false}
+                        color={pressed ? "#00A46B" : "#212121"}
+                      />
                     ) : (
-                      <IncomeActionGlyph
-                        name={action.id}
-                        className={
-                          pressed ? "text-primaryGreen" : "text-primaryBlack"
-                        }
+                      <DeleteIcon
+                        accessible={false}
+                        color={pressed ? "#00A46B" : "#212121"}
                       />
                     )}
                   </View>

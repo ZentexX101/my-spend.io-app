@@ -1,6 +1,6 @@
 // Shared selector field for transaction forms; each form owns its selection logic.
 import { IncomeIcon } from "@/components/Income/IncomeIconButton";
-import IncomeActionGlyph from "@/components/Income/IncomeActionGlyph";
+import FieldEditIcon from "@/assets/icons/income/income-edit-field.svg";
 import FieldError from "@/components/ui/FieldError";
 import ScalePressable from "@/components/ui/ScalePressable";
 import type { ReactNode } from "react";
@@ -109,11 +109,9 @@ export default function TransactionSelectField({
                     }
                   />
                 ) : (
-                  <IncomeActionGlyph
-                    name="field"
-                    className={
-                      pressed ? "text-primaryGreen" : "text-primaryGray"
-                    }
+                  <FieldEditIcon
+                    accessible={false}
+                    color={pressed ? "#00A46B" : "#545454"}
                   />
                 )}
               </View>

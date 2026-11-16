@@ -56,3 +56,6 @@ LOCAL_TODO.md
 
 # Local checkpoint/session progress log
 /progress.md
+
+# Local pending tests and deferred UX work
+/TESTING_BACKLOG.md

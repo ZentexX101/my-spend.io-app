@@ -17,7 +17,10 @@ export const googleLogin = async (code: string | null) => {
     return { success: false, message: "No Authorization code found" };
   }
   try {
-    const { data } = await api.get("/auth/google", { params: { code } });
+    const { data } = await api.get("/auth/google", {
+      params: { code },
+    });
+
     return { success: true, data };
   } catch (error: any) {
     return { success: false, message: getErrorMessage(error) };

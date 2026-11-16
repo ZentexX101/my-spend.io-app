@@ -1,7 +1,7 @@
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useAuth } from "@/providers/AuthContexProvider";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -20,12 +20,15 @@ const SocialLogins = ({ planName, billingCycle }: SocialLoginsProps) => {
   const { showError } = useAlertDialog();
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const pendingRef = useRef(false);
 
   const handleGoogleLogin = async () => {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
     setIsLoading(true);
     try {
       const result = await signInWithGoogle();
-      console.log(JSON.stringify(result, null, 2));
+
       if (result.success) {
         const userData = result.data;
         const validPlans = ["tierOne", "tierTwo", "tierThree"];
@@ -51,6 +54,7 @@ const SocialLogins = ({ planName, billingCycle }: SocialLoginsProps) => {
         }
 
         // 4. New user → onboarding
+
         router.replace({
           pathname: "/onboarding",
           params: { plan_name: planName, billing_cycle: billingCycle },
@@ -61,6 +65,7 @@ const SocialLogins = ({ planName, billingCycle }: SocialLoginsProps) => {
     } catch (error: any) {
       showError(error.message || "Google sign-in failed", "Login Failed");
     } finally {
+      pendingRef.current = false;
       setIsLoading(false);
     }
   };

@@ -1,4 +1,4 @@
-// Displays a single-date or range calendar with Apply-to-confirm selection.
+// Mounts the calendar and skeleton together; reveals after the month grid lays out.
 import ChevronLeft from "@/assets/icons/transactions/calendar-chevron-left.svg";
 import ChevronRight from "@/assets/icons/transactions/calendar-chevron-right.svg";
 import CommonButton from "@/components/CommonButton";
@@ -10,11 +10,18 @@ import {
   parseDateOnly,
   toDateOnly,
 } from "@/utils/date";
-import { useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   BackHandler,
+  ScrollView,
   Pressable,
-  FlatList,
   StyleSheet,
   Text,
   View,
@@ -34,6 +41,7 @@ const CALENDAR_ENTER = FadeIn.duration(120)
 const CALENDAR_LAYOUT = LinearTransition.duration(180)
   .easing(Easing.inOut(Easing.quad))
   .reduceMotion(ReduceMotion.System);
+
 const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const DAY_ROW_HEIGHT = 44;
 const CALENDAR_CHROME_HEIGHT = 157;
@@ -41,8 +49,8 @@ const RANGE_HINT_HEIGHT = 28;
 const EDGE_GAP = 12;
 const POPUP_MAX_WIDTH = 358;
 const DAY_CIRCLE_SIZE = 34;
+
 const styles = StyleSheet.create({
-  // Keep native geometry stable when a previously transparent date becomes selected.
   dayCircle: {
     width: DAY_CIRCLE_SIZE,
     height: DAY_CIRCLE_SIZE,
@@ -57,10 +65,12 @@ interface DateRange {
 }
 
 interface BaseProps {
+  // Optional development diagnostics; normal calendar callers stay silent.
+  onTiming?: (stage: string) => void;
   anchor: LayoutRectangle;
   viewportHeight: number;
   minimumDate?: Date;
-  // Omitted keeps the existing transaction limit (today); null permits future dates.
+  // Omitted limits transactions to today; null permits future dates.
   maximumDate?: Date | null;
   onClose: () => void;
 }
@@ -81,6 +91,76 @@ type CalendarDatePickerProps = BaseProps &
       }
   );
 
+function CalendarSkeleton({
+  weekCount,
+  isRange,
+}: {
+  weekCount: number;
+  isRange: boolean;
+}) {
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel="Preparing calendar"
+      accessibilityState={{ busy: true }}
+      pointerEvents="none"
+      style={StyleSheet.absoluteFillObject}
+      className="overflow-hidden rounded-2xl bg-white pt-2"
+    >
+      <View className="h-12 flex-row items-center justify-between px-3">
+        <View className="h-5 w-5 rounded bg-inputField" />
+        <View className="h-4 w-32 rounded bg-inputField" />
+        <View className="h-5 w-5 rounded bg-inputField" />
+      </View>
+
+      <View className="mx-3 border-b border-inputFieldBorder" />
+
+      {isRange && (
+        <View className="h-7 items-center justify-center">
+          <View className="h-3 w-28 rounded bg-inputField" />
+        </View>
+      )}
+
+      <View className="h-8 flex-row items-center px-2">
+        {WEEKDAYS.map((weekday) => (
+          <View
+            key={weekday}
+            className="items-center"
+            style={{ width: "14.285714%" }}
+          >
+            <View className="h-2 w-5 rounded bg-inputField" />
+          </View>
+        ))}
+      </View>
+
+      <View className="flex-1 overflow-hidden">
+        {Array.from({ length: weekCount }, (_, week) => (
+          <View
+            key={week}
+            className="flex-row px-2"
+            style={{ height: DAY_ROW_HEIGHT }}
+          >
+            {WEEKDAYS.map((weekday) => (
+              <View
+                key={weekday}
+                className="items-center justify-center"
+                style={{ width: "14.285714%" }}
+              >
+                <View className="h-6 w-6 rounded-full bg-inputField" />
+              </View>
+            ))}
+          </View>
+        ))}
+      </View>
+
+      <View className="items-end px-2 pb-3 pt-3">
+        <View className="h-11 w-[120px] rounded bg-inputField" />
+      </View>
+    </View>
+  );
+}
+
 export default function CalendarDatePicker(props: CalendarDatePickerProps) {
   const {
     anchor,
@@ -88,6 +168,7 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
     minimumDate,
     maximumDate = new Date(),
     onClose,
+    onTiming,
   } = props;
 
   const maximumDateKey = maximumDate ? toDateOnly(maximumDate) : "9999-12-31";
@@ -96,14 +177,15 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
 
   const initialValue = isRange ? props.value.startDate : props.value;
   const savedDate = parseDateOnly(initialValue);
-
   const todayKey = toDateOnly(new Date());
+
   const fallbackKey =
     todayKey < minimumDateKey
       ? minimumDateKey
       : todayKey > maximumDateKey
         ? maximumDateKey
         : todayKey;
+
   const initialDate =
     savedDate &&
     isDateKeyInBounds(toDateOnly(savedDate), minimumDateKey, maximumDateKey)
@@ -120,17 +202,48 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
     createLocalDate(initialDate.getFullYear(), initialDate.getMonth(), 1),
   );
 
+  const [ready, setReady] = useState(false);
+  const closingRef = useRef(false);
+
+  useLayoutEffect(() => {
+    onTiming?.("calendar first layout-effect commit");
+    onTiming?.("date buttons mounted with skeleton");
+  }, [onTiming]);
+
+  useLayoutEffect(() => {
+    if (ready) onTiming?.("ready layout-effect commit / skeleton removed");
+  }, [ready, onTiming]);
+
+  useEffect(() => {
+    onTiming?.("calendar mounted effect");
+  }, [onTiming]);
+
+  useEffect(() => {
+    if (!ready || !onTiming) return;
+    onTiming?.("ready committed / skeleton removed");
+    const frame = requestAnimationFrame(() =>
+      onTiming?.("first JS frame after ready"),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [ready, onTiming]);
+
+  const close = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    onClose();
+  }, [onClose]);
+
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => {
-        onClose();
+        close();
         return true;
       },
     );
 
     return () => subscription.remove();
-  }, [onClose]);
+  }, [close]);
 
   const year = visibleMonth.getFullYear();
   const month = visibleMonth.getMonth();
@@ -143,6 +256,7 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
       Array.from({ length: weekCount }, (_, week) =>
         Array.from({ length: 7 }, (_, weekday) => {
           const day = week * 7 + weekday - firstWeekday + 1;
+
           return day >= 1 && day <= daysInMonth
             ? createLocalDate(year, month, day)
             : null;
@@ -168,7 +282,6 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
   let calendarHeight: number;
 
   if (props.mode === "range") {
-    // Keep the popup inside the screen and above the bottom navigation.
     const bottomLimit = viewportHeight - props.bottomClearance - EDGE_GAP;
 
     calendarHeight = Math.min(
@@ -191,7 +304,6 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
       Math.min(anchor.y, bottomLimit - calendarHeight),
     );
   } else {
-    // Preserve the existing single-date calendar's anchored placement.
     const fieldTop = Math.min(Math.max(anchor.y, 0), viewportHeight);
     const fieldBottom = Math.min(
       Math.max(anchor.y + anchor.height, 0),
@@ -214,19 +326,25 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
       return;
     }
 
-    // Preserve office behaviour: a third tap starts a fresh range.
+    // A third tap starts a new range, preserving existing behavior.
     setRange((current) => {
       if (!current.startDate || current.endDate) {
         return { startDate: dateKey, endDate: "" };
       }
 
       return dateKey < current.startDate
-        ? { startDate: dateKey, endDate: current.startDate }
-        : { startDate: current.startDate, endDate: dateKey };
+        ? {
+            startDate: dateKey,
+            endDate: current.startDate,
+          }
+        : {
+            startDate: current.startDate,
+            endDate: dateKey,
+          };
     });
   };
 
-  // Office behaviour also permits a start-only, open-ended filter.
+  // Start-only ranges remain valid for open-ended filters.
   const canApply =
     props.mode === "range"
       ? Boolean(
@@ -239,7 +357,7 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
       : isDateKeyInBounds(selectedDate, minimumDateKey, maximumDateKey);
 
   const applySelection = () => {
-    if (!canApply) return;
+    if (!ready || !canApply || closingRef.current) return;
 
     if (props.mode === "range") {
       props.onApply({ ...range });
@@ -247,7 +365,7 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
       props.onApply(selectedDate);
     }
 
-    onClose();
+    close();
   };
 
   return (
@@ -256,13 +374,16 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
         accessibilityRole="button"
         accessibilityLabel="Close calendar without applying"
         style={StyleSheet.absoluteFillObject}
-        onPress={onClose}
+        onPress={close}
       />
 
       <Animated.View
         entering={CALENDAR_ENTER}
         layout={CALENDAR_LAYOUT}
         accessibilityViewIsModal
+        onLayout={() => {
+          onTiming?.("skeleton shell laid out");
+        }}
         className="absolute rounded-2xl border border-inputFieldBorder bg-white pt-2 shadow-xl shadow-primaryBlack/25"
         style={{
           top: calendarTop,
@@ -271,199 +392,230 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
           height: calendarHeight,
         }}
       >
-        <View className="h-12 flex-row items-center px-2">
-          <ScalePressable
-            accessibilityRole="button"
-            accessibilityLabel="Previous month"
-            accessibilityState={{ disabled: !canGoPrevious }}
-            disabled={!canGoPrevious}
-            className={`h-11 w-11 items-center justify-center web:cursor-pointer ${canGoPrevious ? "opacity-100" : "opacity-30"}`}
-            onPress={() => setVisibleMonth(createLocalDate(year, month - 1, 1))}
-          >
-            <ChevronLeft />
-          </ScalePressable>
-
-          <Text
-            accessibilityRole="header"
-            className="flex-1 text-center font-PlusJakartaSans-SemiBold text-base text-primaryGreen"
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {visibleMonth.toLocaleDateString("en-US", {
-              month: "long",
-              year: "numeric",
-            })}
-          </Text>
-
-          <ScalePressable
-            accessibilityRole="button"
-            accessibilityLabel="Next month"
-            accessibilityState={{ disabled: !canGoNext }}
-            disabled={!canGoNext}
-            className={`h-11 w-11 items-center justify-center web:cursor-pointer ${
-              canGoNext ? "opacity-100" : "opacity-30"
-            }`}
-            onPress={() => setVisibleMonth(nextMonth)}
-          >
-            <ChevronRight />
-          </ScalePressable>
-        </View>
-
-        <View className="mx-3 border-b border-inputFieldBorder" />
-
-        {isRange && (
-          <Text
-            accessibilityLiveRegion="polite"
-            className="h-7 pt-1 text-center font-PlusJakartaSans-Regular text-xs text-primaryGray"
-          >
-            {!range.startDate
-              ? "Select a start date"
-              : !range.endDate
-                ? "Select an end date"
-                : "Range selected"}
-          </Text>
-        )}
-
-        <View className="h-8 flex-row items-center px-2">
-          {WEEKDAYS.map((weekday) => (
-            <Text
-              key={weekday}
-              className="text-center font-PlusJakartaSans-medium-500 text-[10px] text-primaryBlack"
-              style={{ width: "14.285714%" }}
-            >
-              {weekday}
-            </Text>
-          ))}
-        </View>
-
-        {/* Keep the action visible when the day grid needs to scroll. */}
-        <FlatList
-          key={`${year}-${month}`}
-          data={weeks}
-          keyExtractor={(_week, index) => `${year}-${month}-${index}`}
-          extraData={{ selectedDate, range }}
-          initialNumToRender={Math.max(
-            1,
-            Math.ceil(
-              (calendarHeight -
-                CALENDAR_CHROME_HEIGHT -
-                (isRange ? RANGE_HINT_HEIGHT : 0)) /
-                DAY_ROW_HEIGHT,
-            ),
-          )}
-          maxToRenderPerBatch={2}
-          windowSize={3}
-          getItemLayout={(_data, index) => ({
-            length: DAY_ROW_HEIGHT,
-            offset: index * DAY_ROW_HEIGHT,
-            index,
-          })}
+        <View
           className="flex-1"
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          renderItem={({ item: week }) => (
-            <View className="flex-row px-2" style={{ height: DAY_ROW_HEIGHT }}>
-              {week.map((date, index) => {
-                // Blank cells have no interaction and need no animation infrastructure.
-                if (!date)
-                  return (
-                    <View
-                      key={`empty-${index}`}
-                      style={{ width: "14.285714%", height: DAY_ROW_HEIGHT }}
-                    />
-                  );
-                const dateKey = toDateOnly(date);
-                const isOutOfBounds = !isDateKeyInBounds(
-                  dateKey,
-                  minimumDateKey,
-                  maximumDateKey,
-                );
-                const isEndpoint = isRange
-                  ? dateKey === range.startDate || dateKey === range.endDate
-                  : dateKey === selectedDate;
-                const isBetween =
-                  isRange &&
-                  Boolean(date && range.startDate && range.endDate) &&
-                  dateKey > range.startDate &&
-                  dateKey < range.endDate;
+          style={{ minHeight: 0, opacity: ready ? 1 : 0 }}
+          pointerEvents={ready ? "auto" : "none"}
+          accessibilityElementsHidden={!ready}
+          importantForAccessibility={ready ? "auto" : "no-hide-descendants"}
+          onLayout={(event) => {
+            if (event.nativeEvent.layout.height > 0) {
+              onTiming?.("calendar content laid out");
+            }
+          }}
+        >
+          <View className="h-12 flex-row items-center px-2">
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityLabel="Previous month"
+              accessibilityState={{ disabled: !canGoPrevious }}
+              disabled={!canGoPrevious}
+              className={`h-11 w-11 items-center justify-center web:cursor-pointer ${
+                canGoPrevious ? "opacity-100" : "opacity-30"
+              }`}
+              onPress={() =>
+                setVisibleMonth(createLocalDate(year, month - 1, 1))
+              }
+            >
+              <ChevronLeft />
+            </ScalePressable>
 
-                const content = (
-                  <View
-                    collapsable={false}
-                    style={styles.dayCircle}
-                    className={`items-center justify-center ${
-                      isEndpoint
-                        ? "bg-primaryGreen"
-                        : isBetween
-                          ? "bg-lightPrimaryGreen"
-                          : ""
-                    }`}
-                  >
-                    <Text
-                      className={`font-PlusJakartaSans-medium-500 text-sm ${
-                        isEndpoint
-                          ? "text-white"
-                          : isBetween
-                            ? "text-primaryGreen"
-                            : "text-primaryBlack"
-                      }`}
-                    >
-                      {date.getDate()}
-                    </Text>
-                  </View>
-                );
-                // Disabled dates keep their appearance/accessibility, without mounting
-                // per-button animation worklets that can never be used.
-                if (isOutOfBounds)
-                  return (
-                    <View
-                      key={dateKey}
-                      accessible
-                      accessibilityRole="button"
-                      accessibilityLabel={formatDateOnly(dateKey)}
-                      accessibilityState={{
-                        disabled: true,
-                        selected: isEndpoint || isBetween,
-                      }}
-                      className="items-center justify-center opacity-30"
-                      style={{ width: "14.285714%", height: DAY_ROW_HEIGHT }}
-                    >
-                      {content}
-                    </View>
-                  );
-                return (
-                  <ScalePressable
-                    key={dateKey}
-                    wrapperStyle={{
-                      width: "14.285714%",
-                      height: DAY_ROW_HEIGHT,
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={formatDateOnly(dateKey)}
-                    accessibilityState={{
-                      selected: isEndpoint || isBetween,
-                    }}
-                    className="h-full w-full items-center justify-center web:cursor-pointer"
-                    onPress={() => selectDate(dateKey)}
-                  >
-                    {content}
-                  </ScalePressable>
-                );
+            <Text
+              accessibilityRole="header"
+              className="flex-1 text-center font-PlusJakartaSans-SemiBold text-base text-primaryGreen"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {visibleMonth.toLocaleDateString("en-US", {
+                month: "long",
+                year: "numeric",
               })}
-            </View>
-          )}
-        />
+            </Text>
 
-        <View className="items-end px-2 pb-3 pt-3">
-          <View className="w-[120px]">
-            <CommonButton
-              size="compact"
-              buttonText="Apply"
-              condition={!canApply}
-              onPressFunc={applySelection}
-            />
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityLabel="Next month"
+              accessibilityState={{ disabled: !canGoNext }}
+              disabled={!canGoNext}
+              className={`h-11 w-11 items-center justify-center web:cursor-pointer ${
+                canGoNext ? "opacity-100" : "opacity-30"
+              }`}
+              onPress={() => setVisibleMonth(nextMonth)}
+            >
+              <ChevronRight />
+            </ScalePressable>
+          </View>
+
+          <View className="mx-3 border-b border-inputFieldBorder" />
+
+          {isRange && (
+            <Text
+              accessibilityLiveRegion="polite"
+              className="h-7 pt-1 text-center font-PlusJakartaSans-Regular text-xs text-primaryGray"
+            >
+              {!range.startDate
+                ? "Select a start date"
+                : !range.endDate
+                  ? "Select an end date"
+                  : "Range selected"}
+            </Text>
+          )}
+
+          <View className="h-8 flex-row items-center px-2">
+            {WEEKDAYS.map((weekday) => (
+              <Text
+                key={weekday}
+                className="text-center font-PlusJakartaSans-medium-500 text-[10px] text-primaryBlack"
+                style={{ width: "14.285714%" }}
+              >
+                {weekday}
+              </Text>
+            ))}
+          </View>
+
+          <ScrollView
+            key={`${year}-${month}`}
+            className="flex-1"
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
+            onContentSizeChange={(_, height) => {
+              if (height > 0) {
+                onTiming?.("date grid content size callback");
+              }
+            }}
+          >
+            {/* At most six rows: render directly, scroll only if space is tight. */}
+            <View
+              onLayout={(event) => {
+                if (event.nativeEvent.layout.height <= 0 || closingRef.current)
+                  return;
+                onTiming?.("date grid measured");
+                if (!ready) {
+                  onTiming?.("grid layout / ready update requested");
+                  setReady(true);
+                }
+              }}
+            >
+              {weeks.map((week, weekIndex) => (
+                <View
+                  key={`${year}-${month}-${weekIndex}`}
+                  className="flex-row px-2"
+                  style={{ height: DAY_ROW_HEIGHT }}
+                >
+                  {week.map((date, index) => {
+                    if (!date) {
+                      return (
+                        <View
+                          key={`empty-${index}`}
+                          style={{
+                            width: "14.285714%",
+                            height: DAY_ROW_HEIGHT,
+                          }}
+                        />
+                      );
+                    }
+
+                    const dateKey = toDateOnly(date);
+                    const isOutOfBounds = !isDateKeyInBounds(
+                      dateKey,
+                      minimumDateKey,
+                      maximumDateKey,
+                    );
+                    const isEndpoint = isRange
+                      ? dateKey === range.startDate || dateKey === range.endDate
+                      : dateKey === selectedDate;
+                    const isBetween =
+                      isRange &&
+                      Boolean(range.startDate && range.endDate) &&
+                      dateKey > range.startDate &&
+                      dateKey < range.endDate;
+
+                    const content = (
+                      <View
+                        collapsable={false}
+                        style={styles.dayCircle}
+                        className={`items-center justify-center ${
+                          isEndpoint
+                            ? "bg-primaryGreen"
+                            : isBetween
+                              ? "bg-lightPrimaryGreen"
+                              : ""
+                        }`}
+                      >
+                        <Text
+                          className={`font-PlusJakartaSans-medium-500 text-sm ${
+                            isEndpoint
+                              ? "text-white"
+                              : isBetween
+                                ? "text-primaryGreen"
+                                : "text-primaryBlack"
+                          }`}
+                        >
+                          {date.getDate()}
+                        </Text>
+                      </View>
+                    );
+
+                    // Disabled dates do not need press-animation worklets.
+                    if (isOutOfBounds) {
+                      return (
+                        <View
+                          key={dateKey}
+                          accessible
+                          accessibilityRole="button"
+                          accessibilityLabel={formatDateOnly(dateKey)}
+                          accessibilityState={{
+                            disabled: true,
+                            selected: isEndpoint || isBetween,
+                          }}
+                          className="items-center justify-center opacity-30"
+                          style={{
+                            width: "14.285714%",
+                            height: DAY_ROW_HEIGHT,
+                          }}
+                        >
+                          {content}
+                        </View>
+                      );
+                    }
+
+                    return (
+                      <ScalePressable
+                        key={dateKey}
+                        wrapperStyle={{
+                          width: "14.285714%",
+                          height: DAY_ROW_HEIGHT,
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={formatDateOnly(dateKey)}
+                        accessibilityState={{
+                          selected: isEndpoint || isBetween,
+                        }}
+                        className="h-full w-full items-center justify-center web:cursor-pointer"
+                        onPress={() => selectDate(dateKey)}
+                      >
+                        {content}
+                      </ScalePressable>
+                    );
+                  })}
+                </View>
+              ))}
+            </View>
+          </ScrollView>
+
+          <View className="items-end px-2 pb-3 pt-3">
+            <View className="w-[120px]">
+              <CommonButton
+                size="compact"
+                buttonText="Apply"
+                condition={!canApply}
+                onPressFunc={applySelection}
+              />
+            </View>
           </View>
         </View>
+        {!ready && <CalendarSkeleton weekCount={weekCount} isRange={isRange} />}
       </Animated.View>
     </View>
   );

@@ -1,9 +1,13 @@
-// Dashboard header that shows the signed-in user and current balance.
+// Displays the Home balance header and opens Settings from the avatar.
+// Reuses UserAvatar so photo loading and initial fallback stay consistent.
 import HomeHeaderPattern from "@/assets/icons/home/home-header-pattern.svg";
+import UserAvatar from "@/components/Profile/UserAvatar";
 import Logo from "@/components/ui/Logo";
+import ScalePressable from "@/components/ui/ScalePressable";
 import type { User } from "@/types/User";
 import { Feather } from "@expo/vector-icons";
-import { Image } from "expo-image";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useRef } from "react";
 import { Text, View } from "react-native";
 
 interface HomeHeaderProps {
@@ -12,9 +16,25 @@ interface HomeHeaderProps {
   dateRange: string;
 }
 
-const HomeHeader = ({ user, balance, dateRange }: HomeHeaderProps) => {
-  const firstName = user?.firstName?.trim() || "User";
-  const userInitial = firstName.charAt(0).toUpperCase();
+export default function HomeHeader({
+  user,
+  balance,
+  dateRange,
+}: HomeHeaderProps) {
+  const router = useRouter();
+  const openingRef = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      openingRef.current = false;
+    }, []),
+  );
+  // Open Settings once per tap sequence; reset the guard when Home regains focus.
+  const openSettings = () => {
+    if (openingRef.current) return;
+    openingRef.current = true;
+    router.push("/settings");
+  };
 
   return (
     <View className="overflow-hidden bg-[#003023] px-4 pb-16 pt-3">
@@ -26,22 +46,16 @@ const HomeHeader = ({ user, balance, dateRange }: HomeHeaderProps) => {
       </View>
 
       <View className="z-10 flex-row items-center justify-between">
-        {/* Home Figma logo size: 110 x 26 */}
         <Logo variant="home" logoWidth={110} logoHeight={26} />
 
-        {user?.picture ? (
-          <Image
-            source={{ uri: user.picture }}
-            contentFit="cover"
-            className="h-8 w-8 rounded-full border border-white/30"
-          />
-        ) : (
-          <View className="h-8 w-8 items-center justify-center rounded-full bg-lightPrimaryGreen">
-            <Text className="font-PlusJakartaSans-Bold-700 text-xs text-primaryGreen">
-              {userInitial}
-            </Text>
-          </View>
-        )}
+        <ScalePressable
+          accessibilityRole="button"
+          accessibilityLabel="Open account settings"
+          onPress={openSettings}
+          className="h-11 w-11 items-center justify-center rounded-full web:cursor-pointer"
+        >
+          <UserAvatar user={user} size={32} />
+        </ScalePressable>
       </View>
 
       <View className="z-10 mt-7">
@@ -63,6 +77,4 @@ const HomeHeader = ({ user, balance, dateRange }: HomeHeaderProps) => {
       </View>
     </View>
   );
-};
-
-export default HomeHeader;
+}

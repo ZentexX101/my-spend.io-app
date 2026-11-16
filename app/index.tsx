@@ -6,12 +6,20 @@ export default function Index() {
   const [seen, setSeen] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
+    let active = true;
     const checkOnboarding = async () => {
-      const value = await AsyncStorage.getItem("hasSeenOnboarding");
-      setSeen(value);
+      try {
+        const value = await AsyncStorage.getItem("hasSeenOnboarding");
+        if (active) setSeen(value);
+      } catch {
+        if (active) setSeen(null);
+      }
     };
 
-    checkOnboarding();
+    void checkOnboarding();
+    return () => {
+      active = false;
+    };
   }, []);
 
   // asyncstorage reading is still not done yet
