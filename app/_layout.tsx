@@ -1,3 +1,4 @@
+import { CatalogProvider } from "@/providers/CatalogProvider";
 import "@/global.css";
 import { AlertDialogProvider } from "@/providers/AlertDialogProvider";
 import { AuthContextProvider } from "@/providers/AuthContexProvider";
@@ -45,6 +46,7 @@ export default function RootLayout() {
       <QueryProvider>
         <AuthContextProvider>
           <AlertDialogProvider>
+            <CatalogProvider>
             <IncomePreviewProvider>
               <ExpensePreviewProvider>
                 <ProductPreviewProvider>
@@ -169,6 +171,7 @@ export default function RootLayout() {
                 </ProductPreviewProvider>
               </ExpensePreviewProvider>
             </IncomePreviewProvider>
+            </CatalogProvider>
           </AlertDialogProvider>
         </AuthContextProvider>
       </QueryProvider>

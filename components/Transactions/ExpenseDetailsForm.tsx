@@ -1,3 +1,4 @@
+import { useCatalogOptions, useCatalogDraftLock } from "@/providers/CatalogProvider";
 // Collects an Expense draft and opens selectors after keyboard/layout completion.
 // Add/Edit share fields; financial validation and saving remain owned by callers.
 import FieldEditIcon from "@/assets/icons/income/income-edit-field.svg";
@@ -13,12 +14,12 @@ import ScalePressable from "@/components/ui/ScalePressable";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import type { ExpenseDraft, ExpenseFormErrors } from "@/types/Transaction";
 import {
-  EXPENSE_CATEGORY_OPTIONS,
-  EXPENSE_EVENT_OPTIONS,
+  EXPENSE_CATEGORY_OPTIONS as DEFAULT_EXPENSE_CATEGORY_OPTIONS,
+  EXPENSE_EVENT_OPTIONS as DEFAULT_EXPENSE_EVENT_OPTIONS,
   MOST_USED_EXPENSE_CATEGORY_NAMES,
   RECENT_EXPENSE_EVENT_NAMES,
 } from "@/utils/constants/expense";
-import { PAYMENT_METHOD_OPTIONS } from "@/utils/constants/transaction";
+import { PAYMENT_METHOD_OPTIONS as DEFAULT_PAYMENT_METHOD_OPTIONS } from "@/utils/constants/transaction";
 import { formatDateOnly } from "@/utils/date";
 import { groupTransactionOptions } from "@/utils/transactionOptions";
 import {
@@ -172,6 +173,13 @@ export const ExpenseDetailsForm = ({
   onChange,
   onPickerOpenChange,
 }: ExpenseDetailsFormProps) => {
+  const EXPENSE_CATEGORY_OPTIONS = useCatalogOptions("Expense", DEFAULT_EXPENSE_CATEGORY_OPTIONS);
+  useCatalogDraftLock("Expense", draft.category);
+  const EXPENSE_EVENT_OPTIONS = useCatalogOptions("Event", DEFAULT_EXPENSE_EVENT_OPTIONS);
+  useCatalogDraftLock("Event", draft.event);
+  const PAYMENT_METHOD_OPTIONS = useCatalogOptions("Transaction", DEFAULT_PAYMENT_METHOD_OPTIONS);
+  useCatalogDraftLock("Transaction", draft.paymentMethod);
+
   const isEditing = variant === "edit";
   const { showError } = useAlertDialog();
 

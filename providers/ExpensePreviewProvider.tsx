@@ -1,3 +1,4 @@
+import { useCatalogOptions } from "@/providers/CatalogProvider";
 // Owns session-only Expense records shared by Submit, Overview, Edit and Details.
 import {
   createContext,
@@ -9,7 +10,7 @@ import {
 } from "react";
 import type { ExpenseAlertSetup, ExpenseEntry } from "@/types/Expense";
 import type { ExpenseDraft } from "@/types/Transaction";
-import { EXPENSE_CATEGORY_OPTIONS } from "@/utils/constants/expense";
+import { EXPENSE_CATEGORY_OPTIONS as DEFAULT_EXPENSE_CATEGORY_OPTIONS } from "@/utils/constants/expense";
 import { applyExpenseDraft, applyExpenseEdit } from "@/utils/expense";
 import { canManageTransactionAlerts } from "@/utils/alert";
 import { applyReminderChange, type ReminderChange } from "@/utils/reminder";
@@ -30,6 +31,7 @@ export const ExpensePreviewContext = createContext<
 >(undefined);
 
 export function ExpensePreviewProvider({ children }: { children: ReactNode }) {
+  const EXPENSE_CATEGORY_OPTIONS = useCatalogOptions("Expense", DEFAULT_EXPENSE_CATEGORY_OPTIONS);
   // Start empty so Figma's empty state is real; Submit creates testable local data.
   const [entries, setEntries] = useState<ExpenseEntry[]>([]);
   const nextId = useRef(1);
@@ -95,7 +97,7 @@ export function ExpensePreviewProvider({ children }: { children: ReactNode }) {
       setEntries((current) => [entry, ...current]);
       return id;
     },
-    [],
+    [EXPENSE_CATEGORY_OPTIONS],
   );
   const updateExpense = useCallback(
     (id: string, draft: ExpenseDraft, reminderChange?: ReminderChange) => {
@@ -112,7 +114,7 @@ export function ExpensePreviewProvider({ children }: { children: ReactNode }) {
         current.map((entry) => (entry.id === id ? updated : entry)),
       );
     },
-    [entries],
+    [entries, EXPENSE_CATEGORY_OPTIONS],
   );
   const deleteExpense = useCallback(
     (id: string) =>

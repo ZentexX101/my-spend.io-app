@@ -1,3 +1,4 @@
+import { useCatalogOptions } from "@/providers/CatalogProvider";
 // Composes shared overview/log UI with local Subscription data and renewal dates.
 import SubscriptionCategoryIcon from "@/components/Transactions/SubscriptionCategoryIcon";
 import TransactionHistoryScreen from "@/components/Transactions/TransactionHistoryScreen";
@@ -9,7 +10,7 @@ import TransactionEmptyState from "@/components/Transactions/TransactionEmptySta
 import UpcomingAlertSection from "@/components/Transactions/UpcomingAlertSection";
 import { useSubscriptionPreview } from "@/hooks/useSubscriptionPreview";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
-import { SUBSCRIPTION_CATEGORY_OPTIONS } from "@/utils/constants/subscription";
+import { SUBSCRIPTION_CATEGORY_OPTIONS as DEFAULT_SUBSCRIPTION_CATEGORY_OPTIONS } from "@/utils/constants/subscription";
 import {
   buildSubscriptionOverview,
   filterSubscriptionEntries,
@@ -20,6 +21,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 export default function SubscriptionScreen() {
+  const SUBSCRIPTION_CATEGORY_OPTIONS = useCatalogOptions("Subscription", DEFAULT_SUBSCRIPTION_CATEGORY_OPTIONS);
   const router = useRouter();
   const { entries, deleteSubscription } = useSubscriptionPreview();
   const { showInfo } = useAlertDialog();

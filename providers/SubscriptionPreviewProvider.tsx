@@ -1,3 +1,5 @@
+import { useCatalogOptions } from "@/providers/CatalogProvider";
+import { SUBSCRIPTION_CATEGORY_OPTIONS } from "@/utils/constants/subscription";
 // Keeps Subscription CRUD in memory; a full reload clears these preview records.
 import type {
   SubscriptionEntry,
@@ -36,6 +38,7 @@ export function SubscriptionPreviewProvider({
 }: {
   children: ReactNode;
 }) {
+  const catalogOptions = useCatalogOptions("Subscription", SUBSCRIPTION_CATEGORY_OPTIONS);
   const [entries, setEntries] = useState<SubscriptionEntry[]>([]);
   const nextId = useRef(1);
   const changeReminder = useCallback(
@@ -54,9 +57,10 @@ export function SubscriptionPreviewProvider({
     assertValidSubscription(input);
     const id = `subscription-preview-${nextId.current++}`;
     const entry = createSubscriptionSnapshot(id, input);
+    entry.category = catalogOptions.find(item => item.name === input.draft.category.trim()) ?? entry.category;
     setEntries((current) => [entry, ...current]);
     return id;
-  }, []);
+  }, [catalogOptions]);
   const updateSubscription = useCallback(
     (id: string, input: SubscriptionSubmission, preserveReminders = false) => {
       const original = entries.find((entry) => entry.id === id);
@@ -65,11 +69,12 @@ export function SubscriptionPreviewProvider({
       if (preserveReminders) input = { ...input, alert: original.alert };
       assertValidSubscription(input, original);
       const updated = createSubscriptionSnapshot(id, input, original);
+      updated.category = catalogOptions.find(item => item.name === input.draft.category.trim()) ?? updated.category;
       setEntries((current) =>
         current.map((entry) => (entry.id === id ? updated : entry)),
       );
     },
-    [entries],
+    [entries, catalogOptions],
   );
   const deleteSubscription = useCallback(
     (id: string) =>

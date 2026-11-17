@@ -1,3 +1,4 @@
+import { useCatalogOptions, useCatalogDraftLock } from "@/providers/CatalogProvider";
 // Subscription-only fields inside the shared keyboard-safe sheet and horizontal pager.
 import GroupedOptionPicker from "@/components/Transactions/GroupedOptionPicker";
 import PaymentMethodPicker from "@/components/Transactions/PaymentMethodPicker";
@@ -17,9 +18,9 @@ import type {
 import {
   BILLING_FREQUENCY_OPTIONS,
   MOST_USED_SUBSCRIPTION_CATEGORY_NAMES,
-  SUBSCRIPTION_CATEGORY_OPTIONS,
+  SUBSCRIPTION_CATEGORY_OPTIONS as DEFAULT_SUBSCRIPTION_CATEGORY_OPTIONS,
 } from "@/utils/constants/subscription";
-import { PAYMENT_METHOD_OPTIONS } from "@/utils/constants/transaction";
+import { PAYMENT_METHOD_OPTIONS as DEFAULT_PAYMENT_METHOD_OPTIONS } from "@/utils/constants/transaction";
 import { formatDateOnly, parseDateOnly, toDateOnly } from "@/utils/date";
 import { groupTransactionOptions } from "@/utils/transactionOptions";
 import {
@@ -51,12 +52,7 @@ type PickerField =
 type Action =
   | { kind: "picker"; field: PickerField }
   | { kind: "error"; field: keyof SubscriptionFormErrors };
-const CATEGORY_SECTIONS = groupTransactionOptions(
-  SUBSCRIPTION_CATEGORY_OPTIONS,
-  MOST_USED_SUBSCRIPTION_CATEGORY_NAMES,
-  "Most Used Categories",
-  "All Categories",
-);
+
 const DATE_FIELDS: { field: DateField; label: string }[] = [
   { field: "startDate", label: "Start Date *" },
   { field: "nextBillingDate", label: "Next Billing Date *" },
@@ -92,6 +88,16 @@ export default function SubscriptionDetailsForm({
   variant?: "add" | "edit";
   children?: ReactNode;
 }) {
+  const SUBSCRIPTION_CATEGORY_OPTIONS = useCatalogOptions("Subscription", DEFAULT_SUBSCRIPTION_CATEGORY_OPTIONS);
+  useCatalogDraftLock("Subscription", draft.category);
+  const PAYMENT_METHOD_OPTIONS = useCatalogOptions("Transaction", DEFAULT_PAYMENT_METHOD_OPTIONS);
+  useCatalogDraftLock("Transaction", draft.paymentMethod);
+const CATEGORY_SECTIONS = groupTransactionOptions(
+  SUBSCRIPTION_CATEGORY_OPTIONS,
+  MOST_USED_SUBSCRIPTION_CATEGORY_NAMES,
+  "Most Used Categories",
+  "All Categories",
+);
   const isEditing = variant === "edit";
   const inputs = useRef<Partial<Record<Field, TextInput | null>>>({});
   const scrollRef = useRef<ScrollView>(null);

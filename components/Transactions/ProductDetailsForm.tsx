@@ -1,3 +1,4 @@
+import { useCatalogOptions, useCatalogDraftLock } from "@/providers/CatalogProvider";
 // Product Details body: shared selectors, bounded pickers and keyboard-safe inputs.
 import ProductCategoryIcon from "@/components/Transactions/ProductCategoryIcon";
 import TransactionSelectField from "@/components/Transactions/TransactionSelectField";
@@ -18,9 +19,9 @@ import type {
 } from "@/types/Product";
 import {
   MOST_USED_PRODUCT_CATEGORY_NAMES,
-  PRODUCT_CATEGORY_OPTIONS,
+  PRODUCT_CATEGORY_OPTIONS as DEFAULT_PRODUCT_CATEGORY_OPTIONS,
 } from "@/utils/constants/product";
-import { PAYMENT_METHOD_OPTIONS } from "@/utils/constants/transaction";
+import { PAYMENT_METHOD_OPTIONS as DEFAULT_PAYMENT_METHOD_OPTIONS } from "@/utils/constants/transaction";
 import { groupTransactionOptions } from "@/utils/transactionOptions";
 import { formatDateOnly, parseDateOnly } from "@/utils/date";
 import { isProductCardMethod } from "@/utils/validators/productValidator";
@@ -53,12 +54,7 @@ type PendingAction =
   | { kind: "picker"; field: PickerField }
   | { kind: "error"; field: keyof ProductFormErrors };
 
-const CATEGORY_SECTIONS = groupTransactionOptions(
-  PRODUCT_CATEGORY_OPTIONS,
-  MOST_USED_PRODUCT_CATEGORY_NAMES,
-  "Most Used Categories",
-  "All Categories",
-);
+
 
 function ProductInput({
   label,
@@ -144,6 +140,16 @@ export default function ProductDetailsForm({
   variant?: "add" | "edit";
   children?: ReactNode;
 }) {
+  const PRODUCT_CATEGORY_OPTIONS = useCatalogOptions("Product", DEFAULT_PRODUCT_CATEGORY_OPTIONS);
+  useCatalogDraftLock("Product", draft.category);
+  const PAYMENT_METHOD_OPTIONS = useCatalogOptions("Transaction", DEFAULT_PAYMENT_METHOD_OPTIONS);
+  useCatalogDraftLock("Transaction", draft.paymentMethod);
+const CATEGORY_SECTIONS = groupTransactionOptions(
+  PRODUCT_CATEGORY_OPTIONS,
+  MOST_USED_PRODUCT_CATEGORY_NAMES,
+  "Most Used Categories",
+  "All Categories",
+);
   const isEditing = variant === "edit";
   const scrollRef = useRef<ScrollView>(null);
   const layouts = useRef<Partial<Record<Field, LayoutRectangle>>>({});

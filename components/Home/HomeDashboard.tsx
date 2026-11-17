@@ -77,7 +77,8 @@ const HomeDashboard = () => {
       feature.id === "subscription" ||
       feature.id === "loan" ||
       feature.id === "alert" ||
-      feature.id === "report"
+      feature.id === "report" ||
+      feature.id === "add"
     ) {
       if (isOpeningFeatureRef.current) return;
       isOpeningFeatureRef.current = true;
@@ -90,6 +91,7 @@ const HomeDashboard = () => {
         loan: "/loan",
         alert: "/notification",
         report: "/reports",
+        add: "/categories",
       } as const;
 
       router.push(routes[feature.id]);

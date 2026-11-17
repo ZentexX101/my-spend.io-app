@@ -1,3 +1,4 @@
+import { useCatalogOptions, useCatalogDraftLock } from "@/providers/CatalogProvider";
 // Collects income details, manages anchored pickers,
 // and keeps the optional Notes input visible during keyboard changes.
 import PaymentMethodPicker, {
@@ -11,9 +12,9 @@ import IncomeSourcePicker, {
 import { useLayoutSettledCallback } from "@/hooks/useLayoutSettledCallback";
 import type { IncomeDraft, IncomeFormErrors } from "@/types/Transaction";
 import {
-  INCOME_SOURCE_OPTIONS,
+  INCOME_SOURCE_OPTIONS as DEFAULT_INCOME_SOURCE_OPTIONS,
   MOST_USED_INCOME_SOURCE_NAMES,
-  PAYMENT_METHOD_OPTIONS,
+  PAYMENT_METHOD_OPTIONS as DEFAULT_PAYMENT_METHOD_OPTIONS,
 } from "@/utils/constants/transaction";
 import TransactionSelectField from "@/components/Transactions/TransactionSelectField";
 import FieldError from "@/components/ui/FieldError";
@@ -69,6 +70,11 @@ export default function IncomeDetailsForm({
   onChange,
   onPickerOpenChange,
 }: IncomeDetailsFormProps) {
+  const INCOME_SOURCE_OPTIONS = useCatalogOptions("Income", DEFAULT_INCOME_SOURCE_OPTIONS);
+  useCatalogDraftLock("Income", draft.source);
+  const PAYMENT_METHOD_OPTIONS = useCatalogOptions("Transaction", DEFAULT_PAYMENT_METHOD_OPTIONS);
+  useCatalogDraftLock("Transaction", draft.paymentMethod);
+
   const isEditing = variant === "edit";
   const [showNotes, setShowNotes] = useState(isEditing);
   const [viewportHeight, setViewportHeight] = useState(0);

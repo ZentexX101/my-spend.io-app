@@ -1,3 +1,4 @@
+import { useCatalogOptions } from "@/providers/CatalogProvider";
 // Coordinates draft Income filters and their calendar/category popups.
 import CommonButton from "@/components/CommonButton";
 import { IncomeIcon } from "@/components/Income/IncomeIconButton";
@@ -46,22 +47,6 @@ interface IncomeFilterPanelProps {
   methodOptions?: { id: string; label: string; value: string }[];
 }
 
-// UI adapter: the selector does not depend on source icons or API details.
-const CATEGORY_OPTIONS = INCOME_SOURCE_OPTIONS.map((source) => ({
-  id: source.id,
-  label: source.name,
-  value: source.name,
-}));
-
-const METHOD_OPTIONS = [
-  { id: "default", label: "Default", value: "Default" },
-  ...PAYMENT_METHOD_OPTIONS.map((method) => ({
-    id: method.id,
-    label: method.name,
-    value: method.name,
-  })),
-];
-
 function formatFilterDate(value: string): string {
   return (
     parseDateOnly(value)?.toLocaleDateString("en-GB", {
@@ -81,8 +66,28 @@ export default function IncomeFilterPanel({
   value,
   onClose,
   onApply,
-  methodOptions = METHOD_OPTIONS,
+  methodOptions,
 }: IncomeFilterPanelProps) {
+  const sources = useCatalogOptions("Income", INCOME_SOURCE_OPTIONS);
+  const methods = useCatalogOptions("Transaction", PAYMENT_METHOD_OPTIONS);
+// UI adapter: the selector does not depend on source icons or API details.
+const CATEGORY_OPTIONS = sources.map((source) => ({
+  id: source.id,
+  label: source.name,
+  value: source.name,
+}));
+
+const METHOD_OPTIONS = [
+  { id: "default", label: "Default", value: "Default" },
+  ...methods.map((method) => ({
+    id: method.id,
+    label: method.name,
+    value: method.name,
+  })),
+];
+
+
+  const resolvedMethods = methodOptions ?? METHOD_OPTIONS;
   const categories = categoryOptions
     ? categoryOptions.map((item) => ({
         id: item.id,
@@ -415,7 +420,7 @@ export default function IncomeFilterPanel({
               ? "Notification Channels"
               : "All Payment Methods"
           }
-          options={methodOptions}
+          options={resolvedMethods}
           selectedValues={[draft.method]}
           multiple={false}
           anchor={popupAnchor}

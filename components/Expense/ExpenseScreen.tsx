@@ -1,3 +1,4 @@
+import { useCatalogOptions } from "@/providers/CatalogProvider";
 // Expense-specific state feeds the shared log UI; all actions are session-local.
 import TransactionHistoryScreen from "@/components/Transactions/TransactionHistoryScreen";
 import TransactionLogRow from "@/components/Transactions/TransactionLogRow";
@@ -8,7 +9,7 @@ import ExpenseOverview from "@/components/Expense/ExpenseOverview";
 import { useExpensePreview } from "@/hooks/useExpensePreview";
 import { useIncomePreview } from "@/hooks/useIncomePreview";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
-import { EXPENSE_CATEGORY_OPTIONS } from "@/utils/constants/expense";
+import { EXPENSE_CATEGORY_OPTIONS as DEFAULT_EXPENSE_CATEGORY_OPTIONS } from "@/utils/constants/expense";
 import UpcomingAlertSection, {
   type UpcomingAlertItem,
 } from "@/components/Transactions/UpcomingAlertSection";
@@ -25,6 +26,7 @@ import { useMemo } from "react";
 import { useRouter } from "expo-router";
 
 export default function ExpenseScreen() {
+  const EXPENSE_CATEGORY_OPTIONS = useCatalogOptions("Expense", DEFAULT_EXPENSE_CATEGORY_OPTIONS);
   const router = useRouter();
   const { entries, deleteExpense } = useExpensePreview();
   const { entries: incomes } = useIncomePreview();

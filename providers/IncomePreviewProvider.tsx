@@ -1,7 +1,8 @@
+import { useCatalogOptions } from "@/providers/CatalogProvider";
 // Owns session-only Income records shared by Submit, Overview, Edit and Details.
 import type { IncomeEntry } from "@/types/Income";
 import type { IncomeDraft } from "@/types/Transaction";
-import { INCOME_SOURCE_OPTIONS } from "@/utils/constants/transaction";
+import { INCOME_SOURCE_OPTIONS as DEFAULT_INCOME_SOURCE_OPTIONS } from "@/utils/constants/transaction";
 import { applyIncomeDraft } from "@/utils/income";
 import { validateIncomeDraft } from "@/utils/validators/incomeValidator";
 import {
@@ -25,6 +26,7 @@ export const IncomePreviewContext = createContext<
 >(undefined);
 
 export function IncomePreviewProvider({ children }: { children: ReactNode }) {
+  const INCOME_SOURCE_OPTIONS = useCatalogOptions("Income", DEFAULT_INCOME_SOURCE_OPTIONS);
   const [entries, setEntries] = useState<IncomeEntry[]>([]);
   const nextId = useRef(1);
 
@@ -54,7 +56,7 @@ export function IncomePreviewProvider({ children }: { children: ReactNode }) {
     ]);
 
     return id;
-  }, []);
+  }, [INCOME_SOURCE_OPTIONS]);
 
   const updateIncome = useCallback((id: string, draft: IncomeDraft) => {
     setEntries((current) =>
@@ -64,7 +66,7 @@ export function IncomePreviewProvider({ children }: { children: ReactNode }) {
           : entry,
       ),
     );
-  }, []);
+  }, [INCOME_SOURCE_OPTIONS]);
 
   const deleteIncome = useCallback((id: string) => {
     setEntries((current) => current.filter((entry) => entry.id !== id));

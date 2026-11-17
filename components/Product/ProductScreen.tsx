@@ -1,3 +1,4 @@
+import { useCatalogOptions } from "@/providers/CatalogProvider";
 // Composes local Product statistics, nearest reminder and searchable warranty log.
 import TransactionOverviewHeader from "@/components/Transactions/TransactionOverviewHeader";
 import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
@@ -10,7 +11,7 @@ import UpcomingAlertSection, {
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useProductPreview } from "@/hooks/useProductPreview";
 import { getAlertRowTimestamp } from "@/utils/alert";
-import { PRODUCT_CATEGORY_OPTIONS } from "@/utils/constants/product";
+import { PRODUCT_CATEGORY_OPTIONS as DEFAULT_PRODUCT_CATEGORY_OPTIONS } from "@/utils/constants/product";
 import { parseDateOnly, toDateOnly } from "@/utils/date";
 import { filterProductEntries } from "@/utils/product";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -28,6 +29,7 @@ function formatPeriodDate(value: string): string {
 }
 
 export default function ProductScreen() {
+  const PRODUCT_CATEGORY_OPTIONS = useCatalogOptions("Product", DEFAULT_PRODUCT_CATEGORY_OPTIONS);
   const router = useRouter();
   const { entries, deleteProduct } = useProductPreview();
   const { showInfo } = useAlertDialog();
