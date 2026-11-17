@@ -1,0 +1,54 @@
+// Figma Security layout; sensitive account actions remain disconnected previews.
+import EditIcon from "@/assets/icons/income/income-edit-field.svg";
+import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
+import IncomePageHeader from "@/components/Income/IncomePageHeader";
+import ScalePressable from "@/components/ui/ScalePressable";
+import { useAlertDialog } from "@/hooks/useAlertDialog";
+import { useIsFocused } from "@react-navigation/native";
+import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useEffect, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+export default function SecurityScreen() {
+  const router = useRouter();
+  const focused = useIsFocused();
+  const insets = useSafeAreaInsets();
+  const { showInfo } = useAlertDialog();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  return (
+    <View className="flex-1 bg-white" style={{ paddingTop: insets.top }}>
+      {focused && <StatusBar style="dark" />}
+      <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
+        <IncomePageHeader title="Security" titleSize="base" onBack={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace("/settings");
+        }} />
+      </View>
+      <View className="flex-1" style={{ marginLeft: insets.left, marginRight: insets.right }}>
+        <View className="gap-4 px-5 py-4">
+          {["Change Password", "Phone Number", "Delete Account"].map((label) => (
+            <ScalePressable key={label} accessibilityRole="button" accessibilityLabel={label}
+              onPress={() => showInfo(`${label} will be connected during API integration.`, label)}
+              className="min-h-12 flex-row items-center justify-between rounded-lg border border-inputFieldBorder bg-white px-3 py-2">
+              {({ pressed }) => <>
+                <Text className={`flex-1 font-PlusJakartaSans-Regular text-xs ${pressed ? "text-primaryGreen" : "text-primaryGray"}`}>{label}</Text>
+                {label !== "Delete Account" && <View className="rounded bg-subtleSurface p-1"><EditIcon color={pressed ? "#00A46B" : "#545454"} /></View>}
+              </>}
+            </ScalePressable>
+          ))}
+        </View>
+        {!ready && <View pointerEvents="auto" accessibilityRole="progressbar" accessibilityLabel="Preparing Security" style={StyleSheet.absoluteFillObject} className="gap-4 bg-white px-5 py-4">
+          {[0, 1, 2].map((key) => <View key={key} className="h-12 rounded-lg bg-inputField" />)}
+        </View>}
+      </View>
+      <HomeBottomNavigation onHome={() => router.dismissTo("/(tabs)/home")} onAddExpense={() => router.push("/add-transaction")} />
+    </View>
+  );
+}

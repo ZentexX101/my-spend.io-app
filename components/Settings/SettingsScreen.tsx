@@ -359,7 +359,7 @@ export default function SettingsScreen({ onReady }: { onReady?: () => void }) {
             icon="security"
             label="Security"
             disabled={loggingOut}
-            onPress={() => showUpcoming("Security")}
+            onPress={() => navigate(() => router.push("/security"))}
           />
 
           <SectionHeading title="Billing" />
