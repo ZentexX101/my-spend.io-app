@@ -64,7 +64,7 @@ function FeatureCard({ feature, onPress }: FeatureCardProps) {
           style={highlightStyle}
         />
 
-        <Icon width={30} height={30} />
+        <Icon width={30} height={30} color={feature.iconColor} />
 
         <Text
           numberOfLines={1}

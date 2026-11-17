@@ -16,6 +16,7 @@ export interface HomeFeature {
     | "notes";
   label: string;
   icon: ComponentType<SvgProps>;
+  iconColor?: string;
 }
 
 export interface HomeCountdownItem {
