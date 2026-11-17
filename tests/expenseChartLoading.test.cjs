@@ -6,7 +6,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const ts = require("typescript");
 
-function mount(file, component) {
+function mount(file, component, observed = {}) {
   const slots = [];
   let cursor = 0;
   let effects = [];
@@ -54,6 +54,7 @@ function mount(file, component) {
       if (name.endsWith("/expenseReportEntryTiming")) return {
         getExpenseReportEntryId: () => null,
         markExpenseReportEntry: () => {},
+        measureExpenseReportWork: (_, __, build) => build(),
         noteExpenseReportModuleEvaluated: () => {},
       };
       if (name === "expo-router") return { useFocusEffect: () => {} };
@@ -63,7 +64,7 @@ function mount(file, component) {
       if (name.endsWith("/expenseReports")) return {
         EXPENSE_REPORT_COLORS: { slices: [] },
         buildExpenseReportSummary: () => ({ income: 0, expense: 0, daily: 0, monthly: 0 }),
-        buildExpenseReportGroups: () => [],
+        buildExpenseReportGroups: (...args) => { observed.groupCalls?.push(args); return []; },
         buildExpenseComparison: () => ({ points: [], hasData: false }),
       };
       return { default: name, LineChart: "LineChart" };
@@ -106,6 +107,19 @@ test("Expense shell enables navigation and non-chart content before any canvas c
   const category = find(tree, (node) => String(node.type).endsWith("/ExpenseCategoryReport"));
   assert.equal(category.props.preparing, undefined);
   assert.equal(category.props.onReady, undefined);
+});
+
+test("matching category ranges share calculation while changing the ranking range keeps controls independent", () => {
+  const groupCalls = [];
+  const render = mount("ExpenseReportPage.tsx", "ExpenseReportPage", { groupCalls });
+  let tree = render({active:true});
+  assert.deepEqual(groupCalls.map(args=>args[3]),["category","event"]);
+  const ranking = find(tree,node=>String(node.type).endsWith("/ExpenseReportRankings") && node.props.kind === "category");
+  ranking.props.onRangeChange("15");
+  groupCalls.length = 0;
+  tree = render({active:true});
+  assert.deepEqual(groupCalls.map(args=>[args[1],args[3]]),[["7","category"],["15","category"],["7","event"]]);
+  assert.equal(find(tree,node=>String(node.type).endsWith("/ExpenseCategoryReport")).props.range,"7");
 });
 
 test("donut reveals without a comparison callback and stays revealed on tab departure", () => {

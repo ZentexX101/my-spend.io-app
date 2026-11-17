@@ -25,6 +25,23 @@ export interface ExpenseComparisonPoint {
   previous: IncomeReportPoint;
 }
 
+// Date#toLocaleDateString can construct a native formatter for every point.
+// Keep only the two fixed en-US formats, not report data or unbounded date caches.
+let dayFormatter: Intl.DateTimeFormat | undefined;
+let monthFormatter: Intl.DateTimeFormat | undefined;
+function comparisonDateLabel(date: Date, monthly = false) {
+  if (monthly) {
+    monthFormatter ??= new Intl.DateTimeFormat("en-US", {
+      month: "short", year: "2-digit",
+    });
+    return monthFormatter.format(date);
+  }
+  dayFormatter ??= new Intl.DateTimeFormat("en-US", {
+    month: "short", day: "numeric", year: "numeric",
+  });
+  return dayFormatter.format(date);
+}
+
 // Preview rule: align equal-length consecutive periods, not assumed API month labels.
 export function buildExpenseComparison(
   entries: ExpenseEntry[],
@@ -52,12 +69,10 @@ export function buildExpenseComparison(
     if (bucket) bucket.end = date;
     else buckets.set(key, { start: date, end: date });
   }
-  const labelDate = (value: string) =>
-    parseDateOnly(value)?.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    }) ?? value;
+  const labelDate = (value: string) => {
+    const date = parseDateOnly(value);
+    return date ? comparisonDateLabel(date) : value;
+  };
   const makePoint = (first: string, last: string): IncomeReportPoint => {
     const amounts = new Map<string, number>();
     let value = 0;
@@ -87,10 +102,7 @@ export function buildExpenseComparison(
       return {
         label:
           range === "365"
-            ? (date?.toLocaleDateString("en-US", {
-                month: "short",
-                year: "2-digit",
-              }) ?? "")
+            ? (date ? comparisonDateLabel(date, true) : "")
             : String(date?.getDate() ?? ""),
         current: makePoint(bucket.start, bucket.end),
         previous: makePoint(

@@ -27,14 +27,24 @@ export function getExpenseReportEntryId(): number | null {
   return current.id;
 }
 
-export function markExpenseReportEntry(id: number | null, milestone: string) {
+export function markExpenseReportEntry(id: number | null, milestone: string, work?: { workMs: number }) {
   if (!__DEV__ || !current || id !== current.id || current.milestones.has(milestone)) return;
   const time = now();
   current.milestones.add(milestone);
   console.log(
     `[Expense report entry #${id}] ${milestone}: ${Math.round(time - current.started)} ms (+${Math.round(time - current.previous)} ms)`,
+    ...(work ? [work] : []),
   );
   current.previous = time;
+}
+
+// Time pure work only once per entry; production calls the same calculation directly.
+export function measureExpenseReportWork<T>(id: number | null, milestone: string, build: () => T): T {
+  if (!__DEV__ || !current || id !== current.id || current.milestones.has(milestone)) return build();
+  const started = now();
+  const result = build();
+  markExpenseReportEntry(id, milestone, { workMs: Math.round(now() - started) });
+  return result;
 }
 
 export function noteExpenseReportModuleEvaluated(name: ReportModule) {

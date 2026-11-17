@@ -18,6 +18,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   getExpenseReportEntryId,
   markExpenseReportEntry,
+  measureExpenseReportWork,
   noteExpenseReportModuleEvaluated,
 } from "@/utils/expenseReportEntryTiming";
 import { ScrollView, View } from "react-native";
@@ -53,24 +54,25 @@ export default function ExpenseReportPage({
     }, []),
   );
   const summary = useMemo(
-    () => buildExpenseReportSummary(entries, incomes, today),
-    [entries, incomes, today],
+    () => measureExpenseReportWork(entryId, "Expense summary calculated", () => buildExpenseReportSummary(entries, incomes, today)),
+    [entries, incomes, today, entryId],
   );
   const categories = useMemo(
-    () => buildExpenseReportGroups(entries, categoryRange, today, "category"),
-    [entries, categoryRange, today],
+    () => measureExpenseReportWork(entryId, "Expense categories calculated", () => buildExpenseReportGroups(entries, categoryRange, today, "category")),
+    [entries, categoryRange, today, entryId],
   );
   const topCategories = useMemo(
-    () => buildExpenseReportGroups(entries, topRange, today, "category"),
-    [entries, topRange, today],
+    // Independent controls still produce independent results when ranges differ.
+    () => topRange === categoryRange ? categories : buildExpenseReportGroups(entries, topRange, today, "category"),
+    [entries, topRange, categoryRange, categories, today],
   );
   const events = useMemo(
-    () => buildExpenseReportGroups(entries, eventRange, today, "event"),
-    [entries, eventRange, today],
+    () => measureExpenseReportWork(entryId, "Expense events calculated", () => buildExpenseReportGroups(entries, eventRange, today, "event")),
+    [entries, eventRange, today, entryId],
   );
   const comparison = useMemo(
-    () => buildExpenseComparison(entries, comparisonRange, today),
-    [entries, comparisonRange, today],
+    () => measureExpenseReportWork(entryId, "Expense comparison calculated", () => buildExpenseComparison(entries, comparisonRange, today)),
+    [entries, comparisonRange, today, entryId],
   );
   // Non-chart content is usable while each chart prepares inside its own region.
   const sections = [

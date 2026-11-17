@@ -61,3 +61,17 @@ test("abandoned taps expire without timers and production diagnostics are inert"
   assert.equal(production.api.getExpenseReportEntryId(), null);
   assert.equal(production.logs.length, 0);
 });
+
+test("work measurements execute once per call but log once per entry; production returns the calculation unchanged", () => {
+  const {api,logs,advance} = load();
+  api.beginExpenseReportEntry();
+  const id = api.getExpenseReportEntryId();
+  let calls = 0;
+  const result = {};
+  const build = () => { calls++; advance(12); return result; };
+  assert.equal(api.measureExpenseReportWork(id,"calculated",build),result);
+  assert.equal(logs[1][1].workMs,12);
+  api.measureExpenseReportWork(id,"calculated",build);
+  assert.equal(calls,2); assert.equal(logs.length,2);
+  assert.equal(load(false).api.measureExpenseReportWork(null,"calculated",()=>result),result);
+});
