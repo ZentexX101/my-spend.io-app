@@ -23,7 +23,7 @@ import {
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { useIsFocused } from "@react-navigation/native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as ImagePicker from "expo-image-picker";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
@@ -48,6 +48,18 @@ const AnimatedMessages = Animated.createAnimatedComponent(
 export default function AssistantScreen() {
   const router = useRouter();
   const focused = useIsFocused();
+  const leaving = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      leaving.current = false;
+    }, []),
+  );
+  const navigate = useCallback((action: () => void) => {
+    if (leaving.current) return;
+    leaving.current = true;
+    Keyboard.dismiss();
+    action();
+  }, []);
   const insets = useSafeAreaInsets();
   const { showInfo } = useAlertDialog();
   const [ready, setReady] = useState(false);
@@ -163,8 +175,8 @@ export default function AssistantScreen() {
     [],
   );
   const viewAllExpenses = useCallback(
-    () => router.navigate("/expense"),
-    [router],
+    () => navigate(() => router.navigate("/expense")),
+    [router, navigate],
   );
   const renderMessage = useCallback(
     ({ item }: { item: AssistantMessage }) => (
@@ -448,9 +460,9 @@ export default function AssistantScreen() {
       </KeyboardStickyView>
       <HomeBottomNavigation
         activeTab="assistant"
-        onHome={() => router.dismissTo("/(tabs)/home")}
+        onHome={() => navigate(() => router.dismissTo("/(tabs)/home"))}
         onAssistant={() => {}}
-        onAddExpense={() => router.push("/add-transaction")}
+        onAddExpense={() => navigate(() => router.push("/add-transaction"))}
       />
       {historyOpen && (
         <ChatHistory

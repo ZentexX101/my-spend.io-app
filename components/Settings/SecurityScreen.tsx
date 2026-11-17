@@ -7,9 +7,9 @@ import DeleteAccountModal from "@/components/Settings/DeleteAccountModal";
 import { useAuth } from "@/providers/AuthContexProvider";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useIsFocused } from "@react-navigation/native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -21,6 +21,17 @@ export default function SecurityScreen() {
   const { user } = useAuth();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [ready, setReady] = useState(false);
+  const leaving = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      leaving.current = false;
+    }, []),
+  );
+  const navigate = (action: () => void) => {
+    if (leaving.current) return;
+    leaving.current = true;
+    action();
+  };
   useEffect(() => {
     const frame = requestAnimationFrame(() => setReady(true));
     return () => cancelAnimationFrame(frame);
@@ -33,10 +44,12 @@ export default function SecurityScreen() {
         <IncomePageHeader
           title="Security"
           titleSize="base"
-          onBack={() => {
-            if (router.canGoBack()) router.back();
-            else router.replace("/settings");
-          }}
+          onBack={() =>
+            navigate(() => {
+              if (router.canGoBack()) router.back();
+              else router.replace("/settings");
+            })
+          }
         />
       </View>
       <View
@@ -93,8 +106,8 @@ export default function SecurityScreen() {
         )}
       </View>
       <HomeBottomNavigation
-        onHome={() => router.dismissTo("/(tabs)/home")}
-        onAddExpense={() => router.push("/add-transaction")}
+        onHome={() => navigate(() => router.dismissTo("/(tabs)/home"))}
+        onAddExpense={() => navigate(() => router.push("/add-transaction"))}
       />
       {deleteOpen && (
         <DeleteAccountModal
