@@ -1,3 +1,4 @@
+import HomePlanningSummary from "@/components/Home/HomePlanningSummary";
 // Composes Home sections and opens implemented feature routes.
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef } from "react";
@@ -78,7 +79,7 @@ const HomeDashboard = () => {
       feature.id === "loan" ||
       feature.id === "alert" ||
       feature.id === "report" ||
-      feature.id === "add"
+      feature.id === "add" || feature.id === "budget" || feature.id === "notes"
     ) {
       if (isOpeningFeatureRef.current) return;
       isOpeningFeatureRef.current = true;
@@ -92,6 +93,8 @@ const HomeDashboard = () => {
         alert: "/notification",
         report: "/reports",
         add: "/categories",
+        budget: "/budget",
+        notes: "/notes",
       } as const;
 
       router.push(routes[feature.id]);
@@ -146,6 +149,7 @@ const HomeDashboard = () => {
             onPress={() => showComingSoon("Promotion")}
           />
           <HomeRecentExpenses />
+          <HomePlanningSummary />
         </View>
       </ScrollView>
     </View>

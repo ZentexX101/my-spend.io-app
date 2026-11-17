@@ -1,3 +1,5 @@
+import { ShoppingNotesProvider } from "@/providers/ShoppingNotesProvider";
+import { BudgetProvider } from "@/providers/BudgetProvider";
 import { CatalogProvider } from "@/providers/CatalogProvider";
 import "@/global.css";
 import { AlertDialogProvider } from "@/providers/AlertDialogProvider";
@@ -52,6 +54,7 @@ export default function RootLayout() {
                 <ProductPreviewProvider>
                   <SubscriptionPreviewProvider>
                     <LoanPreviewProvider>
+                      <BudgetProvider><ShoppingNotesProvider>
                       <Stack
                         screenOptions={{
                           headerShown: false,
@@ -166,6 +169,7 @@ export default function RootLayout() {
                           }}
                         />
                       </Stack>
+                    </ShoppingNotesProvider></BudgetProvider>
                     </LoanPreviewProvider>
                   </SubscriptionPreviewProvider>
                 </ProductPreviewProvider>

@@ -11,7 +11,9 @@ export interface HomeFeature {
     | "loan"
     | "report"
     | "alert"
-    | "add";
+    | "add"
+    | "budget"
+    | "notes";
   label: string;
   icon: ComponentType<SvgProps>;
 }

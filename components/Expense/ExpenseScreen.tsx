@@ -1,3 +1,4 @@
+import { monthRange } from "@/utils/budget";
 import { useCatalogOptions } from "@/providers/CatalogProvider";
 // Expense-specific state feeds the shared log UI; all actions are session-local.
 import TransactionHistoryScreen from "@/components/Transactions/TransactionHistoryScreen";
@@ -23,11 +24,16 @@ import {
 } from "@/utils/expense";
 import { toDateOnly } from "@/utils/date";
 import { useMemo } from "react";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 
 export default function ExpenseScreen() {
   const EXPENSE_CATEGORY_OPTIONS = useCatalogOptions("Expense", DEFAULT_EXPENSE_CATEGORY_OPTIONS);
   const router = useRouter();
+  const { budgetMonth, budgetCategory } = useLocalSearchParams<{ budgetMonth?: string; budgetCategory?: string }>();
+  const initialFilters = useMemo(() => {
+    if (!budgetMonth) return undefined;
+    try { return { ...monthRange(budgetMonth), categories: budgetCategory ? [budgetCategory] : [] }; } catch { return undefined; }
+  }, [budgetMonth, budgetCategory]);
   const { entries, deleteExpense } = useExpensePreview();
   const { entries: incomes } = useIncomePreview();
   const { showInfo } = useAlertDialog();
@@ -84,6 +90,7 @@ export default function ExpenseScreen() {
     });
   return (
     <TransactionHistoryScreen
+      initialFilters={initialFilters}
       entity="Expense"
       canManageAlert={(entry) =>
         canManageTransactionAlerts("expense", entry.paymentMethod)

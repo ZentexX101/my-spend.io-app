@@ -52,6 +52,7 @@ interface TransactionHistoryProps<T extends { id: string }> {
   overview:
     | ReactNode
     | ((onActions: (entry: T, anchor: LayoutRectangle) => void) => ReactNode);
+  initialFilters?: Partial<IncomeLogFilters>;
   categoryOptions?: { id: string; name: string }[];
   filterEntries: (
     entries: T[],
@@ -80,6 +81,7 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
   entries,
   overview,
   categoryOptions,
+  initialFilters,
   filterEntries,
   renderEntry,
   onAdd,
@@ -115,6 +117,7 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
   const [filters, setFilters] = useState<IncomeLogFilters>(() => ({
     ...INITIAL_INCOME_LOG_FILTERS,
     categories: [],
+    ...initialFilters,
   }));
 
   // Reserve the tab bar and floating logo's overhang.

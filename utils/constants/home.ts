@@ -1,3 +1,5 @@
+import BudgetIcon from "@/assets/icons/onboarding/hugeicons_wallet-01.svg";
+import NotesIcon from "@/assets/icons/onboarding/hugeicons_note.svg";
 // Preview data and feature configuration for the Home dashboard.
 import AddIcon from "@/assets/icons/home/add.svg";
 import AlertIcon from "@/assets/icons/home/alert.svg";
@@ -19,6 +21,8 @@ export const HOME_FEATURES: HomeFeature[] = [
   { id: "loan", label: "Loan", icon: LoanIcon },
   { id: "report", label: "Report", icon: ReportIcon },
   { id: "alert", label: "Alert", icon: AlertIcon },
+  { id: "budget", label: "Budget", icon: BudgetIcon },
+  { id: "notes", label: "Notes", icon: NotesIcon },
   { id: "add", label: "Add", icon: AddIcon },
 ];
 
