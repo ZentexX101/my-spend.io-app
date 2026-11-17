@@ -3,6 +3,8 @@ import EditIcon from "@/assets/icons/income/income-edit-field.svg";
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import IncomePageHeader from "@/components/Income/IncomePageHeader";
 import ScalePressable from "@/components/ui/ScalePressable";
+import DeleteAccountModal from "@/components/Settings/DeleteAccountModal";
+import { useAuth } from "@/providers/AuthContexProvider";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useIsFocused } from "@react-navigation/native";
 import { useRouter } from "expo-router";
@@ -16,6 +18,8 @@ export default function SecurityScreen() {
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
   const { showInfo } = useAlertDialog();
+  const { user } = useAuth();
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const frame = requestAnimationFrame(() => setReady(true));
@@ -35,7 +39,7 @@ export default function SecurityScreen() {
         <View className="gap-4 px-5 py-4">
           {["Change Password", "Phone Number", "Delete Account"].map((label) => (
             <ScalePressable key={label} accessibilityRole="button" accessibilityLabel={label}
-              onPress={() => showInfo(`${label} will be connected during API integration.`, label)}
+              onPress={() => label === "Delete Account" ? setDeleteOpen(true) : showInfo(`${label} will be connected during API integration.`, label)}
               className="min-h-12 flex-row items-center justify-between rounded-lg border border-inputFieldBorder bg-white px-3 py-2">
               {({ pressed }) => <>
                 <Text className={`flex-1 font-PlusJakartaSans-Regular text-xs ${pressed ? "text-primaryGreen" : "text-primaryGray"}`}>{label}</Text>
@@ -49,6 +53,7 @@ export default function SecurityScreen() {
         </View>}
       </View>
       <HomeBottomNavigation onHome={() => router.dismissTo("/(tabs)/home")} onAddExpense={() => router.push("/add-transaction")} />
+      {deleteOpen && <DeleteAccountModal email={user?.email} onClose={() => setDeleteOpen(false)} />}
     </View>
   );
 }
