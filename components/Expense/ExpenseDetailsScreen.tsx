@@ -45,7 +45,6 @@ export default function ExpenseDetailsScreen({
       </View>
       <View className="bg-white pt-9">
         <HomeBottomNavigation
-          activeTab="add"
           onHome={onHome}
           onAddExpense={onAddExpense}
         />

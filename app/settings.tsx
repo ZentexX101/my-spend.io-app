@@ -106,7 +106,6 @@ export default function SettingsRoute() {
           </View>
           <SettingsSkeleton />
           <HomeBottomNavigation
-            activeTab="home"
             onHome={goHome}
             onAddExpense={() =>
               leave(() =>

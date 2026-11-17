@@ -459,7 +459,6 @@ export default function AssistantScreen() {
         />
       </KeyboardStickyView>
       <HomeBottomNavigation
-        activeTab="assistant"
         onHome={() => navigate(() => router.dismissTo("/(tabs)/home"))}
         onAssistant={() => {}}
         onAddExpense={() => navigate(() => router.push("/add-transaction"))}

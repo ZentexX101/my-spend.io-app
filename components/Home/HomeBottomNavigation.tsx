@@ -13,8 +13,6 @@ interface HomeBottomNavigationProps {
   onAddExpense: () => void;
   onHome?: () => void;
   onAssistant?: () => void;
-  // Legacy expense callers do not select Assistant.
-  activeTab?: "home" | "assistant" | "add";
 }
 const TAB_HEIGHT = 72;
 const FAB_SIZE = 54;
@@ -25,12 +23,14 @@ export const HomeBottomNavigation = ({
   onAddExpense,
   onHome,
   onAssistant,
-  activeTab = "home",
 }: HomeBottomNavigationProps) => {
   const { bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const router = useRouter();
   const pathname = usePathname();
+  // The visible route owns selection, including a form/sheet above Home.
+  const homeSelected = pathname === "/home";
+  const assistantSelected = pathname === "/assistant";
   const opening = useRef(false);
   useFocusEffect(
     useCallback(() => {
@@ -61,7 +61,7 @@ export const HomeBottomNavigation = ({
           <ScalePressable
             accessibilityRole="tab"
             accessibilityLabel="Home"
-            accessibilityState={{ selected: activeTab === "home" }}
+            accessibilityState={{ selected: homeSelected }}
             disabled={!onHome}
             onPress={onHome}
             className="h-[58px] w-20 items-center justify-center gap-1 py-1.5"
@@ -71,12 +71,12 @@ export const HomeBottomNavigation = ({
                 <View className="h-8 w-8 items-center justify-center">
                   <HomeIcon
                     color={
-                      pressed || activeTab === "home" ? "#00A46B" : "#545454"
+                      pressed || homeSelected ? "#00A46B" : "#545454"
                     }
                   />
                 </View>
                 <Text
-                  className={`font-PlusJakartaSans-Regular text-xs ${activeTab === "home" || pressed ? "text-primaryGreen" : "text-primaryGray"}`}
+                  className={`font-PlusJakartaSans-Regular text-xs ${homeSelected || pressed ? "text-primaryGreen" : "text-primaryGray"}`}
                 >
                   Home
                 </Text>
@@ -110,7 +110,7 @@ export const HomeBottomNavigation = ({
           <ScalePressable
             accessibilityRole="tab"
             accessibilityLabel="Assistant"
-            accessibilityState={{ selected: activeTab === "assistant" }}
+            accessibilityState={{ selected: assistantSelected }}
             onPress={openAssistant}
             className="h-[58px] w-20 items-center justify-center gap-1 py-1.5"
           >
@@ -119,14 +119,14 @@ export const HomeBottomNavigation = ({
                 <View className="h-8 w-8 items-center justify-center">
                   <AssistantIcon
                     color={
-                      pressed || activeTab === "assistant"
+                      pressed || assistantSelected
                         ? "#00A46B"
                         : "#545454"
                     }
                   />
                 </View>
                 <Text
-                  className={`font-PlusJakartaSans-Regular text-xs ${activeTab === "assistant" || pressed ? "text-primaryGreen" : "text-primaryGray"}`}
+                  className={`font-PlusJakartaSans-Regular text-xs ${assistantSelected || pressed ? "text-primaryGreen" : "text-primaryGray"}`}
                 >
                   Assistant
                 </Text>

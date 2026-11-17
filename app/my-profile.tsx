@@ -150,7 +150,6 @@ function ProfileEntry() {
           <ProfileSkeleton />
 
           <HomeBottomNavigation
-            activeTab="home"
             onHome={() => leave(() => router.dismissTo("/(tabs)/home"))}
             onAddExpense={() =>
               leave(() =>

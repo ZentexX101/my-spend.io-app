@@ -407,7 +407,6 @@ export default function SettingsScreen({ onReady }: { onReady?: () => void }) {
       </View>
 
       <HomeBottomNavigation
-        activeTab="home"
         onHome={handleHome}
         onAddExpense={() =>
           navigate(() =>

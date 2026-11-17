@@ -496,7 +496,6 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
       </View>
 
       <HomeBottomNavigation
-        activeTab="home"
         onHome={() => navigate(() => router.dismissTo("/(tabs)/home"))}
         onAddExpense={() =>
           navigate(() =>
