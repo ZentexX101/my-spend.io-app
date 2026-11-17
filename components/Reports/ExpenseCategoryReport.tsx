@@ -1,5 +1,6 @@
 // Draws a category donut with an accessible selectable legend and an empty ring.
 import ReportCategoryDonut from "@/components/Reports/ReportCategoryDonut";
+import ExpenseChartSkeleton from "@/components/Reports/ExpenseChartSkeleton";
 import ReportListModal from "@/components/Reports/ReportListModal";
 import ReportRangeField from "@/components/Reports/ReportRangeField";
 import ScalePressable from "@/components/ui/ScalePressable";
@@ -9,7 +10,7 @@ import {
 } from "@/utils/expenseReports";
 import { formatIncomeAmount } from "@/utils/income";
 import type { ReportRange } from "@/utils/reports";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Text, View, useWindowDimensions } from "react-native";
 
 function CategoryBody({
@@ -26,6 +27,13 @@ function CategoryBody({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [width, setWidth] = useState(0);
+  const [canvasLaidOut, setCanvasLaidOut] = useState(false);
+  const [ready, setReady] = useState(false);
+  // A prewarmed chart stays covered until first selected. Once revealed, tab
+  // departures do not reset it. The existing keyed body resets on data/filter changes.
+  useLayoutEffect(() => {
+    if (active && canvasLaidOut && !preparing) setReady(true);
+  }, [active, canvasLaidOut, preparing]);
   const { fontScale } = useWindowDimensions();
   useEffect(() => {
     if (!active) setOpen(false);
@@ -85,15 +93,23 @@ function CategoryBody({
         className="items-center justify-center"
       >
         {width > 40 && (
-          <View pointerEvents={active && rows.length ? "auto" : "none"}>
+          <View
+            style={{ opacity: ready ? 1 : 0 }}
+            pointerEvents={ready && active && rows.length ? "auto" : "none"}
+            accessibilityElementsHidden={!ready}
+            importantForAccessibility={ready ? "auto" : "no-hide-descendants"}
+          >
             <ReportCategoryDonut
               rows={rows}
               radius={radius}
               selectedId={selectedId}
               active={active}
               onSelect={select}
-              onReady={onReady}
-              preparing={preparing}
+              onReady={() => {
+                setCanvasLaidOut(true);
+                onReady?.();
+              }}
+              preparing={preparing || !ready}
             >
               <View
                 pointerEvents="none"
@@ -139,6 +155,7 @@ function CategoryBody({
             </ReportCategoryDonut>
           </View>
         )}
+        {!ready && <ExpenseChartSkeleton kind="donut" />}
       </View>
       <View>
         {rows.length > 0 && (

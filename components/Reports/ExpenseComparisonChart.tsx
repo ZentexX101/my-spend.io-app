@@ -1,5 +1,6 @@
 // Compares two local Expense periods with the accepted date-tap/scroll/reveal UX.
 import ReportChartTooltip from "@/components/Reports/ReportChartTooltip";
+import ExpenseChartSkeleton from "@/components/Reports/ExpenseChartSkeleton";
 import ReportRangeField from "@/components/Reports/ReportRangeField";
 import ScalePressable from "@/components/ui/ScalePressable";
 import {
@@ -8,7 +9,7 @@ import {
 } from "@/utils/expenseReports";
 import { formatIncomeAmount } from "@/utils/income";
 import { type ChartReportRange, type IncomeReportPoint } from "@/utils/reports";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Text,
   View,
@@ -121,13 +122,18 @@ function ComparisonCanvas({
   preparing: boolean;
 }) {
   const hasPlayed = useRef(false);
+  const [canvasLaidOut, setCanvasLaidOut] = useState(false);
+  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => {
+    if (active && canvasLaidOut && !preparing) setReady(true);
+  }, [active, canvasLaidOut, preparing]);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const scrollOffset = useRef(0);
   const [atLatest, setAtLatest] = useState(true);
   const atLatestRef = useRef(true);
   const reduceMotion = useReducedMotion();
   const reveal = useSharedValue(
-    !preparing && (!hasData || reduceMotion) ? 1 : 0,
+    !preparing && ready && (!hasData || reduceMotion) ? 1 : 0,
   );
   const plotWidth = Math.max(1, width - AXIS_WIDTH);
   const chartWidth = Math.max(1, plotWidth - 6);
@@ -205,7 +211,7 @@ function ComparisonCanvas({
 
   useEffect(() => {
     cancelAnimation(reveal);
-    if (preparing) {
+    if (preparing || !ready) {
       reveal.value = 0;
       return;
     }
@@ -238,7 +244,7 @@ function ComparisonCanvas({
       if (secondFrame !== null) cancelAnimationFrame(secondFrame);
       cancelAnimation(reveal);
     };
-  }, [active, preparing, hasData, reduceMotion, reveal, plotWidth]);
+  }, [active, preparing, ready, hasData, reduceMotion, reveal, plotWidth]);
   const coverStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: reveal.value * plotWidth }],
   }));
@@ -272,101 +278,118 @@ function ComparisonCanvas({
   };
   return (
     <View>
-      <View
-        onLayout={onReady}
-        style={{ height: PLOT_HEIGHT + labelHeight + 28, position: "relative" }}
-      >
-        <LineChart
-          data={data}
-          data2={previousData}
-          width={chartWidth}
-          height={PLOT_HEIGHT}
-          spacing={spacing}
-          initialSpacing={edgeSpacing}
-          endSpacing={edgeSpacing}
-          disableScroll={!canScroll}
-          scrollToEnd={canScroll}
-          scrollAnimation={false}
-          nestedScrollEnabled
-          bounces={false}
-          overScrollMode="never"
-          showScrollIndicator={canScroll}
-          scrollEventThrottle={16}
-          onScroll={onScroll}
-          areaChart
-          isAnimated={false}
-          animateOnDataChange={false}
-          color1={hasData ? COLORS.currentPeriod : "transparent"}
-          color2={hasData ? COLORS.previousPeriod : "transparent"}
-          startFillColor1={COLORS.currentPeriod}
-          startFillColor2={COLORS.previousPeriod}
-          endFillColor1="white"
-          endFillColor2="white"
-          startOpacity={hasData ? 0.2 : 0}
-          endOpacity={0}
-          thickness={2.5}
-          hideDataPoints={false}
-          dataPointsHeight={20}
-          dataPointsWidth={20}
-          maxValue={maxValue}
-          noOfSections={5}
-          hideRules
-          xAxisThickness={0}
-          yAxisThickness={0}
-          yAxisExtraHeight={0}
-          overflowTop={0}
-          xAxisLabelsHeight={labelHeight}
-          xAxisLabelsVerticalShift={Math.max(0, labelHeight - 24)}
-          yAxisLabelWidth={AXIS_WIDTH}
-          yAxisTextStyle={{
-            color: "#545454",
-            fontFamily: "PlusJakartaSans-Regular",
-            fontSize: 9,
+      <View style={{ height: PLOT_HEIGHT + labelHeight + 28 }}>
+        <View
+          onLayout={() => {
+            setCanvasLaidOut(true);
+            onReady?.();
           }}
-          formatYLabel={(label) => `$${compact.format(Number(label))}`}
-        />
-        {hasData && !reduceMotion && (
-          <View
-            pointerEvents="none"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={{
-              position: "absolute",
-              left: AXIS_WIDTH,
-              top: 0,
-              width: plotWidth,
-              height: PLOT_HEIGHT + 12,
-              overflow: "hidden",
+          pointerEvents={ready ? "auto" : "none"}
+          accessibilityElementsHidden={!ready}
+          importantForAccessibility={ready ? "auto" : "no-hide-descendants"}
+          style={{
+            height: PLOT_HEIGHT + labelHeight + 28,
+            position: "relative",
+            opacity: ready ? 1 : 0,
+          }}
+        >
+          <LineChart
+            data={data}
+            data2={previousData}
+            width={chartWidth}
+            height={PLOT_HEIGHT}
+            spacing={spacing}
+            initialSpacing={edgeSpacing}
+            endSpacing={edgeSpacing}
+            disableScroll={!canScroll}
+            scrollToEnd={canScroll}
+            scrollAnimation={false}
+            nestedScrollEnabled
+            bounces={false}
+            overScrollMode="never"
+            showScrollIndicator={canScroll}
+            scrollEventThrottle={16}
+            onScroll={onScroll}
+            areaChart
+            isAnimated={false}
+            animateOnDataChange={false}
+            color1={hasData ? COLORS.currentPeriod : "transparent"}
+            color2={hasData ? COLORS.previousPeriod : "transparent"}
+            startFillColor1={COLORS.currentPeriod}
+            startFillColor2={COLORS.previousPeriod}
+            endFillColor1="white"
+            endFillColor2="white"
+            startOpacity={hasData ? 0.2 : 0}
+            endOpacity={0}
+            thickness={2.5}
+            hideDataPoints={false}
+            dataPointsHeight={20}
+            dataPointsWidth={20}
+            maxValue={maxValue}
+            noOfSections={5}
+            hideRules
+            xAxisThickness={0}
+            yAxisThickness={0}
+            yAxisExtraHeight={0}
+            overflowTop={0}
+            xAxisLabelsHeight={labelHeight}
+            xAxisLabelsVerticalShift={Math.max(0, labelHeight - 24)}
+            yAxisLabelWidth={AXIS_WIDTH}
+            yAxisTextStyle={{
+              color: "#545454",
+              fontFamily: "PlusJakartaSans-Regular",
+              fontSize: 9,
             }}
-          >
-            <Animated.View
-              style={[
-                { width: plotWidth, height: "100%", backgroundColor: "white" },
-                coverStyle,
-              ]}
-            />
-          </View>
-        )}
-        {selected && (
-          <ReportChartTooltip
-            key={selected.current.dateLabel}
-            x={x}
-            y={y}
-            canvasWidth={width}
-            maximumWidth={200}
-            description={`${selected.current.dateLabel}, ${formatIncomeAmount(selected.current.value)}. Compared with ${selected.previous.dateLabel}, ${formatIncomeAmount(selected.previous.value)}.`}
-          >
-            <PeriodDetails
-              point={selected.current}
-              color={COLORS.currentPeriod}
-            />
-            <View className="border-t border-inputFieldBorder" />
-            <PeriodDetails
-              point={selected.previous}
-              color={COLORS.previousPeriod}
-            />
-          </ReportChartTooltip>
-        )}
+            formatYLabel={(label) => `$${compact.format(Number(label))}`}
+          />
+          {hasData && !reduceMotion && (
+            <View
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={{
+                position: "absolute",
+                left: AXIS_WIDTH,
+                top: 0,
+                width: plotWidth,
+                height: PLOT_HEIGHT + 12,
+                overflow: "hidden",
+              }}
+            >
+              <Animated.View
+                style={[
+                  {
+                    width: plotWidth,
+                    height: "100%",
+                    backgroundColor: "white",
+                  },
+                  coverStyle,
+                ]}
+              />
+            </View>
+          )}
+          {selected && (
+            <ReportChartTooltip
+              key={selected.current.dateLabel}
+              x={x}
+              y={y}
+              canvasWidth={width}
+              maximumWidth={200}
+              description={`${selected.current.dateLabel}, ${formatIncomeAmount(selected.current.value)}. Compared with ${selected.previous.dateLabel}, ${formatIncomeAmount(selected.previous.value)}.`}
+            >
+              <PeriodDetails
+                point={selected.current}
+                color={COLORS.currentPeriod}
+              />
+              <View className="border-t border-inputFieldBorder" />
+              <PeriodDetails
+                point={selected.previous}
+                color={COLORS.previousPeriod}
+              />
+            </ReportChartTooltip>
+          )}
+        </View>
+        {!ready && <ExpenseChartSkeleton kind="line" />}
       </View>
       <Text className="mt-1 text-center font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
         {canScroll
@@ -461,6 +484,9 @@ export default function ExpenseComparisonChart({
             Math.abs(current - next) < 0.5 ? current : next,
           );
         }}
+        style={{
+          minHeight: PLOT_HEIGHT + Math.max(44, Math.ceil(44 * fontScale)) + 28,
+        }}
       >
         {width > 80 ? (
           <ComparisonCanvas
@@ -476,7 +502,7 @@ export default function ExpenseComparisonChart({
             preparing={preparing}
           />
         ) : (
-          <View style={{ height: 312 }} />
+          <ExpenseChartSkeleton kind="line" />
         )}
       </View>
       {!hasData && (

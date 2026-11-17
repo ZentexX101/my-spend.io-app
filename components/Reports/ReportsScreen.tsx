@@ -62,7 +62,13 @@ export default function ReportsScreen() {
 
   const initialIndex = getReportIndex(params.tab);
   const [selectedIndex, setSelectedIndex] = useState(initialIndex);
-  const [width, setWidth] = useState(0);
+  // Expense can render its shell using the known safe viewport immediately;
+  // the existing onLayout path still corrects real width/orientation changes.
+  const [width, setWidth] = useState(() =>
+    REPORT_TABS[initialIndex]?.value === "expense"
+      ? Math.max(1, windowWidth - left - right)
+      : 0,
+  );
   const [prepared, setPrepared] = useState(false);
   const [mountedPages, setMountedPages] = useState<number[]>([initialIndex]);
   const mountedRef = useRef(new Set([initialIndex]));
@@ -128,7 +134,13 @@ export default function ReportsScreen() {
   // Warm only adjacent pages when the current entry is usable. No frame chain
   // or low-priority transition blocks a requested page; visited pages stay mounted.
   useEffect(() => {
-    if (!prepared || !isFocused) return;
+    // Expense now reveals its shell before its charts. Do not automatically
+    // mount heavy neighbors while it is selected; explicit taps/swipes still prepare them.
+    if (
+      !prepared ||
+      !isFocused ||
+      REPORT_TABS[selectedIndex]?.value === "expense"
+    ) return;
     const next = [selectedIndex + 1, selectedIndex - 1].find(
       (index) =>
         index >= 0 &&

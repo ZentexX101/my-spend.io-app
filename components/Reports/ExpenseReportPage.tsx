@@ -2,7 +2,6 @@
 import ExpenseCategoryReport from "@/components/Reports/ExpenseCategoryReport";
 import ExpenseComparisonChart from "@/components/Reports/ExpenseComparisonChart";
 import ExpenseReportRankings from "@/components/Reports/ExpenseReportRankings";
-import ReportSkeleton from "@/components/Reports/ReportSkeleton";
 import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
 import { useExpensePreview } from "@/hooks/useExpensePreview";
 import { useIncomePreview } from "@/hooks/useIncomePreview";
@@ -15,13 +14,11 @@ import {
 import { formatIncomeAmount } from "@/utils/income";
 import type { ChartReportRange, ReportRange } from "@/utils/reports";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 
 const moneyOrEmpty = (value: number | null) =>
   value === null ? "N/A" : formatIncomeAmount(value);
-// Keep canvas checks to prevent a completed-chart flash beneath the cover.
-const PREPARATION_PARTS = ["donut-canvas", "comparison-canvas"];
 
 export default function ExpenseReportPage({
   active,
@@ -38,31 +35,10 @@ export default function ExpenseReportPage({
   const [eventRange, setEventRange] = useState<ReportRange>("7");
   const [comparisonRange, setComparisonRange] =
     useState<ChartReportRange>("30");
-  const [prepared, setPrepared] = useState(false);
-  const measured = useRef(new Set<string>());
-  const markReady = useCallback((part: string) => {
-    measured.current.add(part);
-    if (active && PREPARATION_PARTS.every((name) => measured.current.has(name)))
-      setPrepared(true);
-  }, [active]);
-  const onDonutReady = useCallback(
-    () => markReady("donut-canvas"),
-    [markReady],
-  );
-  const onComparisonReady = useCallback(
-    () => markReady("comparison-canvas"),
-    [markReady],
-  );
-  const interactive = active && prepared;
+  // Pager navigation depends on the shell commit, never either chart's layout.
   useLayoutEffect(() => {
-    if (prepared) onReady?.();
-  }, [prepared, onReady]);
-
-  // Readiness is recorded during prewarming, but reveal/animation waits for selection.
-  useEffect(() => {
-    if (active && PREPARATION_PARTS.every((name) => measured.current.has(name)))
-      setPrepared(true);
-  }, [active]);
+    onReady?.();
+  }, [onReady]);
   useFocusEffect(
     useCallback(() => {
       setToday(toDateOnly(new Date()));
@@ -88,7 +64,7 @@ export default function ExpenseReportPage({
     () => buildExpenseComparison(entries, comparisonRange, today),
     [entries, comparisonRange, today],
   );
-  // Mount this short, five-section report behind its skeleton in one pass.
+  // Non-chart content is usable while each chart prepares inside its own region.
   const sections = [
     <View key="summary" className="gap-2 rounded-lg bg-inputField p-2">
       <TransactionMetricCards
@@ -130,9 +106,7 @@ export default function ExpenseReportPage({
       key="categories"
       rows={categories}
       range={categoryRange}
-      active={interactive}
-      onReady={onDonutReady}
-      preparing={!prepared}
+      active={active}
       onRangeChange={setCategoryRange}
     />,
     <ExpenseReportRankings
@@ -140,7 +114,7 @@ export default function ExpenseReportPage({
       kind="category"
       rows={topCategories}
       range={topRange}
-      active={interactive}
+      active={active}
       onRangeChange={setTopRange}
     />,
     <ExpenseReportRankings
@@ -148,7 +122,7 @@ export default function ExpenseReportPage({
       kind="event"
       rows={events}
       range={eventRange}
-      active={interactive}
+      active={active}
       onRangeChange={setEventRange}
     />,
     <ExpenseComparisonChart
@@ -156,9 +130,7 @@ export default function ExpenseReportPage({
       points={comparison.points}
       hasData={comparison.hasData}
       range={comparisonRange}
-      active={interactive}
-      onReady={onComparisonReady}
-      preparing={!prepared}
+      active={active}
       onRangeChange={setComparisonRange}
     />,
   ];
@@ -166,11 +138,6 @@ export default function ExpenseReportPage({
     <View className="flex-1">
       <ScrollView
         className="flex-1"
-        style={{ opacity: prepared ? 1 : 0 }}
-        pointerEvents={prepared ? "auto" : "none"}
-        accessibilityElementsHidden={!prepared}
-        importantForAccessibility={prepared ? "auto" : "no-hide-descendants"}
-        scrollEnabled={prepared}
         removeClippedSubviews={false}
         nestedScrollEnabled
         directionalLockEnabled
@@ -179,11 +146,6 @@ export default function ExpenseReportPage({
       >
         {sections}
       </ScrollView>
-      {!prepared && (
-        <View className="absolute inset-0 bg-white">
-          <ReportSkeleton active={active} />
-        </View>
-      )}
     </View>
   );
 }
