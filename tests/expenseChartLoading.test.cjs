@@ -12,6 +12,7 @@ function mount(file, component, observed = {}) {
   let effects = [];
   let changed = false;
   const react = {
+    Profiler: "Profiler",
     useState(initial) {
       const index = cursor++;
       if (!(index in slots)) slots[index] = typeof initial === "function" ? initial() : initial;
@@ -30,7 +31,7 @@ function mount(file, component, observed = {}) {
     useMemo: (build) => build(),
     useCallback: (callback) => callback,
   };
-  const jsx = (type, props) => ({ type, props });
+  const jsx = (type, props, key) => ({ type, props, key: key ?? null });
   const animation = {
     useSharedValue: (value) => ({ value }),
     useReducedMotion: () => false,
@@ -55,6 +56,8 @@ function mount(file, component, observed = {}) {
         getExpenseReportEntryId: () => null,
         markExpenseReportEntry: () => {},
         measureExpenseReportWork: (_, __, build) => build(),
+        canProfileExpenseReport: () => Boolean(observed.profiling),
+        markExpenseSectionRender: () => {},
         noteExpenseReportModuleEvaluated: () => {},
       };
       if (name === "expo-router") return { useFocusEffect: () => {} };
@@ -120,6 +123,17 @@ test("matching category ranges share calculation while changing the ranking rang
   tree = render({active:true});
   assert.deepEqual(groupCalls.map(args=>[args[1],args[3]]),[["7","category"],["15","category"],["7","event"]]);
   assert.equal(find(tree,node=>String(node.type).endsWith("/ExpenseCategoryReport")).props.range,"7");
+});
+
+test("entry profiling keeps five transparent boundaries stable across tab departure", () => {
+  const observed = {profiling:true};
+  const render = mount("ExpenseReportPage.tsx","ExpenseReportPage",observed);
+  const profiles = tree => find(tree,node=>node.type === "ScrollView").props.children;
+  const first = profiles(render({active:true}));
+  assert.equal(first.length,5); assert.ok(first.every(node=>node.type === "Profiler"));
+  assert.equal(new Set(first.map(node=>node.props.id)).size,5);
+  observed.profiling=false;
+  assert.deepEqual(profiles(render({active:false})).map(node=>node.props.id),first.map(node=>node.props.id));
 });
 
 test("donut reveals without a comparison callback and stays revealed on tab departure", () => {

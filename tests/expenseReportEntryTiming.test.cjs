@@ -75,3 +75,21 @@ test("work measurements execute once per call but log once per entry; production
   assert.equal(calls,2); assert.equal(logs.length,2);
   assert.equal(load(false).api.measureExpenseReportWork(null,"calculated",()=>result),result);
 });
+
+test("section profiler is scoped to the active entry and emits only mount/first-update measurements", () => {
+  const {api,logs} = load();
+  assert.equal(api.canProfileExpenseReport(null),false);
+  api.beginExpenseReportEntry(); const id=api.getExpenseReportEntryId();
+  assert.equal(api.canProfileExpenseReport(id),true);
+  api.markExpenseSectionRender(id,"Expense categories","mount",100.4,120.7);
+  api.markExpenseSectionRender(id,"Expense categories","mount",999,999);
+  api.markExpenseSectionRender(id,"Expense categories","nested-update",30,70);
+  api.markExpenseSectionRender(id,"Expense categories","update",999,999);
+  assert.equal(logs.length,3);
+  assert.equal(logs[1][1].actualRenderMs,100); assert.equal(logs[1][1].baseRenderMs,121);
+  assert.equal(logs[2][1].actualRenderMs,30);
+  api.endExpenseReportEntry(id); assert.equal(api.canProfileExpenseReport(id),false);
+  const production=load(false); assert.equal(production.api.canProfileExpenseReport(1),false);
+  production.api.markExpenseSectionRender(null,"Expense categories","mount",100,100);
+  assert.equal(production.logs.length,0);
+});
