@@ -4,7 +4,8 @@ import AssistantIcon from "@/assets/icons/home/bottom-nav-assistant.svg";
 import AddIcon from "@/assets/icons/home/bottom-nav-add.svg";
 import FabCutout from "@/assets/icons/home/home-bottom-nav-fab-cutout.svg";
 import ScalePressable from "@/components/ui/ScalePressable";
-import { useAlertDialog } from "@/hooks/useAlertDialog";
+import { useFocusEffect, usePathname, useRouter } from "expo-router";
+import { useCallback, useRef } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -23,7 +24,16 @@ const SIDE_OVERLAP = 2;
 export const HomeBottomNavigation = ({ onAddExpense, onHome, onAssistant, activeTab = "home" }: HomeBottomNavigationProps) => {
   const { bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { showInfo } = useAlertDialog();
+  const router = useRouter();
+  const pathname = usePathname();
+  const opening = useRef(false);
+  useFocusEffect(useCallback(() => { opening.current = false; }, []));
+  const openAssistant = () => {
+    if (opening.current || pathname === "/assistant") return;
+    opening.current = true;
+    if (onAssistant) onAssistant();
+    else router.navigate("/assistant");
+  };
   const sideWidth = width / 2 - CUTOUT_RADIUS + SIDE_OVERLAP;
   return (
     <View>
@@ -38,7 +48,7 @@ export const HomeBottomNavigation = ({ onAddExpense, onHome, onAssistant, active
         </View>
         <View pointerEvents="none" className="absolute bottom-0" style={{ width: CUTOUT_WIDTH, height: 66, left: width / 2 - CUTOUT_RADIUS, zIndex: 2 }}><FabCutout /></View>
         <View className="items-center justify-center rounded-tl-xl bg-white py-[7px]" style={{ position: "absolute", bottom: 0, right: 0, width: sideWidth, height: TAB_HEIGHT, zIndex: 1 }}>
-          <ScalePressable accessibilityRole="tab" accessibilityLabel="Assistant" accessibilityState={{ selected: activeTab === "assistant" }} onPress={onAssistant ?? (() => showInfo("The AI interface will be added in checkpoint 3.", "Assistant"))} className="h-[58px] w-20 items-center justify-center gap-1 py-1.5">
+          <ScalePressable accessibilityRole="tab" accessibilityLabel="Assistant" accessibilityState={{ selected: activeTab === "assistant" }} onPress={openAssistant} className="h-[58px] w-20 items-center justify-center gap-1 py-1.5">
             {({ pressed }) => <>
               <View className="h-8 w-8 items-center justify-center"><AssistantIcon color={pressed || activeTab === "assistant" ? "#00A46B" : "#545454"} /></View>
               <Text className={`font-PlusJakartaSans-Regular text-xs ${activeTab === "assistant" || pressed ? "text-primaryGreen" : "text-primaryGray"}`}>Assistant</Text>

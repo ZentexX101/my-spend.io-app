@@ -1,0 +1,81 @@
+// Local Assistant design workspace. No agent request or financial write occurs here.
+import Logo from "@/assets/icons/ai/logo.svg";
+import MenuIcon from "@/assets/icons/ai/menu.svg";
+import ResetIcon from "@/assets/icons/ai/reset.svg";
+import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
+import ScalePressable from "@/components/ui/ScalePressable";
+import AssistantComposer from "@/components/Assistant/AssistantComposer";
+import { useAlertDialog } from "@/hooks/useAlertDialog";
+import { FlashList, type FlashListRef } from "@shopify/flash-list";
+import { useIsFocused } from "@react-navigation/native";
+import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { KeyboardStickyView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+type Message = { id: string; role: "user" | "assistant"; text: string; time: number };
+const LIST_POSITION = { disabled: true };
+
+export default function AssistantScreen() {
+  const router = useRouter();
+  const focused = useIsFocused();
+  const insets = useSafeAreaInsets();
+  const { showInfo } = useAlertDialog();
+  const [ready, setReady] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const list = useRef<FlashListRef<Message>>(null);
+  const nearBottom = useRef(true);
+  const sequence = useRef(0);
+  const sending = useRef(false);
+  const { height } = useReanimatedKeyboardAnimation();
+  // Insets + footer stay in normal flow; only composer tracks the native keyboard.
+  const keyboardSpace = useAnimatedStyle(() => ({ height: Math.max(0, -height.value - (72 + insets.bottom)) }));
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  const newChat = () => { setMessages([]); setDraft(""); nearBottom.current = true; };
+  const send = useCallback(() => {
+    const text = draft.trim();
+    if (!text || sending.current) return;
+    sending.current = true;
+    const time = Date.now();
+    setMessages((current) => [...current,
+      { id: `user-${++sequence.current}`, role: "user", text, time },
+      { id: `assistant-${++sequence.current}`, role: "assistant", text: "Preview only: AI responses will be available after API integration. Your message has not been sent to a server.", time },
+    ]);
+    setDraft(""); nearBottom.current = true;
+    sending.current = false;
+  }, [draft]);
+  return <View className="flex-1 bg-white" style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
+    {focused && <StatusBar style="dark" />}
+    <View className="min-h-14 flex-row items-center justify-between px-2">
+      <ScalePressable accessibilityRole="button" accessibilityLabel="Chat history" onPress={() => showInfo("Chat history will be available in the next sub-checkpoint.", "History")} className="h-11 w-11 items-center justify-center">{({ pressed }) => <MenuIcon color={pressed ? "#00A46B" : "#545454"} />}</ScalePressable>
+      <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">Local design preview</Text>
+      <ScalePressable accessibilityRole="button" accessibilityLabel="New chat" onPress={newChat} className="h-11 w-11 items-center justify-center">{({ pressed }) => <ResetIcon color={pressed ? "#00A46B" : "#545454"} />}</ScalePressable>
+    </View>
+    <View className="flex-1">
+      <FlashList ref={list} data={messages} keyExtractor={(item) => item.id} maintainVisibleContentPosition={LIST_POSITION} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20 }}
+        onScroll={(event) => { const { contentSize, layoutMeasurement, contentOffset } = event.nativeEvent; nearBottom.current = contentSize.height - layoutMeasurement.height - contentOffset.y < 80; }}
+        onContentSizeChange={() => { if (nearBottom.current) list.current?.scrollToEnd({ animated: true }); }}
+        ListHeaderComponent={<View className="mb-6 gap-8">
+          <View className="items-center gap-3"><View className="p-2"><Logo /></View><Text className="font-PlusJakartaSans-Regular text-xs text-primaryGray">{new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "long", year: "numeric" })}</Text><Text className="max-w-[260px] text-center font-PlusJakartaSans-SemiBold text-xl text-primaryBlack">Welcome! Your Smart Finance Assistant</Text><Text className="max-w-[284px] text-center font-PlusJakartaSans-Regular text-xs leading-5 text-primaryGray">Just tell me what you spent or earned, I’ll handle the rest.</Text></View>
+          <View className="gap-3"><Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">My Spend AI</Text><Text className="max-w-[240px] font-PlusJakartaSans-Regular text-xs leading-5 text-primaryBlack">Hi 👋 I’m here to make money tracking simple. What do you want to do?</Text><ScalePressable accessibilityRole="button" onPress={() => setDraft("Smart Expense Tracking")} className="self-start rounded border border-inputFieldBorder bg-white px-3 py-2"><Text className="font-PlusJakartaSans-Regular text-xs text-primaryBlack">Smart Expense Tracking</Text></ScalePressable></View>
+        </View>}
+        renderItem={({ item }) => <View className={`mb-5 ${item.role === "user" ? "items-end" : "items-start"}`}>
+          {item.role === "assistant" && <Text className="mb-1 font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">My Spend AI <Text className="text-[10px] text-primaryGray">{new Date(item.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text></Text>}
+          <Text selectable className={`max-w-full font-PlusJakartaSans-Regular text-xs leading-5 text-primaryBlack ${item.role === "user" ? "rounded bg-inputField p-3" : ""}`}>{item.text}</Text>
+        </View>} />
+      {!ready && <View accessibilityRole="progressbar" accessibilityLabel="Preparing Assistant" style={StyleSheet.absoluteFillObject} className="gap-5 bg-white p-5"><View className="mt-8 h-16 w-16 self-center rounded-xl bg-inputField" /><View className="h-10 w-3/4 self-center rounded bg-inputField" /><View className="mt-8 h-24 rounded bg-inputField" /></View>}
+    </View>
+    <Animated.View style={keyboardSpace} />
+    <KeyboardStickyView offset={{ closed: 0, opened: 72 + insets.bottom }}>
+      <AssistantComposer value={draft} onChange={setDraft} onSend={send} onAttach={() => showInfo("Local image selection comes in sub-checkpoint 3E.", "Attachments")} onVoice={() => showInfo("Voice input comes in sub-checkpoint 3E.", "Voice")} />
+    </KeyboardStickyView>
+    <HomeBottomNavigation activeTab="assistant" onHome={() => router.dismissTo("/(tabs)/home")} onAssistant={() => {}} onAddExpense={() => router.push("/add-transaction")} />
+  </View>;
+}
