@@ -5,6 +5,8 @@ export type AssistantMessage = {
   id: string; role: "user" | "assistant"; text: string; time: number;
   kind?: "review" | "result" | "report" | "taxonomy" | "error" | "loading";
   records?: PreviewRecord[]; mode?: RecordMode;
+  availableModes?: RecordMode[];
+  recommendedMode?: RecordMode;
 };
 export type PreviewChat = { id: string; name: string; messages: AssistantMessage[]; draft: string; createdAt: number };
 export type ChatState = { chats: PreviewChat[]; activeId: string };
@@ -43,4 +45,21 @@ export function groupRecords(records: PreviewRecord[]): { category: string; reco
   const groups = new Map<string, PreviewRecord[]>();
   for (const record of records) groups.set(record.category, [...(groups.get(record.category) ?? []), record]);
   return [...groups].map(([category, items]) => ({ category, records: items, total: sumRecords(items) }));
+}
+
+// Explicit examples, never inferred from the user's message or saved to providers.
+export function exampleMessage(kind: "single" | "grouped" | "multiple" | "report" | "taxonomy" | "error" | "loading"): AssistantMessage {
+  const records: PreviewRecord[] = [
+    { id: previewId(), name: "Breakfast", amount: 50, category: "Food & Dining" },
+    { id: previewId(), name: "Lunch", amount: 90, category: "Food & Dining" },
+    { id: previewId(), name: "Dinner", amount: 80, category: "Food & Dining" },
+    { id: previewId(), name: "Mobile phone", amount: 20000, category: "Electronics" },
+    { id: previewId(), name: "Garlic", amount: 20, category: "Groceries" },
+    { id: previewId(), name: "Onion", amount: 50, category: "Groceries" },
+    { id: previewId(), name: "Potato", amount: 40, category: "Groceries" },
+  ];
+  const base = { id: previewId(), role: "assistant" as const, time: Date.now(), text: "Design example · not saved" };
+  if (kind === "single") return { ...base, kind: "result", mode: "single", records: [{ id: previewId(), name: "Coffee", amount: 100, category: "Food & Dining" }] };
+  if (kind === "grouped" || kind === "multiple") return { ...base, kind: "review", records, availableModes: kind === "multiple" ? ["single", "multiple"] : ["single", "multiple", "segment"], recommendedMode: kind === "multiple" ? "multiple" : "segment" };
+  return { ...base, kind, records: kind === "report" ? records : undefined };
 }
