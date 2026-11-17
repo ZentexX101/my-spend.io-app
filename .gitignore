@@ -59,3 +59,12 @@ LOCAL_TODO.md
 
 # Local pending tests and deferred UX work
 /TESTING_BACKLOG.md
+
+# Local office website/mobile feature parity audit
+/OFFICE_FEATURE_PARITY_AUDIT.md
+
+# Local API contracts and integration-order inventory
+/API_INTEGRATION_REFERENCE.md
+
+# Local combined design decisions and execution checkpoints
+/DESIGN_COMPLETION_PLAN.md

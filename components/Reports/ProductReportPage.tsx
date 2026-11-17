@@ -12,26 +12,31 @@ import {
   buildProductReportSummary,
 } from "@/utils/productReports";
 import type { ReportRange } from "@/utils/reports";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppState, ScrollView, Text, View } from "react-native";
 
-const PARTS = ["summary", "categories", "soon", "oldest", "longest", "donut"];
-
-export default function ProductReportPage({ active }: { active: boolean }) {
+export default function ProductReportPage({
+  active,
+  onReady,
+}: {
+  active: boolean;
+  onReady?: () => void;
+}) {
   const { entries } = useProductPreview();
   const [today, setToday] = useState(() => toDateOnly(new Date()));
   const [categoryRange, setCategoryRange] = useState<ReportRange>("7");
   const [oldestRange, setOldestRange] = useState<ReportRange>("7");
   const [longestRange, setLongestRange] = useState<ReportRange>("7");
-  const [layoutReady, setLayoutReady] = useState(false);
   const [prepared, setPrepared] = useState(false);
-  const measured = useRef(new Set<string>());
-  const markReady = useCallback((part: string) => {
-    measured.current.add(part);
-    if (PARTS.every((name) => measured.current.has(name))) setLayoutReady(true);
-  }, []);
-  const onDonutReady = useCallback(() => markReady("donut"), [markReady]);
+  const chartReady = useRef(false);
+  const onDonutReady = useCallback(() => {
+    chartReady.current = true;
+    if (active) setPrepared(true);
+  }, [active]);
   const interactive = active && prepared;
+  useLayoutEffect(() => {
+    if (prepared) onReady?.();
+  }, [prepared, onReady]);
 
   useEffect(() => {
     if (!active) return;
@@ -48,16 +53,8 @@ export default function ProductReportPage({ active }: { active: boolean }) {
   }, [active]);
 
   useEffect(() => {
-    if (!active || !layoutReady || prepared) return;
-    let second: number | null = null;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => setPrepared(true));
-    });
-    return () => {
-      cancelAnimationFrame(first);
-      if (second !== null) cancelAnimationFrame(second);
-    };
-  }, [active, layoutReady, prepared]);
+    if (active && chartReady.current) setPrepared(true);
+  }, [active]);
 
   const summary = useMemo(
     () => buildProductReportSummary(entries, today),
@@ -159,14 +156,7 @@ export default function ProductReportPage({ active }: { active: boolean }) {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 16 }}
       >
-        {sections.map((section) => (
-          <View
-            key={section.key}
-            onLayout={() => markReady(String(section.key))}
-          >
-            {section}
-          </View>
-        ))}
+        {sections}
       </ScrollView>
       {!prepared && (
         <View className="absolute inset-0 bg-white">

@@ -1,12 +1,10 @@
-// Shared anchored selector with FlashList, skeleton preparation and UI-thread scrolling.
+// Show a lightweight skeleton shell before mounting the anchored option rows.
 import ScalePressable from "@/components/ui/ScalePressable";
 import ScrollIndicator from "@/components/ui/ScrollIndicator";
-import { FlashList, type ListRenderItemInfo } from "@shopify/flash-list";
+import Svg, { Path } from "react-native-svg";
 import {
-  startTransition,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -38,7 +36,6 @@ export interface OptionSection<T extends NamedOption> {
 }
 
 interface GroupedOptionPickerProps<T extends NamedOption> {
-  onTiming?: (stage: string) => void;
   label: string;
   sections: OptionSection<T>[];
   selectedName: string;
@@ -66,28 +63,25 @@ type PickerRow<T extends NamedOption> =
       highlighted: boolean;
     };
 
-type Measurements = {
-  viewport: number;
-  content: number;
-};
+const THUMB_TRACK_STYLE = { top: 0, bottom: 0, right: 1, width: 6 };
 
-const LIST_STYLE = { flex: 1 };
-const POSITION_OPTIONS = { disabled: true };
-const THUMB_TRACK_STYLE = {
-  top: 0,
-  bottom: 0,
-  right: 1,
-  width: 6,
-};
-
-function rowKey<T extends NamedOption>(row: PickerRow<T>) {
-  return row.key;
+// Static artwork is computed once instead of mounting nested native placeholder Views.
+function placeholderPath(showIcons: boolean) {
+  const parts = ["M0 0h112v16H0Z"];
+  for (let row = 0; row < 7; row++) {
+    const y = 34 + row * 52;
+    const x = showIcons ? 48 : 8;
+    const width = row % 2 === 0 ? 168 : 118;
+    parts.push(`M${x} ${y}h${width}v12H${x}Z`);
+    if (showIcons)
+      parts.push(`M8 ${y + 6}a14 14 0 1 0 28 0a14 14 0 1 0 -28 0Z`);
+  }
+  return parts.join("");
 }
-
-function rowType<T extends NamedOption>(row: PickerRow<T>) {
-  if (row.kind === "heading") return "heading";
-  return row.highlighted ? "highlighted-option" : "option";
-}
+const PLACEHOLDERS = {
+  icons: placeholderPath(true),
+  text: placeholderPath(false),
+};
 
 function DropdownSkeleton({
   label,
@@ -106,21 +100,18 @@ function DropdownSkeleton({
       style={StyleSheet.absoluteFillObject}
       className="overflow-hidden bg-white"
     >
-      <View className="mb-3 h-4 w-28 rounded bg-inputField" />
-
-      {Array.from({ length: 7 }, (_, index) => (
-        <View
-          key={index}
-          className="mb-2 min-h-11 flex-row items-center gap-3 px-2"
-        >
-          {showIcons && <View className="h-7 w-7 rounded-full bg-inputField" />}
-
-          <View
-            className="h-3 rounded bg-inputField"
-            style={{ width: index % 2 === 0 ? "60%" : "42%" }}
-          />
-        </View>
-      ))}
+      <Svg
+        width="100%"
+        height="100%"
+        viewBox="0 0 300 400"
+        preserveAspectRatio="xMinYMin slice"
+        accessible={false}
+      >
+        <Path
+          d={showIcons ? PLACEHOLDERS.icons : PLACEHOLDERS.text}
+          fill="#F0F5F4"
+        />
+      </Svg>
     </View>
   );
 }
@@ -137,65 +128,13 @@ export default function GroupedOptionPicker<T extends NamedOption>({
   footer,
   onSelect,
   onClose,
-  onTiming,
 }: GroupedOptionPickerProps<T>) {
-  // Keep the animated list component stable while preserving the caller's option type.
-  const AnimatedList = useMemo(
-    () => Animated.createAnimatedComponent(FlashList<PickerRow<T>>),
-    [],
-  );
-
-  const [contentHeight, setContentHeight] = useState(0);
-  const [listHeight, setListHeight] = useState(0);
-  const [listLoaded, setListLoaded] = useState(false);
-  const [revealed, setRevealed] = useState(false);
-  const [indicatorMeasurements, setIndicatorMeasurements] =
-    useState<Measurements | null>(null);
-
+  const [shellReady, setShellReady] = useState(false);
+  const [measurements, setMeasurements] = useState({ viewport: 0, content: 0 });
   const closingRef = useRef(false);
   const offset = useSharedValue(0);
-  const [shellLaidOut, setShellLaidOut] = useState(false);
-  const [prepareList, setPrepareList] = useState(false);
-
-  // Optional diagnostics only; readiness and scheduling stay unchanged.
-  useLayoutEffect(() => {
-    onTiming?.("dropdown first layout-effect commit");
-  }, [onTiming]);
-
-  useLayoutEffect(() => {
-    if (prepareList) onTiming?.("list preparation layout-effect commit");
-    if (revealed)
-      onTiming?.("revealed layout-effect commit / skeleton removed");
-  }, [prepareList, revealed, onTiming]);
-
-  useEffect(() => {
-    if (!revealed || !onTiming) return;
-    onTiming?.("revealed passive effect");
-    const frame = requestAnimationFrame(() =>
-      onTiming?.("first JS frame after reveal"),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [revealed, onTiming]);
-
-  useEffect(() => {
-    if (!shellLaidOut || prepareList) return;
-
-    // Let the skeleton shell receive a frame before mounting FlashList.
-    onTiming?.("preparation effect / frame 1 requested");
-    let frame = requestAnimationFrame(() => {
-      onTiming?.("preparation frame 1");
-      frame = requestAnimationFrame(() => {
-        if (closingRef.current) return;
-        onTiming?.("preparation frame 2 / list update requested");
-
-        startTransition(() => {
-          setPrepareList(true);
-        });
-      });
-    });
-
-    return () => cancelAnimationFrame(frame);
-  }, [shellLaidOut, prepareList, onTiming]);
+  // First list measurements reveal the rows after the lightweight shell has laid out.
+  const revealed = measurements.viewport > 0 && measurements.content > 0;
 
   const rows = useMemo<PickerRow<T>[]>(() => {
     const result: PickerRow<T>[] = [];
@@ -260,67 +199,12 @@ export default function GroupedOptionPicker<T extends NamedOption>({
     offset.value = event.contentOffset.y;
   });
 
-  const reportListLoaded = useCallback(
-    ({ elapsedTimeInMs }: { elapsedTimeInMs: number }) => {
-      onTiming?.(
-        `FlashList onLoad (internal elapsed ${Math.round(elapsedTimeInMs)} ms)`,
-      );
-      setListLoaded(true);
-    },
-    [onTiming],
-  );
-
-  const reportIndicatorReady = useCallback(() => {
-    onTiming?.("scrollbar readiness callback");
-    setIndicatorMeasurements((previous) =>
-      previous?.viewport === listHeight && previous.content === contentHeight
-        ? previous
-        : {
-            viewport: listHeight,
-            content: contentHeight,
-          },
-    );
-  }, [listHeight, contentHeight, onTiming]);
-
-  useEffect(() => {
-    if (revealed || closingRef.current) return;
-
-    // Empty data has no list or scrollbar to prepare.
-    if (rows.length === 0) {
-      onTiming?.("empty list / reveal update requested");
-      setRevealed(true);
-      return;
-    }
-
-    if (
-      !listLoaded ||
-      listHeight <= 0 ||
-      contentHeight <= 0 ||
-      indicatorMeasurements?.viewport !== listHeight ||
-      indicatorMeasurements.content !== contentHeight
-    ) {
-      return;
-    }
-
-    onTiming?.(
-      "list + measurements + scrollbar ready / reveal update requested",
-    );
-    setRevealed(true);
-  }, [
-    revealed,
-    rows.length,
-    listLoaded,
-    listHeight,
-    contentHeight,
-    indicatorMeasurements,
-    onTiming,
-  ]);
-
   const renderItem = useCallback(
-    ({ item }: ListRenderItemInfo<PickerRow<T>>) => {
+    (item: PickerRow<T>) => {
       if (item.kind === "heading") {
         return (
           <Text
+            key={item.key}
             accessibilityRole="header"
             className={`font-PlusJakartaSans-medium-500 text-xs text-primaryGray ${
               item.highlighted ? "mb-3" : "mb-2"
@@ -335,6 +219,7 @@ export default function GroupedOptionPicker<T extends NamedOption>({
 
       return (
         <ScalePressable
+          key={item.key}
           accessibilityRole="button"
           accessibilityLabel={item.option.name}
           accessibilityState={{ selected }}
@@ -373,7 +258,8 @@ export default function GroupedOptionPicker<T extends NamedOption>({
     placement === "below" || below >= Math.min(maxHeight, fieldTop);
   const height = Math.max(0, Math.min(maxHeight, openBelow ? below : fieldTop));
   const top = openBelow ? fieldBottom : fieldTop - height;
-  const canScroll = listHeight > 0 && contentHeight > listHeight;
+  const canScroll =
+    measurements.viewport > 0 && measurements.content > measurements.viewport;
 
   return (
     <View style={[StyleSheet.absoluteFillObject, { zIndex: 20 }]}>
@@ -396,14 +282,20 @@ export default function GroupedOptionPicker<T extends NamedOption>({
             boxShadow: "0px 10px 24px rgba(51,51,51,0.25)",
           }}
         >
-          <View
-            className="flex-1 py-4 pl-3 pr-6"
-            onLayout={() => {
-              onTiming?.("skeleton shell laid out");
-              setShellLaidOut(true);
-            }}
-          >
-            <View className="flex-1" style={{ minHeight: 0 }}>
+          <View className="flex-1 py-4 pl-3 pr-6">
+            <View
+              className="flex-1"
+              style={{ minHeight: 0 }}
+              onLayout={(event) => {
+                if (
+                  closingRef.current ||
+                  event.nativeEvent.layout.height <= 0 ||
+                  shellReady
+                )
+                  return;
+                setShellReady(true);
+              }}
+            >
               <View
                 className="flex-1"
                 style={{
@@ -416,43 +308,44 @@ export default function GroupedOptionPicker<T extends NamedOption>({
                   revealed ? "auto" : "no-hide-descendants"
                 }
               >
-                {rows.length === 0 ? (
-                  <Text className="py-4 font-PlusJakartaSans-Regular text-xs text-primaryGray">
-                    No options available.
-                  </Text>
-                ) : prepareList ? (
-                  <AnimatedList
-                    style={LIST_STYLE}
-                    data={rows}
-                    keyExtractor={rowKey}
-                    getItemType={rowType}
-                    renderItem={renderItem}
-                    extraData={selectedName}
-                    maintainVisibleContentPosition={POSITION_OPTIONS}
-                    drawDistance={400}
-                    onLoad={reportListLoaded}
+                {shellReady && (
+                  <Animated.ScrollView
+                    style={{ flex: 1 }}
+                    nestedScrollEnabled
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                     bounces={false}
                     scrollEventThrottle={16}
                     onScroll={onScroll}
                     onLayout={(event) => {
-                      const nextHeight = event.nativeEvent.layout.height;
-                      onTiming?.("list viewport layout callback");
-                      setListHeight((previous) =>
-                        previous === nextHeight ? previous : nextHeight,
+                      const viewport = event.nativeEvent.layout.height;
+                      setMeasurements((previous) =>
+                        previous.viewport === viewport
+                          ? previous
+                          : { ...previous, viewport },
                       );
                     }}
-                    onContentSizeChange={(_, nextHeight) => {
-                      onTiming?.("list content size callback");
-                      setContentHeight((previous) =>
-                        previous === nextHeight ? previous : nextHeight,
+                    onContentSizeChange={(_, content) => {
+                      setMeasurements((previous) =>
+                        previous.content === content
+                          ? previous
+                          : { ...previous, content },
                       );
                     }}
-                  />
-                ) : null}
+                  >
+                    {rows.length === 0 ? (
+                      <Text className="py-4 font-PlusJakartaSans-Regular text-xs text-primaryGray">
+                        No options available.
+                      </Text>
+                    ) : (
+                      rows.map(renderItem)
+                    )}
+                  </Animated.ScrollView>
+                )}
 
-                {rows.length > 0 && (
+                {/* Mount the thumb with valid dimensions on the reveal commit.
+                    Avoid initializing its animated style with a zero-height track. */}
+                {revealed && canScroll && (
                   <View
                     pointerEvents="none"
                     className={`absolute bottom-0 top-0 w-2 rounded-full ${
@@ -461,14 +354,14 @@ export default function GroupedOptionPicker<T extends NamedOption>({
                     style={{ right: -16 }}
                   >
                     <ScrollIndicator
-                      contentHeight={contentHeight}
-                      viewportHeight={listHeight}
+                      contentHeight={measurements.content}
+                      viewportHeight={measurements.viewport}
                       scrollOffset={0}
                       animatedScrollOffset={offset}
                       proportional={false}
                       thumbHeight={40}
                       trackStyle={THUMB_TRACK_STYLE}
-                      onReady={reportIndicatorReady}
+                      measuredTrackHeight={measurements.viewport}
                     />
                   </View>
                 )}

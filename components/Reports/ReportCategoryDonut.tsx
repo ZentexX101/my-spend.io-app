@@ -1,7 +1,7 @@
 // UI-thread sweep and independent slice movement; financial values stay in helpers.
 import { useNavigation, type ParamListBase } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import Animated, {
   cancelAnimation,
@@ -131,6 +131,7 @@ export default function ReportCategoryDonut({
 }) {
   const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
   const [laidOut, setLaidOut] = useState(false);
+  const hasPlayed = useRef(false);
   const reduceMotion = useReducedMotion();
   const reveal = useSharedValue(
     !preparing && (reduceMotion || !active) ? 1 : 0,
@@ -154,6 +155,14 @@ export default function ReportCategoryDonut({
       return;
     }
     if (!laidOut) return;
+    // A revisited page was already visible during the swipe. Restarting its
+    // sweep at settle would flash from a full ring back to an empty one.
+    // Filter/data changes remount the keyed body and still get a fresh sweep.
+    if (hasPlayed.current) {
+      reveal.value = 1;
+      return;
+    }
+    hasPlayed.current = true;
     reveal.value = 0;
     let running = true;
     let transitioning = false;

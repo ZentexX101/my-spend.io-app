@@ -1,14 +1,12 @@
-// Defers report controls and lazily prepares each report once per visit.
+// Keeps report pages mounted and clipped; prepares destinations before swipe settle.
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import IncomePageHeader from "@/components/Income/IncomePageHeader";
+import ExpenseReportPage from "@/components/Reports/ExpenseReportPage";
+import ProductReportPage from "@/components/Reports/ProductReportPage";
+import SubscriptionReportPage from "@/components/Reports/SubscriptionReportPage";
 import ReportSkeleton from "@/components/Reports/ReportSkeleton";
 import ReportTabs, { REPORT_TABS } from "@/components/Reports/ReportTabs";
-import {
-  loadIncomeReportModule as loadIncomeReport,
-  loadExpenseReportModule as loadExpenseReport,
-  loadProductReportModule as loadProductReport,
-  loadSubscriptionReportModule as loadSubscriptionReport,
-} from "@/utils/reportModules";
+import { loadIncomeReportModule as loadIncomeReport } from "@/utils/reportModules";
 import { useIsFocused, type ParamListBase } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
@@ -16,7 +14,7 @@ import { StatusBar } from "expo-status-bar";
 import {
   lazy,
   Suspense,
-  startTransition,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -30,6 +28,7 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import Animated, {
+  runOnJS,
   useAnimatedScrollHandler,
   useReducedMotion,
   useSharedValue,
@@ -37,24 +36,12 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const IncomeReportPage = lazy(loadIncomeReport);
-const ExpenseReportPage = lazy(loadExpenseReport);
-const ProductReportPage = lazy(loadProductReport);
-const SubscriptionReportPage = lazy(loadSubscriptionReport);
 
 function preloadReport(index: number) {
-  const type = REPORT_TABS[index]?.value;
-  const load =
-    type === "income"
-      ? loadIncomeReport
-      : type === "expense"
-        ? loadExpenseReport
-        : type === "product"
-          ? loadProductReport
-          : type === "subscription"
-            ? loadSubscriptionReport
-            : null;
-  // Optional preparation must not block navigation; lazy loading can retry.
-  if (load) void load().catch(() => {});
+  // Income retains its accepted lazy path; the other local pages import directly
+  // and already supply their own layout skeletons.
+  if (REPORT_TABS[index]?.value === "income")
+    void loadIncomeReport().catch(() => {});
 }
 
 function getReportIndex(value: string | string[] | undefined): number {
@@ -68,6 +55,7 @@ export default function ReportsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
   const params = useLocalSearchParams<{ tab?: string | string[] }>();
   const isFocused = useIsFocused();
+  const closingRef = useRef(false);
   const reduceMotion = useReducedMotion();
   const { top, left, right } = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
@@ -77,152 +65,109 @@ export default function ReportsScreen() {
   const [width, setWidth] = useState(0);
   const [prepared, setPrepared] = useState(false);
   const [mountedPages, setMountedPages] = useState<number[]>([initialIndex]);
+  const mountedRef = useRef(new Set([initialIndex]));
 
   const progress = useSharedValue(initialIndex);
+  const nearestPage = useSharedValue(initialIndex);
   const pagerRef = useRef<ScrollView>(null);
   const selectedRef = useRef(initialIndex);
-  const pendingTabRef = useRef<number | null>(null);
+  // Keep the latest label destination until a new drag takes ownership. Clearing
+  // it at the first completion would let a late older completion select a page.
+  const requestedTabRef = useRef<number | null>(null);
 
   const entryWidth = width || Math.max(1, windowWidth - left - right);
+  // Native contentOffset is an initial position, not a second page controller.
+  // A selection/prewarm render must not send the old settled offset to Android.
+  const initialOffset = useRef({ x: initialIndex * entryWidth, y: 0 }).current;
+  // A popped native screen is still visible while sliding away. Keep its last
+  // presentation active so blur cannot suddenly finish charts/hide the tooltip
+  // or brighten the skeleton before the closing slide has removed the screen.
+  const presentationActive = isFocused || closingRef.current;
+
+  useEffect(() => {
+    const remove = navigation.addListener("beforeRemove", () => {
+      closingRef.current = true;
+    });
+    const focus = navigation.addListener("focus", () => {
+      closingRef.current = false;
+    });
+    const cancel = navigation.addListener("gestureCancel", () => {
+      closingRef.current = false;
+    });
+    return () => {
+      remove();
+      focus();
+      cancel();
+    };
+  }, [navigation]);
+
+  // Each initial report mounts during navigation under its retained skeleton.
+  const incomeEntry = initialIndex === 0;
+  const prepareEntry = useCallback(() => {
+    if (!navigation.isFocused()) return;
+    setPrepared(true);
+  }, [navigation]);
+
+  const preparePage = useCallback((index: number) => {
+    if (
+      index < 0 ||
+      index >= REPORT_TABS.length ||
+      mountedRef.current.has(index)
+    )
+      return;
+    mountedRef.current.add(index);
+    preloadReport(index);
+    setMountedPages((current) => [...current, index]);
+  }, []);
 
   // Load the initial module during the native transition, rather than after it.
   useEffect(() => {
     preloadReport(initialIndex);
   }, [initialIndex]);
 
-  useLayoutEffect(() => {
-    if (prepared) return;
-
-    let active = true;
-    let closing = false;
-    let requested = false;
-    let frame: number | null = null;
-    let fallback: ReturnType<typeof setTimeout> | null = null;
-
-    const clearPending = () => {
-      if (fallback !== null) {
-        clearTimeout(fallback);
-        fallback = null;
-      }
-      if (frame !== null) {
-        cancelAnimationFrame(frame);
-        frame = null;
-      }
-    };
-
-    const reveal = () => {
-      if (
-        !active ||
-        closing ||
-        requested ||
-        frame !== null ||
-        !navigation.isFocused()
-      ) {
-        return;
-      }
-
-      clearPending();
-
-      frame = requestAnimationFrame(() => {
-        frame = null;
-        if (!active || closing || !navigation.isFocused()) return;
-
-        requested = true;
-        setPrepared(true);
-      });
-    };
-
-    const pause = () => {
-      closing = true;
-      clearPending();
-    };
-
-    const resume = () => {
-      if (!active || requested || !navigation.isFocused()) return;
-
-      closing = false;
-      clearPending();
-
-      if (reduceMotion) reveal();
-      else
-        fallback = setTimeout(() => {
-          reveal();
-        }, 800);
-    };
-
-    const unsubscribeStart = navigation.addListener(
-      "transitionStart",
-      ({ data }) => {
-        if (data.closing) pause();
-      },
-    );
-    const unsubscribeEnd = navigation.addListener(
-      "transitionEnd",
-      ({ data }) => {
-        if (!data.closing) {
-          reveal();
-        }
-      },
-    );
-    const unsubscribeBlur = navigation.addListener("blur", pause);
-    const unsubscribeRemove = navigation.addListener("beforeRemove", pause);
-    const unsubscribeFocus = navigation.addListener("focus", resume);
-    const unsubscribeGesture = navigation.addListener("gestureCancel", () => {
-      resume();
-      reveal();
-    });
-
-    resume();
-
-    return () => {
-      active = false;
-      clearPending();
-      unsubscribeStart();
-      unsubscribeEnd();
-      unsubscribeBlur();
-      unsubscribeRemove();
-      unsubscribeFocus();
-      unsubscribeGesture();
-    };
-  }, [prepared, navigation, reduceMotion]);
-
-  // Prepare a page once, after it becomes selected; retain it on later swipes.
+  // Warm only adjacent pages when the current entry is usable. No frame chain
+  // or low-priority transition blocks a requested page; visited pages stay mounted.
   useEffect(() => {
-    if (!prepared || !isFocused || mountedPages.includes(selectedIndex)) return;
-
-    const frame = requestAnimationFrame(() => {
-      startTransition(() => {
-        setMountedPages((current) =>
-          current.includes(selectedIndex)
-            ? current
-            : [...current, selectedIndex],
-        );
-      });
-    });
-
-    return () => cancelAnimationFrame(frame);
-  }, [prepared, isFocused, selectedIndex, mountedPages]);
+    if (!prepared || !isFocused) return;
+    const next = [selectedIndex + 1, selectedIndex - 1].find(
+      (index) =>
+        index >= 0 &&
+        index < REPORT_TABS.length &&
+        !mountedPages.includes(index),
+    );
+    if (next === undefined) return;
+    const idle = requestIdleCallback(() => preparePage(next));
+    return () => cancelIdleCallback(idle);
+  }, [prepared, isFocused, selectedIndex, mountedPages, preparePage]);
 
   useLayoutEffect(() => {
-    if (!prepared || width <= 0) return;
+    if (width <= 0) return;
 
-    pendingTabRef.current = null;
-    progress.value = selectedRef.current;
+    // Align on first measured width or a real resize, never on skeleton reveal.
+    const index = requestedTabRef.current ?? selectedRef.current;
+    progress.value = index;
+    nearestPage.value = index;
     pagerRef.current?.scrollTo({
-      x: selectedRef.current * width,
+      x: index * width,
       y: 0,
       animated: false,
     });
-  }, [width, prepared, progress]);
+  }, [width, progress, nearestPage]);
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
       if (width <= 0) return;
 
-      progress.value = Math.max(
+      const position = Math.max(
         0,
         Math.min(REPORT_TABS.length - 1, event.contentOffset.x / width),
       );
+      progress.value = position;
+      const closest = Math.round(position);
+      if (closest !== nearestPage.value) {
+        nearestPage.value = closest;
+        runOnJS(preparePage)(closest);
+      }
     },
   });
 
@@ -236,11 +181,13 @@ export default function ReportsScreen() {
     );
 
     if (Math.abs(x - index * width) > 1) return;
-    if (pendingTabRef.current !== null && pendingTabRef.current !== index) {
+    // Ignore a queued completion from an earlier position/label request.
+    if (Math.abs(progress.value - index) > 0.1) return;
+    if (requestedTabRef.current !== null && requestedTabRef.current !== index) {
       return;
     }
 
-    pendingTabRef.current = null;
+    preparePage(index);
     selectedRef.current = index;
     setSelectedIndex(index);
   };
@@ -248,9 +195,9 @@ export default function ReportsScreen() {
   const selectTab = (index: number) => {
     if (!prepared || width <= 0) return;
 
-    preloadReport(index);
+    preparePage(index);
 
-    pendingTabRef.current = reduceMotion ? null : index;
+    requestedTabRef.current = index;
 
     if (reduceMotion) {
       selectedRef.current = index;
@@ -266,8 +213,19 @@ export default function ReportsScreen() {
   };
 
   const goBack = () => {
-    if (router.canGoBack()) router.back();
-    else router.replace("/(tabs)/home");
+
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/(tabs)/home");
+    }
+
+  };
+
+  const goHome = () => {
+
+    router.dismissTo("/(tabs)/home");
+
   };
 
   return (
@@ -311,19 +269,13 @@ export default function ReportsScreen() {
               overScrollMode="never"
               removeClippedSubviews={false}
               showsHorizontalScrollIndicator={false}
-              contentOffset={{ x: selectedRef.current * width, y: 0 }}
+              contentOffset={initialOffset}
               contentContainerStyle={{ height: "100%" }}
-              style={{ flex: 1 }}
+              style={{ flex: 1, overflow: "hidden" }}
               scrollEventThrottle={16}
               onScroll={scrollHandler}
               onScrollBeginDrag={() => {
-                pendingTabRef.current = null;
-              }}
-              onScrollEndDrag={(event) => {
-                const velocity = event.nativeEvent.velocity;
-                if (velocity && Math.abs(velocity.x) < 0.01) {
-                  finishScroll(event);
-                }
+                requestedTabRef.current = null;
               }}
               onMomentumScrollEnd={finishScroll}
             >
@@ -333,47 +285,75 @@ export default function ReportsScreen() {
                 return (
                   <View
                     key={tab.value}
-                    style={{ width, height: "100%" }}
+                    style={{ width, height: "100%", overflow: "hidden" }}
                     pointerEvents={active ? "auto" : "none"}
                     accessibilityElementsHidden={!active}
                     importantForAccessibility={
                       active ? "auto" : "no-hide-descendants"
                     }
                   >
-                    {!prepared || !mountedPages.includes(index) ? (
-                      <ReportSkeleton active={active && isFocused} />
+                    {!mountedPages.includes(index) ? (
+                      <ReportSkeleton active={active && presentationActive} />
                     ) : tab.value === "income" ? (
-                      <Suspense
-                        fallback={
-                          <ReportSkeleton active={active && isFocused} />
-                        }
-                      >
-                        <IncomeReportPage active={active && isFocused} />
-                      </Suspense>
+                      <View className="flex-1">
+                        <View
+                          className="flex-1"
+                          style={{ opacity: incomeEntry && !prepared ? 0 : 1 }}
+                          pointerEvents={
+                            incomeEntry && !prepared ? "none" : "auto"
+                          }
+                          accessibilityElementsHidden={incomeEntry && !prepared}
+                          importantForAccessibility={
+                            incomeEntry && !prepared
+                              ? "no-hide-descendants"
+                              : "auto"
+                          }
+                        >
+                          <Suspense
+                            fallback={
+                              incomeEntry && !prepared ? null : (
+                                <ReportSkeleton
+                                  active={active && presentationActive}
+                                />
+                              )
+                            }
+                          >
+                            <IncomeReportPage
+                              active={active && presentationActive}
+                              entryReady={!incomeEntry || prepared}
+                              onReady={incomeEntry ? prepareEntry : undefined}
+                            />
+                          </Suspense>
+                        </View>
+                        {incomeEntry && !prepared && (
+                          <View className="absolute inset-0 bg-white">
+                            <ReportSkeleton
+                              active={active && presentationActive}
+                            />
+                          </View>
+                        )}
+                      </View>
                     ) : tab.value === "expense" ? (
-                      <Suspense
-                        fallback={
-                          <ReportSkeleton active={active && isFocused} />
+                      <ExpenseReportPage
+                        active={active && presentationActive}
+                        onReady={
+                          index === initialIndex ? prepareEntry : undefined
                         }
-                      >
-                        <ExpenseReportPage active={active && isFocused} />
-                      </Suspense>
+                      />
                     ) : tab.value === "product" ? (
-                      <Suspense
-                        fallback={
-                          <ReportSkeleton active={active && isFocused} />
+                      <ProductReportPage
+                        active={active && presentationActive}
+                        onReady={
+                          index === initialIndex ? prepareEntry : undefined
                         }
-                      >
-                        <ProductReportPage active={active && isFocused} />
-                      </Suspense>
+                      />
                     ) : (
-                      <Suspense
-                        fallback={
-                          <ReportSkeleton active={active && isFocused} />
+                      <SubscriptionReportPage
+                        active={active && presentationActive}
+                        onReady={
+                          index === initialIndex ? prepareEntry : undefined
                         }
-                      >
-                        <SubscriptionReportPage active={active && isFocused} />
-                      </Suspense>
+                      />
                     )}
                   </View>
                 );
@@ -381,12 +361,12 @@ export default function ReportsScreen() {
             </Animated.ScrollView>
           </View>
         ) : (
-          <ReportSkeleton active={isFocused} />
+          <ReportSkeleton active={presentationActive} />
         )}
       </View>
 
       <HomeBottomNavigation
-        onHome={() => router.dismissTo("/(tabs)/home")}
+        onHome={goHome}
         onAddExpense={() =>
           router.push({
             pathname: "/add-transaction",

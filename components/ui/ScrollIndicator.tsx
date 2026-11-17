@@ -15,6 +15,8 @@ interface ScrollIndicatorProps {
   proportional?: boolean;
   trackStyle?: StyleProp<ViewStyle>;
   onReady?: () => void;
+  // When the caller already measured the exact track, avoid a second layout pass.
+  measuredTrackHeight?: number;
 }
 
 export default function ScrollIndicator({
@@ -26,8 +28,10 @@ export default function ScrollIndicator({
   proportional = false,
   trackStyle,
   onReady,
+  measuredTrackHeight,
 }: ScrollIndicatorProps) {
-  const [trackHeight, setTrackHeight] = useState(0);
+  const [layoutTrackHeight, setTrackHeight] = useState(0);
+  const trackHeight = measuredTrackHeight ?? layoutTrackHeight;
   const needsIndicator = contentHeight > viewportHeight;
 
   const thumbStyle = useAnimatedStyle(() => {
@@ -82,7 +86,11 @@ export default function ScrollIndicator({
       className="absolute overflow-hidden"
       onLayout={(event) => {
         const height = event.nativeEvent.layout.height;
-        setTrackHeight((previous) => (previous === height ? previous : height));
+        if (measuredTrackHeight === undefined) {
+          setTrackHeight((previous) =>
+            previous === height ? previous : height,
+          );
+        }
       }}
       style={[
         {

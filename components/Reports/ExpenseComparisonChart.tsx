@@ -120,6 +120,7 @@ function ComparisonCanvas({
   onReady?: () => void;
   preparing: boolean;
 }) {
+  const hasPlayed = useRef(false);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const scrollOffset = useRef(0);
   const [atLatest, setAtLatest] = useState(true);
@@ -212,6 +213,12 @@ function ComparisonCanvas({
       reveal.value = 1;
       return;
     }
+    // Keep a revisited chart stable instead of resetting it after swipe settle.
+    if (hasPlayed.current) {
+      reveal.value = 1;
+      return;
+    }
+    hasPlayed.current = true;
     reveal.value = 0;
     let running = true;
     let secondFrame: number | null = null;

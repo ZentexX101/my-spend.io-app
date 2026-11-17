@@ -41,7 +41,19 @@ import {
   type LayoutRectangle,
   type TextInputProps,
 } from "react-native";
-import { KeyboardController } from "react-native-keyboard-controller";
+import {
+  KeyboardController,
+  useReanimatedKeyboardAnimation,
+} from "react-native-keyboard-controller";
+import Animated, {
+  measure as measureOnUI,
+  scrollTo,
+  useAnimatedRef,
+  useFrameCallback,
+  useReducedMotion,
+  useScrollOffset,
+  useSharedValue,
+} from "react-native-reanimated";
 
 interface ExpenseDetailsFormProps {
   children?: ReactNode;
@@ -173,7 +185,114 @@ export const ExpenseDetailsForm = ({
     anchor: LayoutRectangle;
   } | null>(null);
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useAnimatedRef<ScrollView>();
+  const nativeScrollOffset = useScrollOffset(scrollRef);
+  const { height: keyboardHeight } = useReanimatedKeyboardAnimation();
+  const reduceMotion = useReducedMotion();
+  const notesFocused = useSharedValue(false);
+  const notesLayout = useSharedValue({ y: 0, height: 0 });
+  const contentHeight = useSharedValue(0);
+  const previousKeyboardHeight = useSharedValue(0);
+  const keyboardClosing = useSharedValue(false);
+  const notesAutoScroll = useSharedValue(0);
+  const notesBlurred = useSharedValue(false);
+  const closeOrigin = useSharedValue({ keyboard: 0, offset: 0, restore: 0 });
+  const lastNotesGeometry = useSharedValue({
+    viewport: -1,
+    y: -1,
+    height: -1,
+    content: -1,
+  });
+
+  // The parent owns keyboard resizing. Follow its real viewport on the UI thread,
+  // instead of queueing JS scroll jumps after every keyboard/layout callback.
+  const notesFrames = useFrameCallback(() => {
+    if (!notesFocused.value && !notesBlurred.value) return;
+    const keyboard = Math.abs(keyboardHeight.value);
+    const previousKeyboard = previousKeyboardHeight.value;
+    const moving = Math.abs(keyboard - previousKeyboard) > 0.5;
+    if (keyboard < previousKeyboard - 0.5 && !keyboardClosing.value) {
+      keyboardClosing.value = true;
+      closeOrigin.value = {
+        keyboard: previousKeyboard,
+        offset: nativeScrollOffset.value,
+        restore: Math.min(
+          notesAutoScroll.value,
+          Math.max(0, nativeScrollOffset.value),
+        ),
+      };
+    } else if (keyboard > previousKeyboard + 0.5) {
+      keyboardClosing.value = false;
+    }
+    previousKeyboardHeight.value = keyboard;
+    const viewport = measureOnUI(scrollRef);
+    const field = notesLayout.value;
+    if (!viewport || viewport.height <= 0 || contentHeight.value <= 0) return;
+    if (keyboardClosing.value) {
+      // Return only our automatic reveal distance, in sync with the keyboard.
+      // User scrolling is excluded; don't wait for an end-of-close native clamp.
+      const origin = closeOrigin.value;
+      if (origin.restore > 0 && origin.keyboard > 0) {
+        const remaining = Math.min(1, Math.max(0, keyboard / origin.keyboard));
+        const target = Math.max(
+          0,
+          Math.min(
+            origin.offset - origin.restore * (1 - remaining),
+            Math.max(0, contentHeight.value - viewport.height),
+          ),
+        );
+        if (Math.abs(target - nativeScrollOffset.value) > 0.5) {
+          scrollTo(scrollRef, 0, target, false);
+        }
+      }
+      if (keyboard <= 0) {
+        notesAutoScroll.value = 0;
+        notesBlurred.value = false;
+      }
+      return;
+    }
+    if (!notesFocused.value || keyboard <= 0 || field.height <= 0) return;
+    const last = lastNotesGeometry.value;
+    if (
+      Math.abs(last.viewport - viewport.height) < 0.5 &&
+      last.y === field.y &&
+      last.height === field.height &&
+      last.content === contentHeight.value
+    )
+      return;
+    lastNotesGeometry.value = {
+      viewport: viewport.height,
+      y: field.y,
+      height: field.height,
+      content: contentHeight.value,
+    };
+    const current = nativeScrollOffset.value;
+    let target = current;
+    if (field.y + field.height > current + viewport.height - 12) {
+      target = field.y + field.height - viewport.height + 12;
+    } else if (field.y < current && field.height < viewport.height - 20) {
+      target = field.y - 8;
+    }
+    target = Math.max(
+      0,
+      Math.min(target, Math.max(0, contentHeight.value - viewport.height)),
+    );
+    if (Math.abs(target - current) > 0.5) {
+      // Keyboard motion already supplies animation; don't start competing scroll animations.
+      notesAutoScroll.value = Math.max(
+        0,
+        notesAutoScroll.value + target - current,
+      );
+      scrollTo(scrollRef, 0, target, !moving && !reduceMotion);
+    }
+  }, false);
+  const stopNotesTracking = useCallback(() => {
+    notesFocused.value = false;
+    notesBlurred.value = false;
+    notesAutoScroll.value = 0;
+    notesFrames.setActive(false);
+  }, [notesFocused, notesBlurred, notesAutoScroll, notesFrames]);
+  // useFrameCallback unregisters its worklet automatically when this form unmounts.
   const amountRef = useRef<TextInput>(null);
   const fieldLayouts = useRef<Partial<Record<Field, LayoutRectangle>>>({});
   const focusedField = useRef<Field | null>(null);
@@ -181,27 +300,6 @@ export const ExpenseDetailsForm = ({
   const pendingPicker = useRef<PickerRequest | null>(null);
   const pickerFrame = useRef<number | null>(null);
   const handledAttempt = useRef(0);
-  // Temporary diagnostics: durations only, never draft values or credentials.
-  const pickerRun = useRef(0);
-  const pickerTiming = useRef<{
-    id: number;
-    type: PickerType;
-    started: number;
-    last: number;
-    stages: Set<string>;
-  } | null>(null);
-  const reportPickerTiming = useCallback((stage: string) => {
-    if (!__DEV__) return;
-    const timing = pickerTiming.current;
-    if (!timing || timing.stages.has(stage)) return;
-    timing.stages.add(stage);
-    const now = performance.now();
-    console.log(
-      `[Expense picker ${timing.type} #${timing.id}] ${stage}: ${Math.round(now - timing.started)} ms after onPress (+${Math.round(now - timing.last)} ms since previous log)`,
-    );
-    timing.last = now;
-  }, []);
-
   const selectedMethod = PAYMENT_METHOD_OPTIONS.find(
     (method) => method.name === draft.paymentMethod,
   );
@@ -216,10 +314,11 @@ export const ExpenseDetailsForm = ({
     return () => onPickerOpenChange?.(false);
   }, [preparingPicker, activePicker, onPickerOpenChange]);
 
-  // Existing focused-field handling stays unchanged for the Notes checkpoint.
+  // Other fields retain their current handling; Notes has a single UI-thread owner.
   const revealFocusedField = useCallback(() => {
     requestAnimationFrame(() => {
       const field = focusedField.current;
+      if (field === "notes") return;
       const layout = field ? fieldLayouts.current[field] : undefined;
 
       if (!layout || viewportHeight <= 0) return;
@@ -238,7 +337,7 @@ export const ExpenseDetailsForm = ({
         });
       }
     });
-  }, [viewportHeight]);
+  }, [viewportHeight, scrollRef]);
 
   const cancelPickerFrame = useCallback(() => {
     if (pickerFrame.current !== null) {
@@ -253,12 +352,10 @@ export const ExpenseDetailsForm = ({
   }, [cancelPickerFrame]);
 
   const closePicker = useCallback(() => {
-    reportPickerTiming("closed / cancelled");
-    pickerTiming.current = null;
     cancelPickerOpen();
     setPreparingPicker(false);
     setActivePicker(null);
-  }, [cancelPickerOpen, reportPickerTiming]);
+  }, [cancelPickerOpen]);
 
   const showPicker = useCallback(
     (type: PickerType) => {
@@ -270,8 +367,6 @@ export const ExpenseDetailsForm = ({
 
       if (!layout) return;
 
-      reportPickerTiming("request picker mount");
-
       // Read the latest scroll position after the viewport has expanded.
       setActivePicker({
         type,
@@ -281,7 +376,7 @@ export const ExpenseDetailsForm = ({
         },
       });
     },
-    [reportPickerTiming],
+    [],
   );
 
   const schedulePickerOpen = useCallback(() => {
@@ -296,43 +391,26 @@ export const ExpenseDetailsForm = ({
         pickerFrame.current = null;
         return;
       }
-      reportPickerTiming("keyboard/layout settling frame 1");
 
       pickerFrame.current = requestAnimationFrame(() => {
         pickerFrame.current = null;
 
         if (pendingPicker.current !== request) return;
-        reportPickerTiming("keyboard/layout settling frame 2");
         showPicker(request.type);
       });
     });
-  }, [cancelPickerFrame, showPicker, reportPickerTiming]);
+  }, [cancelPickerFrame, showPicker]);
 
   const openPicker = async (type: PickerType) => {
     if (!isActive) return;
 
     focusedField.current = null;
+    stopNotesTracking();
     cancelPickerOpen();
     setActivePicker(null);
 
     const keyboardVisible =
       KeyboardController.isVisible() || Keyboard.isVisible();
-
-    if (__DEV__ && type !== "payment") {
-      const now = performance.now();
-      pickerTiming.current = {
-        id: ++pickerRun.current,
-        type,
-        started: now,
-        last: now,
-        stages: new Set(),
-      };
-      reportPickerTiming(
-        `onPress (keyboard ${keyboardVisible ? "open" : "closed"})`,
-      );
-    } else {
-      pickerTiming.current = null;
-    }
 
     if (!keyboardVisible) {
       showPicker(type);
@@ -354,7 +432,6 @@ export const ExpenseDetailsForm = ({
       if (pendingPicker.current !== request) return;
 
       request.keyboardClosed = true;
-      reportPickerTiming("keyboard dismissal completed");
       schedulePickerOpen();
     } catch {
       if (pendingPicker.current !== request) return;
@@ -396,9 +473,10 @@ export const ExpenseDetailsForm = ({
   useEffect(() => {
     if (!isActive) {
       focusedField.current = null;
+      stopNotesTracking();
       closePicker();
     }
-  }, [isActive, closePicker]);
+  }, [isActive, closePicker, stopNotesTracking]);
 
   // Cleanup invalidates async dismissal work without updating unmounted state.
   useEffect(() => cancelPickerOpen, [cancelPickerOpen]);
@@ -408,6 +486,7 @@ export const ExpenseDetailsForm = ({
 
     handledAttempt.current = validationAttempt;
     focusedField.current = null;
+    stopNotesTracking();
     closePicker();
     Keyboard.dismiss();
 
@@ -427,10 +506,14 @@ export const ExpenseDetailsForm = ({
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [validationAttempt, errors, closePicker]);
+  }, [validationAttempt, errors, closePicker, stopNotesTracking, scrollRef]);
 
   const measure = (field: Field) => (event: LayoutChangeEvent) => {
     fieldLayouts.current[field] = event.nativeEvent.layout;
+    if (field === "notes") {
+      const { y, height } = event.nativeEvent.layout;
+      notesLayout.value = { y, height };
+    }
 
     if (focusedField.current === field) revealFocusedField();
     schedulePickerOpen();
@@ -439,10 +522,33 @@ export const ExpenseDetailsForm = ({
   const focus = (field: Field) => () => {
     closePicker();
     focusedField.current = field;
-    revealFocusedField();
+    stopNotesTracking();
+    if (field === "notes") {
+      const layout = fieldLayouts.current.notes;
+      if (layout) notesLayout.value = { y: layout.y, height: layout.height };
+      lastNotesGeometry.value = {
+        viewport: -1,
+        y: -1,
+        height: -1,
+        content: -1,
+      };
+      previousKeyboardHeight.value = Math.abs(keyboardHeight.value);
+      keyboardClosing.value = false;
+      notesFocused.value = true;
+      notesFrames.setActive(true);
+    } else {
+      revealFocusedField();
+    }
   };
 
   const blur = () => {
+    if (focusedField.current === "notes" && Keyboard.isVisible()) {
+      // Some dismissal paths blur before the keyboard begins to move.
+      notesFocused.value = false;
+      notesBlurred.value = true;
+    } else {
+      stopNotesTracking();
+    }
     focusedField.current = null;
   };
 
@@ -454,7 +560,7 @@ export const ExpenseDetailsForm = ({
         schedulePickerOpen();
       }}
     >
-      <ScrollView
+      <Animated.ScrollView
         ref={scrollRef}
         className="flex-1"
         contentContainerClassName="px-5 pb-6"
@@ -463,6 +569,11 @@ export const ExpenseDetailsForm = ({
         showsVerticalScrollIndicator={false}
         scrollEnabled={activePicker === null && !preparingPicker}
         scrollEventThrottle={16}
+        onScrollBeginDrag={() => {
+          // Preserve deliberate user scrolling instead of restoring the old offset.
+          notesAutoScroll.value = 0;
+          closeOrigin.value = { ...closeOrigin.value, restore: 0 };
+        }}
         onScroll={(event) => {
           scrollOffset.current = event.nativeEvent.contentOffset.y;
           schedulePickerOpen();
@@ -471,7 +582,8 @@ export const ExpenseDetailsForm = ({
           revealFocusedField();
           schedulePickerOpen();
         }}
-        onContentSizeChange={() => {
+        onContentSizeChange={(_, height) => {
+          contentHeight.value = height;
           revealFocusedField();
           schedulePickerOpen();
         }}
@@ -592,7 +704,6 @@ export const ExpenseDetailsForm = ({
             onBlur={blur}
             multiline
             textAlignVertical="top"
-            onContentSizeChange={revealFocusedField}
           />
         )}
 
@@ -605,6 +716,7 @@ export const ExpenseDetailsForm = ({
             onPress={() => {
               if (showNotes && focusedField.current === "notes") {
                 focusedField.current = null;
+                stopNotesTracking();
                 Keyboard.dismiss();
               }
 
@@ -618,11 +730,10 @@ export const ExpenseDetailsForm = ({
         )}
 
         {children}
-      </ScrollView>
+      </Animated.ScrollView>
 
       {activePicker?.type === "date" && viewportHeight > 0 && (
         <CalendarDatePicker
-          onTiming={__DEV__ ? reportPickerTiming : undefined}
           anchor={activePicker.anchor}
           viewportHeight={viewportHeight}
           value={draft.date}
@@ -644,7 +755,6 @@ export const ExpenseDetailsForm = ({
 
       {activePicker?.type === "category" && viewportHeight > 0 && (
         <GroupedOptionPicker
-          onTiming={__DEV__ ? reportPickerTiming : undefined}
           label="expense category selector"
           sections={groupTransactionOptions(
             EXPENSE_CATEGORY_OPTIONS,
@@ -663,7 +773,6 @@ export const ExpenseDetailsForm = ({
 
       {activePicker?.type === "event" && viewportHeight > 0 && (
         <GroupedOptionPicker
-          onTiming={__DEV__ ? reportPickerTiming : undefined}
           label="expense event selector"
           sections={groupTransactionOptions(
             EXPENSE_EVENT_OPTIONS,

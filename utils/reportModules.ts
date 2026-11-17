@@ -1,6 +1,7 @@
 // Include report code in the initial Metro bundle, but evaluate it only on demand.
 // Components still mount lazily; this avoids a first-visit development chunk fetch.
 
+
 export async function loadIncomeReportModule() {
   // A static require is intentional: import() would create another lazy bundle.
   const report =

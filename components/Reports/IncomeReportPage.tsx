@@ -23,7 +23,15 @@ import { ScrollView, Text, View } from "react-native";
 const moneyOrEmpty = (value: number | null) =>
   value === null ? "N/A" : formatIncomeAmount(value);
 
-export default function IncomeReportPage({ active }: { active: boolean }) {
+export default function IncomeReportPage({
+  active,
+  entryReady = true,
+  onReady,
+}: {
+  active: boolean;
+  entryReady?: boolean;
+  onReady?: () => void;
+}) {
   const { entries } = useIncomePreview();
   const { entries: expenses } = useExpensePreview();
 
@@ -119,6 +127,8 @@ export default function IncomeReportPage({ active }: { active: boolean }) {
         </View>
 
         <IncomeReportChart
+          entryReady={entryReady}
+          onReady={onReady}
           points={trend.points}
           hasData={trend.hasData}
           range={chartRange}

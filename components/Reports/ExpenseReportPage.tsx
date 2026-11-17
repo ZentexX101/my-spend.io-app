@@ -15,22 +15,21 @@ import {
 import { formatIncomeAmount } from "@/utils/income";
 import type { ChartReportRange, ReportRange } from "@/utils/reports";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 
 const moneyOrEmpty = (value: number | null) =>
   value === null ? "N/A" : formatIncomeAmount(value);
-const PREPARATION_PARTS = [
-  "summary",
-  "categories",
-  "top-categories",
-  "events",
-  "comparison",
-  "donut-canvas",
-  "comparison-canvas",
-];
+// Keep canvas checks to prevent a completed-chart flash beneath the cover.
+const PREPARATION_PARTS = ["donut-canvas", "comparison-canvas"];
 
-export default function ExpenseReportPage({ active }: { active: boolean }) {
+export default function ExpenseReportPage({
+  active,
+  onReady,
+}: {
+  active: boolean;
+  onReady?: () => void;
+}) {
   const { entries } = useExpensePreview();
   const { entries: incomes } = useIncomePreview();
   const [today, setToday] = useState(() => toDateOnly(new Date()));
@@ -39,14 +38,13 @@ export default function ExpenseReportPage({ active }: { active: boolean }) {
   const [eventRange, setEventRange] = useState<ReportRange>("7");
   const [comparisonRange, setComparisonRange] =
     useState<ChartReportRange>("30");
-  const [layoutReady, setLayoutReady] = useState(false);
   const [prepared, setPrepared] = useState(false);
   const measured = useRef(new Set<string>());
   const markReady = useCallback((part: string) => {
     measured.current.add(part);
-    if (PREPARATION_PARTS.every((name) => measured.current.has(name)))
-      setLayoutReady(true);
-  }, []);
+    if (active && PREPARATION_PARTS.every((name) => measured.current.has(name)))
+      setPrepared(true);
+  }, [active]);
   const onDonutReady = useCallback(
     () => markReady("donut-canvas"),
     [markReady],
@@ -56,20 +54,15 @@ export default function ExpenseReportPage({ active }: { active: boolean }) {
     [markReady],
   );
   const interactive = active && prepared;
+  useLayoutEffect(() => {
+    if (prepared) onReady?.();
+  }, [prepared, onReady]);
 
+  // Readiness is recorded during prewarming, but reveal/animation waits for selection.
   useEffect(() => {
-    if (!active || !layoutReady || prepared) return;
-    let secondFrame: number | null = null;
-    const firstFrame = requestAnimationFrame(() => {
-      secondFrame = requestAnimationFrame(() => {
-        setPrepared(true);
-      });
-    });
-    return () => {
-      cancelAnimationFrame(firstFrame);
-      if (secondFrame !== null) cancelAnimationFrame(secondFrame);
-    };
-  }, [active, layoutReady, prepared]);
+    if (active && PREPARATION_PARTS.every((name) => measured.current.has(name)))
+      setPrepared(true);
+  }, [active]);
   useFocusEffect(
     useCallback(() => {
       setToday(toDateOnly(new Date()));
@@ -184,14 +177,7 @@ export default function ExpenseReportPage({ active }: { active: boolean }) {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 16 }}
       >
-        {sections.map((section) => (
-          <View
-            key={section.key}
-            onLayout={() => markReady(String(section.key))}
-          >
-            {section}
-          </View>
-        ))}
+        {sections}
       </ScrollView>
       {!prepared && (
         <View className="absolute inset-0 bg-white">

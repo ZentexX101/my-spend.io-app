@@ -53,6 +53,8 @@ interface ChartProps {
   points: IncomeReportPoint[];
   hasData: boolean;
   active: boolean;
+  entryReady?: boolean;
+  onReady?: () => void;
 }
 
 function IncomePointMarker() {
@@ -209,6 +211,8 @@ function ChartCanvas({
   fontScale,
   monthly,
   fitToWidth,
+  entryReady = true,
+  onReady,
 }: ChartProps & {
   width: number;
   fontScale: number;
@@ -357,6 +361,13 @@ function ChartCanvas({
   useEffect(() => {
     cancelAnimation(reveal);
 
+    // Do not play underneath the initial skeleton. The existing animation
+    // starts after the parent reveals the laid-out Income content.
+    if (!entryReady) {
+      reveal.value = !hasData || reduceMotion ? 1 : 0;
+      return;
+    }
+
     if (!hasData || reduceMotion) {
       reveal.value = 1;
       return;
@@ -370,7 +381,6 @@ function ChartCanvas({
     const firstFrame = requestAnimationFrame(() => {
       secondFrame = requestAnimationFrame(() => {
         if (!activeEffect) return;
-
         reveal.value = withTiming(1, {
           duration: REVEAL_DURATION,
           easing: Easing.inOut(Easing.cubic),
@@ -389,14 +399,18 @@ function ChartCanvas({
 
       cancelAnimation(reveal);
     };
-  }, [hasData, reduceMotion, reveal, plotWidth]);
+  }, [hasData, reduceMotion, reveal, plotWidth, entryReady]);
 
   const coverStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: reveal.value * plotWidth }],
   }));
 
   return (
-    <View>
+    <View
+      onLayout={() => {
+        onReady?.();
+      }}
+    >
       <View
         style={{
           height: PLOT_HEIGHT + PLOT_CLEARANCE + labelHeight + 16,
@@ -510,6 +524,8 @@ export default function IncomeReportChart({
   hasData,
   active,
   range,
+  entryReady = true,
+  onReady,
 }: ChartProps & { range: string }) {
   const [width, setWidth] = useState(0);
   const { fontScale } = useWindowDimensions();
@@ -531,6 +547,8 @@ export default function IncomeReportChart({
     >
       {width > 80 ? (
         <ChartCanvas
+          entryReady={entryReady}
+          onReady={onReady}
           key={`${range}:${signature}`}
           points={points}
           hasData={hasData}
