@@ -51,6 +51,11 @@ function mount(file, component) {
       if (name === "react-native") return { View: "View", Text: "Text", ScrollView: "ScrollView", useWindowDimensions: () => ({ fontScale: 1 }) };
       if (name === "react-native-reanimated") return { ...animation, default: animation };
       if (name.endsWith("/income")) return { formatIncomeAmount: String };
+      if (name.endsWith("/expenseReportEntryTiming")) return {
+        getExpenseReportEntryId: () => null,
+        markExpenseReportEntry: () => {},
+        noteExpenseReportModuleEvaluated: () => {},
+      };
       if (name === "expo-router") return { useFocusEffect: () => {} };
       if (name.endsWith("/useExpensePreview")) return { useExpensePreview: () => ({ entries: [] }) };
       if (name.endsWith("/useIncomePreview")) return { useIncomePreview: () => ({ entries: [] }) };

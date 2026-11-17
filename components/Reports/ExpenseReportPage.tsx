@@ -14,11 +14,17 @@ import {
 import { formatIncomeAmount } from "@/utils/income";
 import type { ChartReportRange, ReportRange } from "@/utils/reports";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  getExpenseReportEntryId,
+  markExpenseReportEntry,
+  noteExpenseReportModuleEvaluated,
+} from "@/utils/expenseReportEntryTiming";
 import { ScrollView, View } from "react-native";
 
 const moneyOrEmpty = (value: number | null) =>
   value === null ? "N/A" : formatIncomeAmount(value);
+noteExpenseReportModuleEvaluated("ExpenseReportPage");
 
 export default function ExpenseReportPage({
   active,
@@ -28,6 +34,7 @@ export default function ExpenseReportPage({
   onReady?: () => void;
 }) {
   const { entries } = useExpensePreview();
+  const entryId = useRef(getExpenseReportEntryId()).current;
   const { entries: incomes } = useIncomePreview();
   const [today, setToday] = useState(() => toDateOnly(new Date()));
   const [categoryRange, setCategoryRange] = useState<ReportRange>("7");
@@ -37,8 +44,9 @@ export default function ExpenseReportPage({
     useState<ChartReportRange>("30");
   // Pager navigation depends on the shell commit, never either chart's layout.
   useLayoutEffect(() => {
+    markExpenseReportEntry(entryId, "Expense shell layout-effect commit / pager ready requested");
     onReady?.();
-  }, [onReady]);
+  }, [onReady, entryId]);
   useFocusEffect(
     useCallback(() => {
       setToday(toDateOnly(new Date()));
@@ -66,7 +74,11 @@ export default function ExpenseReportPage({
   );
   // Non-chart content is usable while each chart prepares inside its own region.
   const sections = [
-    <View key="summary" className="gap-2 rounded-lg bg-inputField p-2">
+    <View
+      key="summary"
+      className="gap-2 rounded-lg bg-inputField p-2"
+      onLayout={() => markExpenseReportEntry(entryId, "Expense summary boxes laid out")}
+    >
       <TransactionMetricCards
         badgeRadius="default"
         metrics={[
@@ -138,6 +150,7 @@ export default function ExpenseReportPage({
     <View className="flex-1">
       <ScrollView
         className="flex-1"
+        onLayout={() => markExpenseReportEntry(entryId, "Expense scroll viewport laid out")}
         removeClippedSubviews={false}
         nestedScrollEnabled
         directionalLockEnabled

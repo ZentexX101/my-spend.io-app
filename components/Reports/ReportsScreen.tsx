@@ -7,6 +7,12 @@ import SubscriptionReportPage from "@/components/Reports/SubscriptionReportPage"
 import ReportSkeleton from "@/components/Reports/ReportSkeleton";
 import ReportTabs, { REPORT_TABS } from "@/components/Reports/ReportTabs";
 import { loadIncomeReportModule as loadIncomeReport } from "@/utils/reportModules";
+import {
+  endExpenseReportEntry,
+  getExpenseReportEntryId,
+  markExpenseReportEntry,
+  noteExpenseReportModuleEvaluated,
+} from "@/utils/expenseReportEntryTiming";
 import { useIsFocused, type ParamListBase } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
@@ -36,6 +42,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const IncomeReportPage = lazy(loadIncomeReport);
+noteExpenseReportModuleEvaluated("ReportsScreen");
 
 function preloadReport(index: number) {
   // Income retains its accepted lazy path; the other local pages import directly
@@ -61,6 +68,26 @@ export default function ReportsScreen() {
   const { width: windowWidth } = useWindowDimensions();
 
   const initialIndex = getReportIndex(params.tab);
+  const expenseEntryId = useRef(
+    initialIndex === 1 ? getExpenseReportEntryId() : null,
+  ).current;
+  useLayoutEffect(() => {
+    if (expenseEntryId === null) return;
+    markExpenseReportEntry(expenseEntryId, "Reports first layout-effect commit");
+    const start = navigation.addListener("transitionStart", ({ data }) => {
+      if (!data.closing)
+        markExpenseReportEntry(expenseEntryId, "native opening transition start (JS event)");
+    });
+    const end = navigation.addListener("transitionEnd", ({ data }) => {
+      if (!data.closing)
+        markExpenseReportEntry(expenseEntryId, "native opening transition end (JS event)");
+    });
+    return () => {
+      start();
+      end();
+      endExpenseReportEntry(expenseEntryId);
+    };
+  }, [expenseEntryId, navigation]);
   const [selectedIndex, setSelectedIndex] = useState(initialIndex);
   // Expense can render its shell using the known safe viewport immediately;
   // the existing onLayout path still corrects real width/orientation changes.
@@ -260,6 +287,7 @@ export default function ReportsScreen() {
       <View
         className="flex-1"
         onLayout={(event) => {
+          markExpenseReportEntry(expenseEntryId, "Reports pager viewport laid out");
           const nextWidth = event.nativeEvent.layout.width;
           if (nextWidth <= 0) return;
 
