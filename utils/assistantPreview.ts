@@ -1,0 +1,46 @@
+// UI-only conversation model. Separate from financial providers and backend contracts.
+export type RecordMode = "single" | "multiple" | "segment";
+export type PreviewRecord = { id: string; name: string; amount: number; category: string };
+export type AssistantMessage = {
+  id: string; role: "user" | "assistant"; text: string; time: number;
+  kind?: "review" | "result" | "report" | "taxonomy" | "error" | "loading";
+  records?: PreviewRecord[]; mode?: RecordMode;
+};
+export type PreviewChat = { id: string; name: string; messages: AssistantMessage[]; draft: string; createdAt: number };
+export type ChatState = { chats: PreviewChat[]; activeId: string };
+export type ChatAction =
+  | { type: "new"; chat: PreviewChat }
+  | { type: "select"; id: string }
+  | { type: "rename"; id: string; name: string }
+  | { type: "delete"; id: string; fallback: PreviewChat }
+  | { type: "draft"; value: string }
+  | { type: "append"; messages: AssistantMessage[] }
+  | { type: "update-message"; id: string; patch: Partial<AssistantMessage> };
+let sequence = 0;
+export const previewId = () => `preview-${Date.now()}-${++sequence}`;
+export const createPreviewChat = (): PreviewChat => ({ id: previewId(), name: "New chat", messages: [], draft: "", createdAt: Date.now() });
+export const initialChatState = (): ChatState => { const chat = createPreviewChat(); return { chats: [chat], activeId: chat.id }; };
+export function chatReducer(state: ChatState, action: ChatAction): ChatState {
+  switch (action.type) {
+    case "new": return { chats: [action.chat, ...state.chats], activeId: action.chat.id };
+    case "select": return state.chats.some((chat) => chat.id === action.id) ? { ...state, activeId: action.id } : state;
+    case "rename": return action.name.trim() ? { ...state, chats: state.chats.map((chat) => chat.id === action.id ? { ...chat, name: action.name.trim() } : chat) } : state;
+    case "delete": {
+      const remaining = state.chats.filter((chat) => chat.id !== action.id);
+      const chats = remaining.length ? remaining : [action.fallback];
+      return { chats, activeId: action.id === state.activeId ? chats[0].id : state.activeId };
+    }
+    default: return { ...state, chats: state.chats.map((chat) => {
+      if (chat.id !== state.activeId) return chat;
+      if (action.type === "draft") return { ...chat, draft: action.value };
+      if (action.type === "append") return { ...chat, draft: "", messages: [...chat.messages, ...action.messages], name: chat.messages.length === 0 && chat.name === "New chat" ? action.messages[0]?.text.slice(0, 48) || chat.name : chat.name };
+      return { ...chat, messages: chat.messages.map((message) => message.id === action.id ? { ...message, ...action.patch, id: message.id } : message) };
+    }) };
+  }
+}
+export const sumRecords = (records: PreviewRecord[]) => Math.round(records.reduce((sum, item) => sum + item.amount, 0) * 100) / 100;
+export function groupRecords(records: PreviewRecord[]): { category: string; records: PreviewRecord[]; total: number }[] {
+  const groups = new Map<string, PreviewRecord[]>();
+  for (const record of records) groups.set(record.category, [...(groups.get(record.category) ?? []), record]);
+  return [...groups].map(([category, items]) => ({ category, records: items, total: sumRecords(items) }));
+}

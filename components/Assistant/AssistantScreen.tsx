@@ -5,18 +5,19 @@ import ResetIcon from "@/assets/icons/ai/reset.svg";
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import ScalePressable from "@/components/ui/ScalePressable";
 import AssistantComposer from "@/components/Assistant/AssistantComposer";
+import ChatHistory from "@/components/Assistant/ChatHistory";
+import { chatReducer, initialChatState, createPreviewChat, previewId, type AssistantMessage } from "@/utils/assistantPreview";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { useIsFocused } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { KeyboardStickyView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-type Message = { id: string; role: "user" | "assistant"; text: string; time: number };
 const LIST_POSITION = { disabled: true };
 
 export default function AssistantScreen() {
@@ -25,11 +26,13 @@ export default function AssistantScreen() {
   const insets = useSafeAreaInsets();
   const { showInfo } = useAlertDialog();
   const [ready, setReady] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [messages, setMessages] = useState<Message[]>([]);
-  const list = useRef<FlashListRef<Message>>(null);
+  const [state, dispatch] = useReducer(chatReducer, undefined, initialChatState);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const chat = state.chats.find((item) => item.id === state.activeId)!;
+  const { draft, messages } = chat;
+  const setDraft = useCallback((value: string) => dispatch({ type: "draft", value }), []);
+  const list = useRef<FlashListRef<AssistantMessage>>(null);
   const nearBottom = useRef(true);
-  const sequence = useRef(0);
   const sending = useRef(false);
   const { height } = useReanimatedKeyboardAnimation();
   // Insets + footer stay in normal flow; only composer tracks the native keyboard.
@@ -38,28 +41,28 @@ export default function AssistantScreen() {
     const frame = requestAnimationFrame(() => setReady(true));
     return () => cancelAnimationFrame(frame);
   }, []);
-  const newChat = () => { setMessages([]); setDraft(""); nearBottom.current = true; };
+  const newChat = () => { dispatch({ type: "new", chat: createPreviewChat() }); nearBottom.current = true; };
   const send = useCallback(() => {
     const text = draft.trim();
     if (!text || sending.current) return;
     sending.current = true;
     const time = Date.now();
-    setMessages((current) => [...current,
-      { id: `user-${++sequence.current}`, role: "user", text, time },
-      { id: `assistant-${++sequence.current}`, role: "assistant", text: "Preview only: AI responses will be available after API integration. Your message has not been sent to a server.", time },
-    ]);
-    setDraft(""); nearBottom.current = true;
+    dispatch({ type: "append", messages: [
+      { id: previewId(), role: "user", text, time },
+      { id: previewId(), role: "assistant", text: "Preview only: AI responses will be available after API integration. Your message has not been sent to a server.", time },
+    ] });
+    nearBottom.current = true;
     sending.current = false;
   }, [draft]);
   return <View className="flex-1 bg-white" style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
     {focused && <StatusBar style="dark" />}
     <View className="min-h-14 flex-row items-center justify-between px-2">
-      <ScalePressable accessibilityRole="button" accessibilityLabel="Chat history" onPress={() => showInfo("Chat history will be available in the next sub-checkpoint.", "History")} className="h-11 w-11 items-center justify-center">{({ pressed }) => <MenuIcon color={pressed ? "#00A46B" : "#545454"} />}</ScalePressable>
+      <ScalePressable accessibilityRole="button" accessibilityLabel="Chat history" onPress={() => setHistoryOpen(true)} className="h-11 w-11 items-center justify-center">{({ pressed }) => <MenuIcon color={pressed ? "#00A46B" : "#545454"} />}</ScalePressable>
       <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">Local design preview</Text>
       <ScalePressable accessibilityRole="button" accessibilityLabel="New chat" onPress={newChat} className="h-11 w-11 items-center justify-center">{({ pressed }) => <ResetIcon color={pressed ? "#00A46B" : "#545454"} />}</ScalePressable>
     </View>
     <View className="flex-1">
-      <FlashList ref={list} data={messages} keyExtractor={(item) => item.id} maintainVisibleContentPosition={LIST_POSITION} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20 }}
+      <FlashList key={chat.id} ref={list} data={messages} keyExtractor={(item) => item.id} maintainVisibleContentPosition={LIST_POSITION} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20 }}
         onScroll={(event) => { const { contentSize, layoutMeasurement, contentOffset } = event.nativeEvent; nearBottom.current = contentSize.height - layoutMeasurement.height - contentOffset.y < 80; }}
         onContentSizeChange={() => { if (nearBottom.current) list.current?.scrollToEnd({ animated: true }); }}
         ListHeaderComponent={<View className="mb-6 gap-8">
@@ -77,5 +80,6 @@ export default function AssistantScreen() {
       <AssistantComposer value={draft} onChange={setDraft} onSend={send} onAttach={() => showInfo("Local image selection comes in sub-checkpoint 3E.", "Attachments")} onVoice={() => showInfo("Voice input comes in sub-checkpoint 3E.", "Voice")} />
     </KeyboardStickyView>
     <HomeBottomNavigation activeTab="assistant" onHome={() => router.dismissTo("/(tabs)/home")} onAssistant={() => {}} onAddExpense={() => router.push("/add-transaction")} />
+    {historyOpen && <ChatHistory chats={state.chats} activeId={state.activeId} onClose={() => setHistoryOpen(false)} onNew={newChat} onSelect={(id) => { nearBottom.current = true; dispatch({ type: "select", id }); }} onRename={(id, name) => dispatch({ type: "rename", id, name })} onDelete={(id) => dispatch({ type: "delete", id, fallback: createPreviewChat() })} />}
   </View>;
 }
