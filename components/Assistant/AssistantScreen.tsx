@@ -6,9 +6,10 @@ import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import ScalePressable from "@/components/ui/ScalePressable";
 import AssistantComposer from "@/components/Assistant/AssistantComposer";
 import ChatHistory from "@/components/Assistant/ChatHistory";
-import RecordResponseCard from "@/components/Assistant/RecordResponseCard";
+import AssistantMessageView from "@/components/Assistant/AssistantMessageView";
+import RecordPreviewModal from "@/components/Assistant/RecordPreviewModal";
 import PreviewExamples from "@/components/Assistant/PreviewExamples";
-import { chatReducer, initialChatState, createPreviewChat, previewId, exampleMessage, type AssistantMessage } from "@/utils/assistantPreview";
+import { chatReducer, initialChatState, createPreviewChat, previewId, exampleMessage, type AssistantMessage, type PreviewRecord, type RecordMode } from "@/utils/assistantPreview";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { useIsFocused } from "@react-navigation/native";
@@ -31,6 +32,7 @@ export default function AssistantScreen() {
   const [state, dispatch] = useReducer(chatReducer, undefined, initialChatState);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [examplesOpen, setExamplesOpen] = useState(false);
+  const [recordModal, setRecordModal] = useState<{ messageId: string; selectedId: string; records: PreviewRecord[]; edit: boolean } | null>(null);
   const chat = state.chats.find((item) => item.id === state.activeId)!;
   const { draft, messages } = chat;
   const setDraft = useCallback((value: string) => dispatch({ type: "draft", value }), []);
@@ -39,6 +41,15 @@ export default function AssistantScreen() {
   const sending = useRef(false);
   useEffect(() => { sending.current = false; }, [chat.id, messages.length]);
   const { height } = useReanimatedKeyboardAnimation();
+  const continuePreview = useCallback((id: string, mode: RecordMode) => dispatch({ type: "update-message", id, patch: { kind: "result", mode } }), []);
+  const openRecord = useCallback((id: string, record: PreviewRecord, edit: boolean) => {
+    const message = messages.find((item) => item.id === id);
+    if (message?.records?.length) setRecordModal({ messageId: id, selectedId: record.id, records: message.records, edit });
+  }, [messages]);
+  const chooseCategory = useCallback((id: string, category: string) => dispatch({ type: "update-message", id, patch: { records: [{ id: "category-preview", name: "Category selection", amount: 0, category }] } }), []);
+  const previewFeedback = useCallback((id: string) => dispatch({ type: "update-message", id, patch: { kind: undefined, text: "Preview dismissed. Retry/agent requests will become available after API integration; no request was made." } }), []);
+  const viewAllExpenses = useCallback(() => router.navigate("/expense"), [router]);
+  const renderMessage = useCallback(({ item }: { item: AssistantMessage }) => <AssistantMessageView message={item} onContinue={continuePreview} onRecord={openRecord} onChoose={chooseCategory} onFeedback={previewFeedback} onViewAll={viewAllExpenses} />, [continuePreview, openRecord, chooseCategory, previewFeedback, viewAllExpenses]);
   // Insets + footer stay in normal flow; only composer tracks the native keyboard.
   const keyboardSpace = useAnimatedStyle(() => ({ height: Math.max(0, -height.value - (72 + insets.bottom)) }));
   useEffect(() => {
@@ -73,11 +84,7 @@ export default function AssistantScreen() {
           <View className="gap-3"><Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">My Spend AI</Text><Text className="max-w-[240px] font-PlusJakartaSans-Regular text-xs leading-5 text-primaryBlack">Hi 👋 I’m here to make money tracking simple. What do you want to do?</Text><ScalePressable accessibilityRole="button" onPress={() => setDraft("Smart Expense Tracking")} className="self-start rounded border border-inputFieldBorder bg-white px-3 py-2"><Text className="font-PlusJakartaSans-Regular text-xs text-primaryBlack">Smart Expense Tracking</Text></ScalePressable></View>
           <ScalePressable accessibilityRole="button" onPress={() => setExamplesOpen(true)} className="min-h-11 justify-center self-start"><Text className="font-PlusJakartaSans-Regular text-xs text-primaryGreen">Preview examples · no API</Text></ScalePressable>
         </View>}
-        renderItem={({ item }) => <View className={`mb-5 ${item.role === "user" ? "items-end" : "items-start"}`}>
-          {item.role === "assistant" && <Text className="mb-1 font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">My Spend AI <Text className="text-[10px] text-primaryGray">{new Date(item.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text></Text>}
-          <Text selectable className={`max-w-full font-PlusJakartaSans-Regular text-xs leading-5 text-primaryBlack ${item.role === "user" ? "rounded bg-inputField p-3" : ""}`}>{item.text}</Text>
-          {(item.kind === "review" || item.kind === "result") && <RecordResponseCard message={item} onContinue={(id, mode) => dispatch({ type: "update-message", id, patch: { kind: "result", mode } })} onRecord={(_id, record) => showInfo(`${record.name}: local preview. Preview/Edit will be added in 3D.`, "Expense preview")} />}
-        </View>} />
+        renderItem={renderMessage} />
       {!ready && <View accessibilityRole="progressbar" accessibilityLabel="Preparing Assistant" style={StyleSheet.absoluteFillObject} className="gap-5 bg-white p-5"><View className="mt-8 h-16 w-16 self-center rounded-xl bg-inputField" /><View className="h-10 w-3/4 self-center rounded bg-inputField" /><View className="mt-8 h-24 rounded bg-inputField" /></View>}
     </View>
     <Animated.View style={keyboardSpace} />
@@ -87,5 +94,6 @@ export default function AssistantScreen() {
     <HomeBottomNavigation activeTab="assistant" onHome={() => router.dismissTo("/(tabs)/home")} onAssistant={() => {}} onAddExpense={() => router.push("/add-transaction")} />
     {historyOpen && <ChatHistory chats={state.chats} activeId={state.activeId} onClose={() => setHistoryOpen(false)} onNew={newChat} onSelect={(id) => { nearBottom.current = true; dispatch({ type: "select", id }); }} onRename={(id, name) => dispatch({ type: "rename", id, name })} onDelete={(id) => dispatch({ type: "delete", id, fallback: createPreviewChat() })} />}
     {examplesOpen && <PreviewExamples onClose={() => setExamplesOpen(false)} onSelect={(kind) => { nearBottom.current = true; dispatch({ type: "append", messages: [exampleMessage(kind)] }); }} />}
+    {recordModal && <RecordPreviewModal records={recordModal.records} selectedId={recordModal.selectedId} edit={recordModal.edit} onClose={() => setRecordModal(null)} onSave={(record) => dispatch({ type: "update-message", id: recordModal.messageId, patch: { records: recordModal.records.map((item) => item.id === record.id ? record : item) } })} />}
   </View>;
 }

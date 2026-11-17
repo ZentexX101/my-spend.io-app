@@ -24,7 +24,7 @@ export default memo(function RecordResponseCard({ message, onContinue, onRecord 
   const groups = groupRecords(records);
   const review = message.kind === "review";
   const single = message.mode === "single";
-  return <View className="mt-3 gap-3 rounded-lg bg-subtleSurface p-3">
+  return <View className="mt-3 w-full gap-3 rounded-lg bg-subtleSurface p-3">
     <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">{review ? "Review and choose how to log them" : single ? "Expense Details" : message.mode === "segment" ? "Grouped expense preview" : "Multiple expense preview"}</Text>
     <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">Local design example · nothing has been saved</Text>
     {!records.length ? <Text className="py-3 text-xs text-primaryGray">No expense records to review.</Text> : review ? <>
