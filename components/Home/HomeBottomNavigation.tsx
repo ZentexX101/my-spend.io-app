@@ -21,13 +21,22 @@ const FAB_SIZE = 54;
 const CUTOUT_WIDTH = 66.5;
 const CUTOUT_RADIUS = CUTOUT_WIDTH / 2;
 const SIDE_OVERLAP = 2;
-export const HomeBottomNavigation = ({ onAddExpense, onHome, onAssistant, activeTab = "home" }: HomeBottomNavigationProps) => {
+export const HomeBottomNavigation = ({
+  onAddExpense,
+  onHome,
+  onAssistant,
+  activeTab = "home",
+}: HomeBottomNavigationProps) => {
   const { bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const router = useRouter();
   const pathname = usePathname();
   const opening = useRef(false);
-  useFocusEffect(useCallback(() => { opening.current = false; }, []));
+  useFocusEffect(
+    useCallback(() => {
+      opening.current = false;
+    }, []),
+  );
   const openAssistant = () => {
     if (opening.current || pathname === "/assistant") return;
     opening.current = true;
@@ -38,24 +47,109 @@ export const HomeBottomNavigation = ({ onAddExpense, onHome, onAssistant, active
   return (
     <View>
       <View className="relative" style={{ height: TAB_HEIGHT }}>
-        <View className="items-center justify-center rounded-tr-xl bg-white py-[7px]" style={{ position: "absolute", bottom: 0, left: 0, width: sideWidth, height: TAB_HEIGHT, zIndex: 1 }}>
-          <ScalePressable accessibilityRole="tab" accessibilityLabel="Home" accessibilityState={{ selected: activeTab === "home" }} disabled={!onHome} onPress={onHome} className="h-[58px] w-20 items-center justify-center gap-1 py-1.5">
-            {({ pressed }) => <>
-              <View className="h-8 w-8 items-center justify-center"><HomeIcon color={pressed || activeTab === "home" ? "#00A46B" : "#545454"} /></View>
-              <Text className={`font-PlusJakartaSans-Regular text-xs ${activeTab === "home" || pressed ? "text-primaryGreen" : "text-primaryGray"}`}>Home</Text>
-            </>}
+        <View
+          className="items-center justify-center rounded-tr-xl bg-white py-[7px]"
+          style={{
+            position: "absolute",
+            bottom: 0,
+            left: 0,
+            width: sideWidth,
+            height: TAB_HEIGHT,
+            zIndex: 1,
+          }}
+        >
+          <ScalePressable
+            accessibilityRole="tab"
+            accessibilityLabel="Home"
+            accessibilityState={{ selected: activeTab === "home" }}
+            disabled={!onHome}
+            onPress={onHome}
+            className="h-[58px] w-20 items-center justify-center gap-1 py-1.5"
+          >
+            {({ pressed }) => (
+              <>
+                <View className="h-8 w-8 items-center justify-center">
+                  <HomeIcon
+                    color={
+                      pressed || activeTab === "home" ? "#00A46B" : "#545454"
+                    }
+                  />
+                </View>
+                <Text
+                  className={`font-PlusJakartaSans-Regular text-xs ${activeTab === "home" || pressed ? "text-primaryGreen" : "text-primaryGray"}`}
+                >
+                  Home
+                </Text>
+              </>
+            )}
           </ScalePressable>
         </View>
-        <View pointerEvents="none" className="absolute bottom-0" style={{ width: CUTOUT_WIDTH, height: 66, left: width / 2 - CUTOUT_RADIUS, zIndex: 2 }}><FabCutout /></View>
-        <View className="items-center justify-center rounded-tl-xl bg-white py-[7px]" style={{ position: "absolute", bottom: 0, right: 0, width: sideWidth, height: TAB_HEIGHT, zIndex: 1 }}>
-          <ScalePressable accessibilityRole="tab" accessibilityLabel="Assistant" accessibilityState={{ selected: activeTab === "assistant" }} onPress={openAssistant} className="h-[58px] w-20 items-center justify-center gap-1 py-1.5">
-            {({ pressed }) => <>
-              <View className="h-8 w-8 items-center justify-center"><AssistantIcon color={pressed || activeTab === "assistant" ? "#00A46B" : "#545454"} /></View>
-              <Text className={`font-PlusJakartaSans-Regular text-xs ${activeTab === "assistant" || pressed ? "text-primaryGreen" : "text-primaryGray"}`}>Assistant</Text>
-            </>}
+        <View
+          pointerEvents="none"
+          className="absolute bottom-0"
+          style={{
+            width: CUTOUT_WIDTH,
+            height: 66,
+            left: width / 2 - CUTOUT_RADIUS,
+            zIndex: 2,
+          }}
+        >
+          <FabCutout />
+        </View>
+        <View
+          className="items-center justify-center rounded-tl-xl bg-white py-[7px]"
+          style={{
+            position: "absolute",
+            bottom: 0,
+            right: 0,
+            width: sideWidth,
+            height: TAB_HEIGHT,
+            zIndex: 1,
+          }}
+        >
+          <ScalePressable
+            accessibilityRole="tab"
+            accessibilityLabel="Assistant"
+            accessibilityState={{ selected: activeTab === "assistant" }}
+            onPress={openAssistant}
+            className="h-[58px] w-20 items-center justify-center gap-1 py-1.5"
+          >
+            {({ pressed }) => (
+              <>
+                <View className="h-8 w-8 items-center justify-center">
+                  <AssistantIcon
+                    color={
+                      pressed || activeTab === "assistant"
+                        ? "#00A46B"
+                        : "#545454"
+                    }
+                  />
+                </View>
+                <Text
+                  className={`font-PlusJakartaSans-Regular text-xs ${activeTab === "assistant" || pressed ? "text-primaryGreen" : "text-primaryGray"}`}
+                >
+                  Assistant
+                </Text>
+              </>
+            )}
           </ScalePressable>
         </View>
-        <ScalePressable accessibilityRole="button" accessibilityLabel="Add transaction" accessibilityHint="Opens the transaction bottom sheet" className="h-full w-full items-center justify-center" wrapperStyle={{ position: "absolute", width: FAB_SIZE, height: FAB_SIZE, left: "50%", top: -24, marginLeft: -FAB_SIZE / 2, zIndex: 3 }} onPress={onAddExpense}>
+        <ScalePressable
+          accessibilityRole="button"
+          accessibilityLabel="Add transaction"
+          accessibilityHint="Opens the transaction bottom sheet"
+          className="h-full w-full items-center justify-center"
+          wrapperStyle={{
+            position: "absolute",
+            width: FAB_SIZE,
+            height: FAB_SIZE,
+            left: "50%",
+            top: -24,
+            marginLeft: -FAB_SIZE / 2,
+            zIndex: 3,
+          }}
+          onPress={onAddExpense}
+        >
           <AddIcon />
         </ScalePressable>
       </View>
