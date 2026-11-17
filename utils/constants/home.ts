@@ -1,5 +1,5 @@
-import BudgetIcon from "@/assets/icons/onboarding/hugeicons_wallet-01.svg";
-import NotesIcon from "@/assets/icons/onboarding/hugeicons_note.svg";
+import BudgetIcon from "@/assets/icons/home/budget.svg";
+import NotesIcon from "@/assets/icons/home/notes.svg";
 // Preview data and feature configuration for the Home dashboard.
 import AddIcon from "@/assets/icons/home/add.svg";
 import AlertIcon from "@/assets/icons/home/alert.svg";
