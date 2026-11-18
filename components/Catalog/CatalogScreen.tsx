@@ -153,34 +153,36 @@ export default function CatalogScreen() {
                   }
                 }}
               />
-              <CommonButton
-                variant="destructive"
-                size="compact"
-                buttonText="Delete"
-                onPressFunc={() => {
-                  setMenu(null);
-                  if (
-                    row.fixed ||
-                    custom.find((item) => item.id === row.id)?.locked
-                  )
-                    return pending();
-                  showAlert({
-                    title: "Delete category?",
-                    message: `Delete ${row.name} from the local catalog?`,
-                    type: "warning",
-                    presentation: "destructive-confirm",
-                    showCancel: true,
-                    confirmText: "Delete",
-                    onConfirm: () => {
-                      try {
-                        remove(row.id);
-                      } catch (error) {
-                        showError((error as Error).message);
-                      }
-                    },
-                  });
-                }}
-              />
+              {!row.fixed && (
+                <CommonButton
+                  variant="destructive"
+                  size="compact"
+                  buttonText="Delete"
+                  onPressFunc={() => {
+                    setMenu(null);
+                    if (
+                      row.fixed ||
+                      custom.find((item) => item.id === row.id)?.locked
+                    )
+                      return pending();
+                    showAlert({
+                      title: "Delete category?",
+                      message: `Delete ${row.name} from the local catalog?`,
+                      type: "warning",
+                      presentation: "destructive-confirm",
+                      showCancel: true,
+                      confirmText: "Delete",
+                      onConfirm: () => {
+                        try {
+                          remove(row.id);
+                        } catch (error) {
+                          showError((error as Error).message);
+                        }
+                      },
+                    });
+                  }}
+                />
+              )}
               <CommonButton
                 variant="secondary"
                 size="compact"
