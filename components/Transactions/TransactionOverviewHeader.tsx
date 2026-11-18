@@ -1,10 +1,5 @@
 // Shares overview actions and routes supported entities to their report tab.
 import IncomeIconButton from "@/components/Income/IncomeIconButton";
-import {
-  beginExpenseReportEntry,
-  getExpenseReportEntryId,
-  markExpenseReportEntry,
-} from "@/utils/expenseReportEntryTiming";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef } from "react";
 import { Text, View } from "react-native";
@@ -57,17 +52,10 @@ export default function TransactionOverviewHeader({
     if (openingRef.current) return;
     openingRef.current = true;
 
-    if (entity === "Expense") {
-      beginExpenseReportEntry();
-      markExpenseReportEntry(getExpenseReportEntryId(), "dispatch router.push");
-    }
-
     router.push({
       pathname: "/reports",
       params: { tab: REPORT_TYPES[entity] },
     });
-    if (entity === "Expense")
-      markExpenseReportEntry(getExpenseReportEntryId(), "router.push returned");
   };
 
   return (

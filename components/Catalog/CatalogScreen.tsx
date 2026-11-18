@@ -5,6 +5,7 @@ import { useRouter, useLocalSearchParams } from "expo-router";
 import FeaturePage, { LocalNotice } from "@/components/ui/FeaturePage";
 import ScalePressable from "@/components/ui/ScalePressable";
 import CommonButton from "@/components/CommonButton";
+import IncomeIconButton from "@/components/Income/IncomeIconButton";
 import { CATALOG_DEFAULTS, useCatalog } from "@/providers/CatalogProvider";
 import {
   CATALOG_TYPES,
@@ -82,10 +83,11 @@ export default function CatalogScreen() {
         <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
           {CATALOG_LABELS[type].endsWith("Category") ? CATALOG_LABELS[type].replace("Category", "Categories") : `${CATALOG_LABELS[type]}s`}
         </Text>
-        <CommonButton
-          size="compact"
-          buttonText="+"
-          onPressFunc={() =>
+        <IncomeIconButton
+          icon="add"
+          tone="solid"
+          label={`Add ${CATALOG_LABELS[type].toLowerCase()}`}
+          onPress={() =>
             router.push({ pathname: "/create-category", params: { type } })
           }
         />

@@ -14,18 +14,11 @@ import {
 import { formatIncomeAmount } from "@/utils/income";
 import type { ChartReportRange, ReportRange } from "@/utils/reports";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  getExpenseReportEntryId,
-  markExpenseReportEntry,
-  measureExpenseReportWork,
-  noteExpenseReportModuleEvaluated,
-} from "@/utils/expenseReportEntryTiming";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 
 const moneyOrEmpty = (value: number | null) =>
   value === null ? "N/A" : formatIncomeAmount(value);
-noteExpenseReportModuleEvaluated("ExpenseReportPage");
 
 export default function ExpenseReportPage({
   active,
@@ -35,7 +28,6 @@ export default function ExpenseReportPage({
   onReady?: () => void;
 }) {
   const { entries } = useExpensePreview();
-  const entryId = useRef(getExpenseReportEntryId()).current;
   const { entries: incomes } = useIncomePreview();
   const [today, setToday] = useState(() => toDateOnly(new Date()));
   const [categoryRange, setCategoryRange] = useState<ReportRange>("7");
@@ -45,21 +37,20 @@ export default function ExpenseReportPage({
     useState<ChartReportRange>("30");
   // Pager navigation depends on the shell commit, never either chart's layout.
   useLayoutEffect(() => {
-    markExpenseReportEntry(entryId, "Expense shell layout-effect commit / pager ready requested");
     onReady?.();
-  }, [onReady, entryId]);
+  }, [onReady]);
   useFocusEffect(
     useCallback(() => {
       setToday(toDateOnly(new Date()));
     }, []),
   );
   const summary = useMemo(
-    () => measureExpenseReportWork(entryId, "Expense summary calculated", () => buildExpenseReportSummary(entries, incomes, today)),
-    [entries, incomes, today, entryId],
+    () => buildExpenseReportSummary(entries, incomes, today),
+    [entries, incomes, today],
   );
   const categories = useMemo(
-    () => measureExpenseReportWork(entryId, "Expense categories calculated", () => buildExpenseReportGroups(entries, categoryRange, today, "category")),
-    [entries, categoryRange, today, entryId],
+    () => buildExpenseReportGroups(entries, categoryRange, today, "category"),
+    [entries, categoryRange, today],
   );
   const topCategories = useMemo(
     // Independent controls still produce independent results when ranges differ.
@@ -67,19 +58,18 @@ export default function ExpenseReportPage({
     [entries, topRange, categoryRange, categories, today],
   );
   const events = useMemo(
-    () => measureExpenseReportWork(entryId, "Expense events calculated", () => buildExpenseReportGroups(entries, eventRange, today, "event")),
-    [entries, eventRange, today, entryId],
+    () => buildExpenseReportGroups(entries, eventRange, today, "event"),
+    [entries, eventRange, today],
   );
   const comparison = useMemo(
-    () => measureExpenseReportWork(entryId, "Expense comparison calculated", () => buildExpenseComparison(entries, comparisonRange, today)),
-    [entries, comparisonRange, today, entryId],
+    () => buildExpenseComparison(entries, comparisonRange, today),
+    [entries, comparisonRange, today],
   );
   // Non-chart content is usable while each chart prepares inside its own region.
   const sections = [
     <View
       key="summary"
       className="gap-2 rounded-lg bg-inputField p-2"
-      onLayout={() => markExpenseReportEntry(entryId, "Expense summary boxes laid out")}
     >
       <TransactionMetricCards
         badgeRadius="default"
@@ -152,7 +142,6 @@ export default function ExpenseReportPage({
     <View className="flex-1">
       <ScrollView
         className="flex-1"
-        onLayout={() => markExpenseReportEntry(entryId, "Expense scroll viewport laid out")}
         removeClippedSubviews={false}
         nestedScrollEnabled
         directionalLockEnabled
