@@ -137,15 +137,17 @@ export default function ExpenseReportRankings({
           )}
         </View>
       )}
-      <ReportListModal
-        title={
-          kind === "category" ? "All Expense Categories" : "All Expense Events"
-        }
-        visible={open && active}
-        onClose={() => setOpen(false)}
-      >
-        {renderRows(rows)}
-      </ReportListModal>
+      {open && active && (
+        <ReportListModal
+          title={
+            kind === "category" ? "All Expense Categories" : "All Expense Events"
+          }
+          visible={open && active}
+          onClose={() => setOpen(false)}
+        >
+          {renderRows(rows)}
+        </ReportListModal>
+      )}
     </View>
   );
 }

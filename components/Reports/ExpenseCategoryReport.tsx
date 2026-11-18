@@ -229,13 +229,15 @@ function CategoryBody({
           </Text>
         )}
       </View>
-      <ReportListModal
-        title="Spending by Category"
-        visible={open && active}
-        onClose={() => setOpen(false)}
-      >
-        {rows.map(renderRow)}
-      </ReportListModal>
+      {open && active && (
+        <ReportListModal
+          title="Spending by Category"
+          visible={open && active}
+          onClose={() => setOpen(false)}
+        >
+          {rows.map(renderRow)}
+        </ReportListModal>
+      )}
     </View>
   );
 }

@@ -14,13 +14,11 @@ import {
 import { formatIncomeAmount } from "@/utils/income";
 import type { ChartReportRange, ReportRange } from "@/utils/reports";
 import { useFocusEffect } from "expo-router";
-import { Profiler, useCallback, useLayoutEffect, useMemo, useRef, useState, type ProfilerOnRenderCallback } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   getExpenseReportEntryId,
   markExpenseReportEntry,
   measureExpenseReportWork,
-  canProfileExpenseReport,
-  markExpenseSectionRender,
   noteExpenseReportModuleEvaluated,
 } from "@/utils/expenseReportEntryTiming";
 import { ScrollView, View } from "react-native";
@@ -38,11 +36,6 @@ export default function ExpenseReportPage({
 }) {
   const { entries } = useExpensePreview();
   const entryId = useRef(getExpenseReportEntryId()).current;
-  // Stable for this mount: diagnostics must never remount charts on focus/blur.
-  const profileEntry = useRef(canProfileExpenseReport(entryId)).current;
-  const onSectionRender = useCallback<ProfilerOnRenderCallback>((section, phase, actual, base) => {
-    markExpenseSectionRender(entryId, section, phase, actual, base);
-  }, [entryId]);
   const { entries: incomes } = useIncomePreview();
   const [today, setToday] = useState(() => toDateOnly(new Date()));
   const [categoryRange, setCategoryRange] = useState<ReportRange>("7");
@@ -166,11 +159,7 @@ export default function ExpenseReportPage({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 16 }}
       >
-        {profileEntry ? sections.map(section => (
-          <Profiler key={section.key} id={`Expense ${section.key}`} onRender={onSectionRender}>
-            {section}
-          </Profiler>
-        )) : sections}
+        {sections}
       </ScrollView>
     </View>
   );

@@ -12,7 +12,6 @@ function mount(file, component, observed = {}) {
   let effects = [];
   let changed = false;
   const react = {
-    Profiler: "Profiler",
     useState(initial) {
       const index = cursor++;
       if (!(index in slots)) slots[index] = typeof initial === "function" ? initial() : initial;
@@ -56,8 +55,6 @@ function mount(file, component, observed = {}) {
         getExpenseReportEntryId: () => null,
         markExpenseReportEntry: () => {},
         measureExpenseReportWork: (_, __, build) => build(),
-        canProfileExpenseReport: () => Boolean(observed.profiling),
-        markExpenseSectionRender: () => {},
         noteExpenseReportModuleEvaluated: () => {},
       };
       if (name === "expo-router") return { useFocusEffect: () => {} };
@@ -96,6 +93,24 @@ function find(tree, predicate) {
 const skeleton = (tree) => find(tree, (node) => String(node.type).endsWith("/ExpenseChartSkeleton"));
 const donut = (tree) => find(tree, (node) => String(node.type).endsWith("/ReportCategoryDonut"));
 
+test("Expense See-all modals mount only when opened; inline content and chart skeleton stay available", () => {
+  for (const [file,component,count] of [["ExpenseReportRankings.tsx","ExpenseReportRankings",4],["ExpenseCategoryReport.tsx","CategoryBody",6]]) {
+    const render = mount(file,component);
+    const props = {kind:"category",rows:Array.from({length:count},(_,index)=>({id:String(index),name:`Category ${index}`,amount:1,percent:10,color:"green"})),range:"7",active:true,preparing:false,onRangeChange:()=>{}};
+    const modal = tree=>find(tree,node=>String(node.type).endsWith("/ReportListModal"));
+    let tree = render(props);
+    assert.equal(modal(tree),undefined);
+    if(component === "CategoryBody") assert.ok(skeleton(tree));
+    find(tree,node=>node.props?.accessibilityLabel?.toLowerCase().startsWith("see all")).props.onPress();
+    tree = render(props);
+    assert.equal(modal(tree).props.visible,true);
+    assert.equal(modal(tree).props.children.length,count);
+    assert.equal(modal(render({...props,active:false})),undefined);
+    modal(tree).props.onClose();
+    assert.equal(modal(render(props)),undefined);
+  }
+});
+
 test("Expense shell enables navigation and non-chart content before any canvas callback", () => {
   const render = mount("ExpenseReportPage.tsx", "ExpenseReportPage");
   let notified = false;
@@ -123,17 +138,6 @@ test("matching category ranges share calculation while changing the ranking rang
   tree = render({active:true});
   assert.deepEqual(groupCalls.map(args=>[args[1],args[3]]),[["7","category"],["15","category"],["7","event"]]);
   assert.equal(find(tree,node=>String(node.type).endsWith("/ExpenseCategoryReport")).props.range,"7");
-});
-
-test("entry profiling keeps five transparent boundaries stable across tab departure", () => {
-  const observed = {profiling:true};
-  const render = mount("ExpenseReportPage.tsx","ExpenseReportPage",observed);
-  const profiles = tree => find(tree,node=>node.type === "ScrollView").props.children;
-  const first = profiles(render({active:true}));
-  assert.equal(first.length,5); assert.ok(first.every(node=>node.type === "Profiler"));
-  assert.equal(new Set(first.map(node=>node.props.id)).size,5);
-  observed.profiling=false;
-  assert.deepEqual(profiles(render({active:false})).map(node=>node.props.id),first.map(node=>node.props.id));
 });
 
 test("donut reveals without a comparison callback and stays revealed on tab departure", () => {

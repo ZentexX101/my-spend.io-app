@@ -27,8 +27,7 @@ export function getExpenseReportEntryId(): number | null {
   return current.id;
 }
 
-type ExpenseTimingDetails = { workMs: number } | { actualRenderMs: number; baseRenderMs: number };
-export function markExpenseReportEntry(id: number | null, milestone: string, work?: ExpenseTimingDetails) {
+export function markExpenseReportEntry(id: number | null, milestone: string, work?: { workMs: number }) {
   if (!__DEV__ || !current || id !== current.id || current.milestones.has(milestone)) return;
   const time = now();
   current.milestones.add(milestone);
@@ -37,18 +36,6 @@ export function markExpenseReportEntry(id: number | null, milestone: string, wor
     ...(work ? [work] : []),
   );
   current.previous = time;
-}
-
-export function canProfileExpenseReport(id: number | null): boolean {
-  return __DEV__ && id !== null && current?.id === id;
-}
-
-// Capture first mount and first update only; no per-frame or ongoing filter logs.
-export function markExpenseSectionRender(id: number | null, section: string, phase: string, actualDuration: number, baseDuration: number) {
-  if (!canProfileExpenseReport(id)) return;
-  markExpenseReportEntry(id, `${section} React ${phase === "mount" ? "mount" : "first update"}`, {
-    actualRenderMs: Math.round(actualDuration), baseRenderMs: Math.round(baseDuration),
-  });
 }
 
 // Time pure work only once per entry; production calls the same calculation directly.
