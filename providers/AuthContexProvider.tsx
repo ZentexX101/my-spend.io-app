@@ -1,3 +1,4 @@
+import type { GoogleSession } from "@/utils/googleSession";
 import { googleLogin } from "@/api/apis/authService";
 import { getUserProfile } from "@/api/apis/userService";
 import api from "@/utils/api";
@@ -37,12 +38,7 @@ interface AuthContextType {
     status?: number;
     requiresVerification?: boolean;
   }>;
-  signInWithGoogle: () => Promise<{
-    success: boolean;
-    message?: string;
-    data?: any;
-    requiresVerification?: boolean;
-  }>;
+  signInWithGoogle: () => Promise<{ success: boolean; message?: string; data?: GoogleSession; cancelled?: boolean; requiresVerification?: boolean }>;
   signOut: () => Promise<void>;
   checkAuthState: () => Promise<void>;
   setSession: (
@@ -115,7 +111,9 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
                   STORAGE_KEYS.refreshToken,
                   refreshToken,
                 )
-              : Promise.resolve(),
+              : refreshToken === null
+                ? SecureStore.deleteItemAsync(STORAGE_KEYS.refreshToken)
+                : Promise.resolve(),
           ]);
           setUser(nextUser);
           setUserToken(jwt);
@@ -131,7 +129,8 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
           setIsAuthenticated(false);
         }
       } catch (error) {
-        console.error("Failed to update auth session storage:", error);
+        // A failed native write must prevent false login success/navigation.
+        throw error;
       }
     },
     [],
@@ -222,7 +221,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
         const userData = data?.data?.user || data?.user || data?.data;
 
         if (token && userData) {
-          await setSession(userData, token, refreshToken);
+          await setSession(userData, token, refreshToken ?? null);
           return { success: true, data: data };
         } else {
           return {
@@ -277,6 +276,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       }
 
       const signInResult = await GoogleSignin.signIn();
+      if (signInResult.type === "cancelled") return { success: false, cancelled: true };
       const idToken = signInResult.data?.idToken;
 
       if (!idToken) {
@@ -288,32 +288,10 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       const response = await googleLogin(idToken);
 
       if (response.success) {
-        const data = response?.data;
-        const token = data?.data?.token || data?.token;
-        const refreshToken = data?.data?.refreshToken || data?.refreshToken;
-        const userData = data?.user || data?.data?.user;
-
-        if (token && userData) {
-          // If response indicates a new user flow or verification needed:
-          // Adjust logic based on actual backend response for new users vs existing
-          // Assuming standard login success here for simplicity per request
-
-          if (!userData.isVerified && userData.isVerified !== undefined) {
-            return {
-              success: false,
-              requiresVerification: true,
-              data: { token, user: userData },
-              message: "Please verify your email address",
-            };
-          }
-
-          await setSession(userData, token, refreshToken);
-
-          //return extra data if needed for isNewuser check in UI
-          return { success: true, data: data };
-        } else {
-          return { success: false, message: "Invalid response from server" };
-        }
+        const data = response.data;
+        if (!data) throw new Error("Invalid Google sign-in response");
+        await setSession(data.user, data.token, data.refreshToken);
+        return { success: true, data };
       } else {
         return {
           success: false,
@@ -322,7 +300,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       }
     } catch (error: any) {
       if (error.code === statusCodes.SIGN_IN_CANCELLED) {
-        return { success: false, message: "Sign in cancelled" };
+        return { success: false, cancelled: true, message: "Sign in cancelled" };
       } else if (error.code === statusCodes.IN_PROGRESS) {
         return { success: false, message: "Sign in in progress" };
       } else if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {

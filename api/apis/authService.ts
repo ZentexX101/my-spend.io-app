@@ -1,5 +1,6 @@
 import api from "@/utils/api";
 import { getErrorMessage } from "@/utils/errrorHandler";
+import { parseGoogleSession } from "@/utils/googleSession";
 
 //Register user
 export const register = async (userData: any) => {
@@ -21,7 +22,8 @@ export const googleLogin = async (code: string | null) => {
       params: { code },
     });
 
-    return { success: true, data };
+    // Keep backend account-existence metadata beside the normalized native session.
+    return { success: true as const, data: parseGoogleSession(data) };
   } catch (error: any) {
     return { success: false, message: getErrorMessage(error) };
   }
