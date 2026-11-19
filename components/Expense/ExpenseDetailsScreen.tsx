@@ -32,7 +32,12 @@ export default function ExpenseDetailsScreen({
       >
         <ExpenseSummary
           title="Expense Summary"
-          draft={expenseEntryToDraft(entry)}
+          draft={{
+            ...expenseEntryToDraft(entry),
+            image: entry.imageUrl
+              ? { uri: entry.imageUrl, name: "Receipt", width: 0, height: 0 }
+              : undefined,
+          }}
         />
       </ScrollView>
       <View className="gap-3 bg-white px-5 pb-3 pt-3">
@@ -44,10 +49,7 @@ export default function ExpenseDetailsScreen({
         />
       </View>
       <View className="bg-white pt-9">
-        <HomeBottomNavigation
-          onHome={onHome}
-          onAddExpense={onAddExpense}
-        />
+        <HomeBottomNavigation onHome={onHome} onAddExpense={onAddExpense} />
       </View>
     </View>
   );

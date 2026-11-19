@@ -170,9 +170,9 @@ export default function NotificationScreen() {
         showCancel: true,
         confirmText: "Delete",
         cancelText: "Cancel",
-        onConfirm: () => {
+        onConfirm: async () => {
           try {
-            changeReminder(entry.source, entry.parentId, {
+            await changeReminder(entry.source, entry.parentId, {
               type: "delete",
               rowId: entry.rowId,
             });

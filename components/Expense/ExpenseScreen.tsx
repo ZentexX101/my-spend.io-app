@@ -1,159 +1,206 @@
-import { monthRange } from "@/utils/budget";
+// Expense log uses server filters; Overview uses its independent aggregate range.
+import { useMemo, useState, useCallback } from "react";
+import { useRouter, useLocalSearchParams } from "expo-router";
+import { useExpensePreview } from "@/hooks/useExpensePreview";
+import { useExpenseLog } from "@/hooks/useExpenseData";
+import { useHomeStats } from "@/hooks/useHomeStats";
 import { useCatalogOptions } from "@/providers/CatalogProvider";
-// Expense-specific state feeds the shared log UI; all actions are session-local.
+import { EXPENSE_CATEGORY_OPTIONS } from "@/utils/constants/expense";
+import { expenseRecord, type ExpenseParams } from "@/api/apis/expenseService";
+import type { IncomeLogFilters } from "@/types/Income";
 import TransactionHistoryScreen from "@/components/Transactions/TransactionHistoryScreen";
 import TransactionLogRow from "@/components/Transactions/TransactionLogRow";
-import AlertChannelBadges from "@/components/Transactions/AlertChannelBadges";
-import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
 import ExpenseCategoryIcon from "@/components/Transactions/ExpenseCategoryIcon";
 import ExpenseOverview from "@/components/Expense/ExpenseOverview";
-import { useExpensePreview } from "@/hooks/useExpensePreview";
-import { useIncomePreview } from "@/hooks/useIncomePreview";
-import { useAlertDialog } from "@/hooks/useAlertDialog";
-import { EXPENSE_CATEGORY_OPTIONS as DEFAULT_EXPENSE_CATEGORY_OPTIONS } from "@/utils/constants/expense";
-import UpcomingAlertSection, {
-  type UpcomingAlertItem,
-} from "@/components/Transactions/UpcomingAlertSection";
+import UpcomingAlertSection from "@/components/Transactions/UpcomingAlertSection";
+import DataRegion from "@/components/ui/DataRegion";
+import OverviewRangePicker from "@/components/ui/OverviewRangePicker";
 import {
   canManageTransactionAlerts,
   getAlertRowTimestamp,
 } from "@/utils/alert";
-import {
-  buildExpensePreviewOverview,
-  filterExpenseEntries,
-} from "@/utils/expense";
-import { toDateOnly } from "@/utils/date";
-import { useMemo } from "react";
-import { useLocalSearchParams, useRouter } from "expo-router";
-
+import { monthRange } from "@/utils/budget";
+import { useAlertDialog } from "@/hooks/useAlertDialog";
+import AlertChannelBadges from "@/components/Transactions/AlertChannelBadges";
 export default function ExpenseScreen() {
-  const EXPENSE_CATEGORY_OPTIONS = useCatalogOptions("Expense", DEFAULT_EXPENSE_CATEGORY_OPTIONS);
-  const router = useRouter();
-  const { budgetMonth, budgetCategory } = useLocalSearchParams<{ budgetMonth?: string; budgetCategory?: string }>();
-  const initialFilters = useMemo(() => {
-    if (!budgetMonth) return undefined;
-    try { return { ...monthRange(budgetMonth), categories: budgetCategory ? [budgetCategory] : [] }; } catch { return undefined; }
-  }, [budgetMonth, budgetCategory]);
-  const { entries, deleteExpense } = useExpensePreview();
-  const { entries: incomes } = useIncomePreview();
   const { showInfo } = useAlertDialog();
-  // Current month is a fixture, not the backend's date-range/statistics contract.
-  const period = useMemo(() => {
-    const now = new Date();
-    const startDate = toDateOnly(
-      new Date(now.getFullYear(), now.getMonth(), 1),
-    );
-    const endDate = toDateOnly(
-      new Date(now.getFullYear(), now.getMonth() + 1, 0),
-    );
-    return {
-      startDate,
-      endDate,
-      label: now.toLocaleDateString("en-US", {
-        month: "long",
-        year: "numeric",
+  const { budgetMonth, budgetCategory } = useLocalSearchParams<{
+    budgetMonth?: string;
+    budgetCategory?: string;
+  }>();
+  const initialFilters = useMemo(() => {
+    try {
+      return budgetMonth
+        ? {
+            ...monthRange(budgetMonth),
+            categories: budgetCategory ? [budgetCategory] : [],
+          }
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }, [budgetMonth, budgetCategory]);
+  const router = useRouter();
+  const categories = useCatalogOptions("Expense", EXPENSE_CATEGORY_OPTIONS);
+  const { entries, deleteExpense, loading, error, refetch } =
+    useExpensePreview();
+  const [params, setParams] = useState<ExpenseParams>({});
+  const log = useExpenseLog(params);
+  const [range, setRange] = useState({ startDate: "", endDate: "" });
+  const [picker, setPicker] = useState(false);
+  const stats = useHomeStats(range.startDate, range.endDate);
+  const change = useCallback(
+    (filters: IncomeLogFilters, search: string) =>
+      setParams({
+        startDate: filters.startDate,
+        endDate: filters.endDate,
+        categories: filters.categories.join(","),
+        transactionMethods: filters.method,
+        searchText: search,
       }),
-    };
-  }, []);
-  const overview = useMemo(
-    () => buildExpensePreviewOverview(entries, incomes, period),
-    [entries, incomes, period],
+    [],
   );
-  const upcomingAlerts = useMemo<UpcomingAlertItem[]>(
+  const rows = (log.data?.pages || [])
+    .flatMap((page) => page.expenses)
+    .map(
+      (row) =>
+        entries.find((entry) => entry.id === row.expenseId) ||
+        expenseRecord(row, categories),
+    );
+  const alerts = useMemo(
     () =>
-      entries.flatMap((entry) => {
-        if (!canManageTransactionAlerts("expense", entry.paymentMethod))
-          return [];
-        if (entry.alert?.kind !== "custom" || !entry.alert.custom) return [];
-
-        return entry.alert.custom.rows.flatMap((row) => {
+      entries.flatMap((entry) =>
+        (entry.alert?.custom?.rows || []).flatMap((row) => {
           const scheduledAt = getAlertRowTimestamp(row);
-          if (scheduledAt === null || (!row.call && !row.sms && !row.email))
-            return [];
-
-          return [
-            {
-              id: `${entry.id}:${row.id}`,
-              title: entry.name,
-              subtitle: `Payment reminder · ${entry.paymentMethod}`,
-              scheduledAt,
-            },
-          ];
-        });
-      }),
+          return scheduledAt === null
+            ? []
+            : [
+                {
+                  id: row.id,
+                  title: entry.name,
+                  subtitle: "Payment reminder",
+                  scheduledAt,
+                },
+              ];
+        }),
+      ),
     [entries],
   );
-  const onAdd = () =>
+  const data = stats.data;
+  const overview = {
+    periodLabel: data?.dateRange
+      ? data.dateRange.startDate.slice(0, 10) +
+        " - " +
+        data.dateRange.endDate.slice(0, 10)
+      : "",
+    income: data?.totalIncome || 0,
+    expense: data?.totalExpense || 0,
+    balance: data?.remainingBalance || 0,
+    topCategories: (data?.topCategories || []).map((row) => ({
+      category: categories.find((item) => item.name === row.category) || {
+        id: row.category,
+        name: row.category,
+      },
+      amount: row.amount,
+      changePercent: row.change ?? null,
+    })),
+  };
+  const add = () =>
     router.push({
       pathname: "/add-transaction",
       params: { initialType: "expense" },
     });
   return (
-    <TransactionHistoryScreen
-      initialFilters={initialFilters}
-      entity="Expense"
-      canManageAlert={(entry) =>
-        canManageTransactionAlerts("expense", entry.paymentMethod)
-      }
-      entries={entries}
-      categoryOptions={EXPENSE_CATEGORY_OPTIONS}
-      filterEntries={filterExpenseEntries}
-      overview={
-        <>
-          <ExpenseOverview
-            data={overview}
-            onAdd={onAdd}
-            onReports={() =>
-              showInfo(
-                "Expense reports are not connected yet.",
-                "Reports coming next",
-              )
-            }
-            onDateRange={() =>
-              showInfo(
-                "Overview date selection is not connected yet. Log date filters work independently.",
-                "Overview period",
-              )
-            }
-            onBalanceInfo={() =>
-              showInfo(
-                "Income minus expenses in the overview period. These are local preview values; log filters do not change the overview.",
-                "Expense balance",
-              )
-            }
+    <>
+      <TransactionHistoryScreen
+        initialFilters={initialFilters}
+        entity="Expense"
+        entries={rows}
+        categoryOptions={categories}
+        filterEntries={(rows) => rows}
+        onAdd={add}
+        onEdit={(id) =>
+          router.push({ pathname: "/edit-expense", params: { id } })
+        }
+        onDetails={(id) =>
+          router.push({ pathname: "/expense-details", params: { id } })
+        }
+        onDelete={deleteExpense}
+        canManageAlert={(entry) =>
+          canManageTransactionAlerts("expense", entry.paymentMethod)
+        }
+        overview={
+          <>
+            <DataRegion
+              loading={stats.isPending}
+              error={stats.error}
+              retry={() => {
+                void stats.refetch();
+              }}
+            >
+              <ExpenseOverview
+                onBalanceInfo={() =>
+                  showInfo(
+                    "Income minus expenses in the selected overview period. Log filters do not change this balance.",
+                    "Expense balance",
+                  )
+                }
+                data={overview}
+                onAdd={add}
+                onReports={() =>
+                  router.push({
+                    pathname: "/reports",
+                    params: { tab: "expense" },
+                  })
+                }
+                onDateRange={() => setPicker(true)}
+              />
+            </DataRegion>
+            <DataRegion loading={loading} error={error} retry={refetch}>
+              <UpcomingAlertSection
+                alerts={alerts}
+                alertType="expense"
+                categoryLabel="Expenses"
+                emptyMessage="You don't have any payment alerts yet."
+              />
+            </DataRegion>
+          </>
+        }
+        renderEntry={(entry, onActions) => (
+          <TransactionLogRow
+            expense
+            title={entry.name}
+            titleAccessory={<AlertChannelBadges alert={entry.alert} />}
+            amount={entry.amount}
+            date={entry.date}
+            icon={<ExpenseCategoryIcon category={entry.category} />}
+            onActions={(anchor) => onActions(entry, anchor)}
           />
-          <UpcomingAlertSection
-            alerts={upcomingAlerts}
-            alertType="expense"
-            categoryLabel="Expenses"
-            emptyMessage="You don't have any payment alerts yet."
-          />
-        </>
-      }
-      renderEntry={(entry, onActions) => (
-        <TransactionLogRow
-          title={entry.name}
-          date={entry.date}
-          amount={entry.amount}
-          expense
-          titleAccessory={
-            canManageTransactionAlerts("expense", entry.paymentMethod) ? (
-              <AlertChannelBadges alert={entry.alert} />
-            ) : undefined
-          }
-          icon={<ExpenseCategoryIcon category={entry.category} />}
-          onActions={(anchor) => onActions(entry, anchor)}
+        )}
+        remote={{
+          loading: log.isPending,
+          error: log.error,
+          retry: () => {
+            void log.refetch();
+          },
+          more: () => {
+            if (log.hasNextPage && !log.isFetchingNextPage)
+              void log.fetchNextPage();
+          },
+          fetchingMore: log.isFetchingNextPage,
+          onChange: change,
+        }}
+      />
+      {picker && (
+        <OverviewRangePicker
+          value={range}
+          onClose={() => setPicker(false)}
+          onApply={(next) => {
+            setRange(next);
+            setPicker(false);
+          }}
         />
       )}
-      emptyState={<TransactionEmptyState log message="No Expense" />}
-      onAdd={onAdd}
-      onEdit={(id) =>
-        router.push({ pathname: "/edit-expense", params: { id } })
-      }
-      onDetails={(id) =>
-        router.push({ pathname: "/expense-details", params: { id } })
-      }
-      onDelete={deleteExpense}
-    />
+    </>
   );
 }

@@ -1,4 +1,5 @@
 // Expense fields save separately from reminders; changing away from Credit Card confirms removal.
+import { getErrorMessage } from "@/utils/errrorHandler";
 import CommonButton from "@/components/CommonButton";
 import IncomeIconButton from "@/components/Income/IncomeIconButton";
 import AlertManagerField from "@/components/Transactions/AlertManagerField";
@@ -32,6 +33,7 @@ export default function EditExpenseSheet({
   const [errors, setErrors] = useState<ExpenseFormErrors>({});
   const [validationAttempt, setValidationAttempt] = useState(0);
   const saved = useRef(false);
+  const [saving, setSaving] = useState(false);
   const alertManager = useEmbeddedAlertManager({
     source: "expense",
     title: entry.name,
@@ -47,6 +49,7 @@ export default function EditExpenseSheet({
     entry.paymentMethod,
   );
   const close = () => {
+    if (saved.current) return;
     Keyboard.dismiss();
     onClose();
   };
@@ -60,24 +63,26 @@ export default function EditExpenseSheet({
     }));
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
-  const persist = (expected?: ReminderSetup) => {
+  const persist = async (expected?: ReminderSetup) => {
     if (saved.current) return;
     try {
       saved.current = true;
-      updateExpense(
+      setSaving(true);
+      await updateExpense(
         entry.id,
         draft,
         expected
           ? { type: "setup", setup: { kind: null }, expected }
           : undefined,
       );
+      saved.current = false;
+      setSaving(false);
       close();
     } catch (error) {
       saved.current = false;
+      setSaving(false);
       showError(
-        error instanceof Error
-          ? error.message
-          : "Please retry. Your edits have been kept.",
+        getErrorMessage(error, "Please retry. Your changes have been kept."),
         "Unable to save Expense",
       );
     }
@@ -175,6 +180,8 @@ export default function EditExpenseSheet({
             >
               <CommonButton
                 size="compact"
+                condition={saving}
+                showLoadingIndicator
                 buttonText="Save Changes"
                 onPressFunc={save}
               />

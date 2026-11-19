@@ -32,7 +32,11 @@ interface ScheduleUpdateResult {
 interface LoanPreviewValue {
   entries: LoanEntry[];
   addLoan: (input: LoanSubmission) => string;
-  updateLoan: (id: string, input: LoanSubmission, preserveReminders?: boolean) => void;
+  updateLoan: (
+    id: string,
+    input: LoanSubmission,
+    preserveReminders?: boolean,
+  ) => void;
   deleteLoan: (id: string) => void;
   changeReminder: (id: string, change: ReminderChange) => void;
   schedulePreviews: Record<string, LoanSchedulePreviewRow[]>;
@@ -71,7 +75,7 @@ function createScheduleExpenseDraft(
 }
 
 export function LoanPreviewProvider({ children }: { children: ReactNode }) {
-  const { addExpense } = useExpensePreview();
+  const { addPreviewExpense: addExpense } = useExpensePreview();
   const [entries, setEntries] = useState<LoanEntry[]>([]);
   const [schedulePreviews, setSchedulePreviews] = useState<
     Record<string, LoanSchedulePreviewRow[]>

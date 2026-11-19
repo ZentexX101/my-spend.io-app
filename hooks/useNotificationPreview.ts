@@ -82,7 +82,7 @@ export function useNotificationPreview() {
       loan: changeLoan,
       subscription: changeSubscription,
     }[source];
-    update(id, change);
+    return update(id, change);
   };
   return { entries, stats, owners, changeReminder };
 }

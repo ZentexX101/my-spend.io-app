@@ -38,7 +38,7 @@ export const ProductPreviewContext = createContext<
 
 export function ProductPreviewProvider({ children }: { children: ReactNode }) {
   const catalogOptions = useCatalogOptions("Product", PRODUCT_CATEGORY_OPTIONS);
-  const { addExpense } = useExpensePreview();
+  const { addPreviewExpense: addExpense } = useExpensePreview();
   const [entries, setEntries] = useState<ProductEntry[]>([]);
   const nextId = useRef(1);
   const changeReminder = useCallback(
@@ -71,7 +71,10 @@ export function ProductPreviewProvider({ children }: { children: ReactNode }) {
 
       const id = `product-preview-${nextId.current++}`;
       const entry = createProductSnapshot(id, input);
-      entry.category = catalogOptions.find(item => item.name === input.draft.category.trim()) ?? entry.category;
+      entry.category =
+        catalogOptions.find(
+          (item) => item.name === input.draft.category.trim(),
+        ) ?? entry.category;
 
       if (input.draft.addToExpense) {
         entry.linkedExpenseId = addExpense(
@@ -118,7 +121,10 @@ export function ProductPreviewProvider({ children }: { children: ReactNode }) {
         );
       }
       const updated = applyProductEdit(original, input);
-      updated.category = catalogOptions.find(item => item.name === input.draft.category.trim()) ?? updated.category;
+      updated.category =
+        catalogOptions.find(
+          (item) => item.name === input.draft.category.trim(),
+        ) ?? updated.category;
       // Editing a Product never inserts or silently changes a linked Expense.
       setEntries((current) =>
         current.map((entry) => (entry.id === id ? updated : entry)),

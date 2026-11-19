@@ -46,6 +46,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSharedValue } from "react-native-reanimated";
 
 interface AddTransactionSheetProps {
+  expenseDocuments?: ReturnType<typeof useProductFlow>;
   loanDraft: LoanDraft;
   onChangeLoan: LoanDraftChange;
   loanFlow: ReturnType<typeof useLoanFlow>;
@@ -73,6 +74,7 @@ interface AddTransactionSheetProps {
 }
 
 export const AddTransactionSheet = ({
+  expenseDocuments,
   loanDraft,
   onChangeLoan,
   loanFlow,
@@ -339,6 +341,7 @@ export const AddTransactionSheet = ({
             />
           ) : expenseStep === "details" ? (
             <ExpenseDetailsForm
+              attachmentFlow={expenseDocuments}
               draft={expenseDraft}
               errors={expenseErrors}
               validationAttempt={expenseValidationAttempt}

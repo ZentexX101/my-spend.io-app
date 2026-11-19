@@ -1,3 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/providers/AuthContexProvider";
+import { getErrorMessage } from "@/utils/errrorHandler";
+import { retryReminders, type ReminderAttempt } from "@/api/apis/alarmService";
 import { buildAddReminderSetup } from "@/utils/reminder";
 // Owns transaction drafts, reviews and session saving.
 // A single keyboard-aware container controls the sheet's available space.
@@ -62,8 +66,23 @@ export default function AddTransactionModal() {
   const { initialType } = useLocalSearchParams<{ initialType?: string }>();
 
   const { showAlert } = useAlertDialog();
+  const client = useQueryClient();
+  const { user } = useAuth();
+  const account = user?.userId;
+  const activeAccount = useRef(account);
+  activeAccount.current = account;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const { addIncome, pending: incomeSaving } = useIncomePreview();
   const { addExpense } = useExpensePreview();
+  const expenseDocuments = useProductFlow(() => {});
+  const [expenseSaving, setExpenseSaving] = useState(false);
+  const expenseSavingRef = useRef(false);
   const { addProduct } = useProductPreview();
   const { addSubscription } = useSubscriptionPreview();
   const { addLoan } = useLoanPreview();
@@ -220,6 +239,7 @@ export default function AddTransactionModal() {
         subscriptionFlow.step !== "details") ||
       (selectedType === "product" && productFlow.step !== "details"),
     ({ data }) => {
+      if (expenseSavingRef.current || incomeSubmitPending.current) return;
       if (isOpeningHistoryRef.current || isClosingFlowRef.current) {
         navigation.dispatch(data.action);
         return;
@@ -449,17 +469,17 @@ export default function AddTransactionModal() {
 
   const incomeSubmitPending = useRef(false);
   const handleIncomeSubmit = async () => {
-    if(incomeSubmitPending.current)return;
+    if (incomeSubmitPending.current) return;
     if (submittedIncomeId.current) {
       openIncomes();
       return;
     }
 
     try {
-      incomeSubmitPending.current=true;
+      incomeSubmitPending.current = true;
       submittedIncomeId.current = await addIncome(incomeDraft);
     } catch (error) {
-      incomeSubmitPending.current=false;
+      incomeSubmitPending.current = false;
       showAlert({
         type: "error",
         title: "Unable to save Income",
@@ -471,7 +491,7 @@ export default function AddTransactionModal() {
       return;
     }
 
-    incomeSubmitPending.current=false;
+    incomeSubmitPending.current = false;
     showAlert({
       type: "success",
       presentation: "animated-success",
@@ -482,36 +502,105 @@ export default function AddTransactionModal() {
     });
   };
 
-  const handleExpenseSubmit = () => {
+  const showExpenseResult = (
+    attempts: ReminderAttempt[],
+    busy = false,
+    failure?: string,
+  ) => {
+    if (!mounted.current || activeAccount.current !== account) return;
+    const complete = attempts.every((row) => row.status === "confirmed");
+    showAlert({
+      type: complete ? "success" : "warning",
+      presentation: "reminder-result",
+      keepOpen: !complete,
+      loading: busy,
+      title: complete ? "Expense saved successfully" : "Expense saved",
+      message: busy
+        ? "Checking and saving your reminders..."
+        : complete
+          ? "Expense and reminders saved successfully."
+          : failure ||
+            "Some reminders couldn't be created. Retry now or add them later using Manage Reminder.",
+      confirmText: complete
+        ? "View Expenses"
+        : busy
+          ? "Retrying..."
+          : "Retry Reminder",
+      showCancel: !complete,
+      cancelText: "View Expenses",
+      onCancel: openExpenses,
+      onConfirm: complete
+        ? openExpenses
+        : () => {
+            if (expenseSavingRef.current) return;
+            expenseSavingRef.current = true;
+            showExpenseResult(attempts, true);
+            void retryReminders(
+              attempts,
+              () => mounted.current && activeAccount.current === account,
+            )
+              .then(() => {
+                void client.invalidateQueries({
+                  queryKey: ["expenseAlarms", account],
+                });
+                showExpenseResult(
+                  attempts,
+                  false,
+                  attempts.find((row) => row.status !== "confirmed")?.error,
+                );
+              })
+              .catch((error) =>
+                showExpenseResult(
+                  attempts,
+                  false,
+                  getErrorMessage(error, "Unable to check reminders."),
+                ),
+              )
+              .finally(() => {
+                expenseSavingRef.current = false;
+              });
+          },
+    });
+  };
+  const handleExpenseSubmit = async () => {
+    if (expenseSavingRef.current) return;
     if (submittedExpenseId.current) {
       openExpenses();
       return;
     }
-
+    expenseSavingRef.current = true;
+    setExpenseSaving(true);
     try {
-      submittedExpenseId.current = addExpense(expenseDraft, expenseAlert);
+      const result = await addExpense(
+        { ...expenseDraft, image: expenseDocuments.documents.product },
+        expenseAlert,
+      );
+      if (!mounted.current || activeAccount.current !== account) return;
+      submittedExpenseId.current = result.id;
+      setExpenseSubmitted(true);
+      if (result.reminders.length) showExpenseResult(result.reminders);
+      else
+        showAlert({
+          type: "success",
+          presentation: "animated-success",
+          title: "Expense Added Successfully",
+          message: "Your expense has been saved successfully.",
+          confirmText: "View Expenses",
+          onConfirm: openExpenses,
+        });
     } catch (error) {
       showAlert({
         type: "error",
         title: "Unable to save Expense",
-        message:
-          error instanceof Error
-            ? error.message
-            : "Please review your reminders and retry.",
+        message: getErrorMessage(
+          error,
+          "Please retry. Your entries have been kept.",
+        ),
       });
-      return;
+    } finally {
+      expenseSavingRef.current = false;
+      setExpenseSaving(false);
     }
-    setExpenseSubmitted(true);
-
-    showAlert({
-      type: "success",
-      presentation: "animated-success",
-      title: "Expense Added Successfully",
-      message:
-        "Preview only — saved for this session. No alert has been scheduled.",
-      confirmText: "View Expenses",
-      onConfirm: openExpenses,
-    });
   };
 
   const handleProductSubmit = () => {
@@ -634,6 +723,7 @@ export default function AddTransactionModal() {
           }}
         >
           <AddTransactionSheet
+            expenseDocuments={expenseDocuments}
             loanDraft={loanDraft}
             onChangeLoan={updateLoanField}
             loanFlow={loanFlow}
@@ -715,7 +805,11 @@ export default function AddTransactionModal() {
             />
           ) : selectedType === "expense" ? (
             <ExpenseReview
-              draft={expenseDraft}
+              submitting={expenseSaving}
+              draft={{
+                ...expenseDraft,
+                image: expenseDocuments.documents.product,
+              }}
               submitted={expenseSubmitted}
               onBack={returnToForm}
               onSubmit={handleExpenseSubmit}

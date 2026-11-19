@@ -63,7 +63,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   const inFlight = useRef(false);
   const mutation = useMutation({ mutationFn: writeCatalog, retry: false, gcTime: 0, meta: { persist: false } });
   const commit = async (input: Parameters<typeof writeCatalog>[0]) => {
-    if (!userId || authLoading) throw Error("Please sign in to manage categories.");
+    if (!userId || owner.current !== userId || authLoading) throw Error("Please sign in to manage categories.");
     if (inFlight.current) throw Error("Please wait for the current category change.");
     inFlight.current = true;
     try {

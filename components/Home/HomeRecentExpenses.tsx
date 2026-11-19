@@ -1,4 +1,5 @@
-// Shows the latest session expenses on Home, or the existing empty state.
+import DataRegion from "@/components/ui/DataRegion";
+// Shows the latest saved expenses on Home, or the existing empty state.
 import { HomeRecentExpensesEmpty } from "@/components/Home/HomeRecentExpensesEmpty";
 import ExpenseCategoryIcon from "@/components/Transactions/ExpenseCategoryIcon";
 import ScalePressable from "@/components/ui/ScalePressable";
@@ -13,7 +14,7 @@ const RECENT_EXPENSE_LIMIT = 5;
 
 export default function HomeRecentExpenses() {
   const router = useRouter();
-  const { entries } = useExpensePreview();
+  const { entries, loading, error, refetch } = useExpensePreview();
 
   const recentExpenses = useMemo(
     () =>
@@ -23,6 +24,8 @@ export default function HomeRecentExpenses() {
     [entries],
   );
 
+  if (loading || error)
+    return <DataRegion loading={loading} error={error} retry={refetch} />;
   if (!recentExpenses.length) {
     return (
       <HomeRecentExpensesEmpty

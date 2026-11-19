@@ -15,6 +15,8 @@ interface AlertOptions {
   onCancel?: () => void;
   showCancel?: boolean;
   presentation?: AlertPresentation;
+  loading?: boolean;
+  keepOpen?: boolean;
 }
 
 export interface AlertDialogContextType {
@@ -111,18 +113,20 @@ export const AlertDialogProvider = ({
     setOptions(initialOptions);
   }, []);
 
-  // Close the current alert before its action opens another dialog.
+  // Ordinary actions close first; explicit reminder retry updates the same visible popup.
   const handleConfirm = useCallback(() => {
     const callback = options.onConfirm;
-    hideAlert();
+    if (options.loading) return;
+    if (!options.keepOpen) hideAlert();
     callback?.();
-  }, [options.onConfirm, hideAlert]);
+  }, [options.onConfirm, options.loading, options.keepOpen, hideAlert]);
 
   const handleCancel = useCallback(() => {
     const callback = options.onCancel;
+    if (options.loading) return;
     hideAlert();
     callback?.();
-  }, [options.onCancel, hideAlert]);
+  }, [options.onCancel, options.loading, hideAlert]);
 
   const value: AlertDialogContextType = useMemo(
     () => ({
@@ -150,7 +154,10 @@ export const AlertDialogProvider = ({
       {children}
       <AlertDialog
         visible={visible}
-        onClose={hideAlert}
+        loading={options.loading}
+        onClose={() => {
+          if (!options.loading) hideAlert();
+        }}
         type={options.type}
         title={options.title}
         message={options.message}

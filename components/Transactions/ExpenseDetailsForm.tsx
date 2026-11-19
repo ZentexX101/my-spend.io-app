@@ -1,4 +1,9 @@
-import { useCatalogOptions, useCatalogDraftLock } from "@/providers/CatalogProvider";
+import ProductDocumentsForm from "@/components/Transactions/ProductDocumentsForm";
+import type { useProductFlow } from "@/hooks/useProductFlow";
+import {
+  useCatalogOptions,
+  useCatalogDraftLock,
+} from "@/providers/CatalogProvider";
 // Collects an Expense draft and opens selectors after keyboard/layout completion.
 // Add/Edit share fields; financial validation and saving remain owned by callers.
 import FieldEditIcon from "@/assets/icons/income/income-edit-field.svg";
@@ -59,6 +64,7 @@ import Animated, {
 interface ExpenseDetailsFormProps {
   children?: ReactNode;
   variant?: "add" | "edit";
+  attachmentFlow?: ReturnType<typeof useProductFlow>;
   draft: ExpenseDraft;
   errors: ExpenseFormErrors;
   validationAttempt: number;
@@ -167,17 +173,27 @@ export const ExpenseDetailsForm = ({
   children,
   variant = "add",
   draft,
+  attachmentFlow,
   errors,
   validationAttempt,
   isActive = true,
   onChange,
   onPickerOpenChange,
 }: ExpenseDetailsFormProps) => {
-  const EXPENSE_CATEGORY_OPTIONS = useCatalogOptions("Expense", DEFAULT_EXPENSE_CATEGORY_OPTIONS);
+  const EXPENSE_CATEGORY_OPTIONS = useCatalogOptions(
+    "Expense",
+    DEFAULT_EXPENSE_CATEGORY_OPTIONS,
+  );
   useCatalogDraftLock("Expense", draft.category);
-  const EXPENSE_EVENT_OPTIONS = useCatalogOptions("Event", DEFAULT_EXPENSE_EVENT_OPTIONS);
+  const EXPENSE_EVENT_OPTIONS = useCatalogOptions(
+    "Event",
+    DEFAULT_EXPENSE_EVENT_OPTIONS,
+  );
   useCatalogDraftLock("Event", draft.event);
-  const PAYMENT_METHOD_OPTIONS = useCatalogOptions("Transaction", DEFAULT_PAYMENT_METHOD_OPTIONS);
+  const PAYMENT_METHOD_OPTIONS = useCatalogOptions(
+    "Transaction",
+    DEFAULT_PAYMENT_METHOD_OPTIONS,
+  );
   useCatalogDraftLock("Transaction", draft.paymentMethod);
 
   const isEditing = variant === "edit";
@@ -365,27 +381,24 @@ export const ExpenseDetailsForm = ({
     setActivePicker(null);
   }, [cancelPickerOpen]);
 
-  const showPicker = useCallback(
-    (type: PickerType) => {
-      const field = type === "payment" ? "paymentMethod" : type;
-      const layout = fieldLayouts.current[field];
+  const showPicker = useCallback((type: PickerType) => {
+    const field = type === "payment" ? "paymentMethod" : type;
+    const layout = fieldLayouts.current[field];
 
-      pendingPicker.current = null;
-      setPreparingPicker(false);
+    pendingPicker.current = null;
+    setPreparingPicker(false);
 
-      if (!layout) return;
+    if (!layout) return;
 
-      // Read the latest scroll position after the viewport has expanded.
-      setActivePicker({
-        type,
-        anchor: {
-          ...layout,
-          y: layout.y - scrollOffset.current,
-        },
-      });
-    },
-    [],
-  );
+    // Read the latest scroll position after the viewport has expanded.
+    setActivePicker({
+      type,
+      anchor: {
+        ...layout,
+        y: layout.y - scrollOffset.current,
+      },
+    });
+  }, []);
 
   const schedulePickerOpen = useCallback(() => {
     const request = pendingPicker.current;
@@ -737,6 +750,9 @@ export const ExpenseDetailsForm = ({
           </ScalePressable>
         )}
 
+        {attachmentFlow && (
+          <ProductDocumentsForm flow={attachmentFlow} expense />
+        )}
         {children}
       </Animated.ScrollView>
 

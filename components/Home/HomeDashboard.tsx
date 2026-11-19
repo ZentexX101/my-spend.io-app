@@ -6,6 +6,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef } from "react";
 import HomeBalanceSummary from "@/components/Home/HomeBalanceSummary";
 import HomeFeatureGrid from "@/components/Home/HomeFeatureGrid";
+import CommonButton from "@/components/CommonButton";
 import HomeHeader from "@/components/Home/HomeHeader";
 import { HomeSubscriptionTracking } from "@/components/Home/HomeSubscriptionTracking";
 import { HomeUpcomingAlert } from "@/components/Home/HomeUpcomingAlert";
@@ -27,7 +28,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 const TAB_BAR_OVERLAY_HEIGHT = 72;
 
 const HomeDashboard = () => {
-  const homeStats=useHomeStats();
+  const homeStats = useHomeStats();
   const { user } = useAuth();
   const { showInfo } = useAlertDialog();
   const { bottom } = useSafeAreaInsets();
@@ -82,7 +83,9 @@ const HomeDashboard = () => {
       feature.id === "loan" ||
       feature.id === "alert" ||
       feature.id === "report" ||
-      feature.id === "add" || feature.id === "budget" || feature.id === "notes"
+      feature.id === "add" ||
+      feature.id === "budget" ||
+      feature.id === "notes"
     ) {
       if (isOpeningFeatureRef.current) return;
       isOpeningFeatureRef.current = true;
@@ -120,20 +123,51 @@ const HomeDashboard = () => {
         }}
       >
         <HomeHeader
+          balanceLoading={homeStats.isPending}
           user={user}
-          balance={HOME_PREVIEW.balance}
-          dateRange={HOME_PREVIEW.dateRange}
+          balance={
+            homeStats.data
+              ? formatIncomeAmount(homeStats.data.remainingBalance)
+              : homeStats.isPending
+                ? "Loading..."
+                : "Unavailable"
+          }
+          dateRange={
+            homeStats.data?.dateRange
+              ? homeStats.data.dateRange.startDate.slice(0, 10) +
+                " - " +
+                homeStats.data.dateRange.endDate.slice(0, 10)
+              : ""
+          }
         />
 
         <View className="-mt-9 px-4">
           <HomeBalanceSummary
             incomeLoading={homeStats.isPending}
-            income={homeStats.data ? formatIncomeAmount(homeStats.data.totalIncome) : "Unavailable"}
-            expense={HOME_PREVIEW.expense}
+            income={
+              homeStats.data
+                ? formatIncomeAmount(homeStats.data.totalIncome)
+                : "Unavailable"
+            }
+            expenseLoading={homeStats.isPending}
+            expense={
+              homeStats.data
+                ? formatIncomeAmount(homeStats.data.totalExpense)
+                : "Unavailable"
+            }
           />
         </View>
 
         <View className="px-4 pt-4">
+          {homeStats.error && (
+            <CommonButton
+              variant="secondary"
+              buttonText="Unable to refresh totals. Retry"
+              onPressFunc={() => {
+                void homeStats.refetch();
+              }}
+            />
+          )}
           <HomeFeatureGrid
             features={HOME_FEATURES}
             onFeaturePress={handleFeaturePress}

@@ -15,7 +15,7 @@ export function useEmbeddedAlertManager({
   source: NotificationSource;
   title: string;
   alert: ReminderSetup;
-  onSave: (change: ReminderChange) => void;
+  onSave: (change: ReminderChange) => void | Promise<void>;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const close = () => {

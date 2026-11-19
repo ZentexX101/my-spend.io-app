@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 export type AlertType = "error" | "success" | "warning" | "info";
 export type AlertPresentation =
   | "default"
+  | "reminder-result"
   | "animated-success"
   | "destructive-confirm";
 
@@ -85,7 +86,10 @@ export const AlertDialog = ({
 
   // Keep two-action confirmations and other alert types on the existing layout.
   const isAnimatedSuccess =
-    type === "success" && presentation === "animated-success" && !showCancel;
+    (type === "success" &&
+      presentation === "animated-success" &&
+      !showCancel) ||
+    presentation === "reminder-result";
   const isDestructive = presentation === "destructive-confirm" && showCancel;
 
   const maxCardHeight = Math.max(0, height - insets.top - insets.bottom - 48);
@@ -153,6 +157,12 @@ export const AlertDialog = ({
               bounces={false}
             >
               <SuccessDialogContent
+                warning={
+                  presentation === "reminder-result" && type !== "success"
+                }
+                reserveSecondary={presentation === "reminder-result"}
+                secondaryText={showCancel ? cancelText : undefined}
+                onSecondary={onCancel}
                 title={displayTitle}
                 message={message}
                 confirmText={confirmText}

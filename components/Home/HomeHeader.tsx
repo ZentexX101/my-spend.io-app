@@ -13,12 +13,14 @@ import { Text, View } from "react-native";
 interface HomeHeaderProps {
   user: User | null;
   balance: string;
+  balanceLoading?: boolean;
   dateRange: string;
 }
 
 export default function HomeHeader({
   user,
   balance,
+  balanceLoading = false,
   dateRange,
 }: HomeHeaderProps) {
   const router = useRouter();
@@ -63,9 +65,16 @@ export default function HomeHeader({
           Balance
         </Text>
 
-        <Text className="mt-1 font-PlusJakartaSans-Bold-700 text-4xl text-white">
-          {balance}
-        </Text>
+        {balanceLoading ? (
+          <View
+            accessibilityLabel="Loading balance"
+            className="mt-1 h-11 w-40 rounded bg-white/20"
+          />
+        ) : (
+          <Text className="mt-1 font-PlusJakartaSans-Bold-700 text-4xl text-white">
+            {balance}
+          </Text>
+        )}
 
         <View className="mt-1 flex-row items-center">
           <Feather name="calendar" size={16} color="white" />

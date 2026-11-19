@@ -1,4 +1,5 @@
 // Shared row-based manager; Update saves reminders independently of transaction edits.
+import { getErrorMessage } from "@/utils/errrorHandler";
 import CommonButton from "@/components/CommonButton";
 import IncomePageHeader from "@/components/Income/IncomePageHeader";
 import CustomAlertForm from "@/components/Transactions/CustomAlertForm";
@@ -18,7 +19,7 @@ import {
   LOAN_ALERT_MESSAGE_TEMPLATES,
   SUBSCRIPTION_ALERT_MESSAGE_TEMPLATES,
 } from "@/utils/constants/alert";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Keyboard, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -36,7 +37,7 @@ export default function EditNotificationScreen({
   source: NotificationSource;
   original: ReminderSetup;
   rowId?: string;
-  onSave: (change: ReminderChange) => void;
+  onSave: (change: ReminderChange) => void | Promise<void>;
   onClose: () => void;
   saveLabel?: string;
 }) {
@@ -88,38 +89,42 @@ export default function EditNotificationScreen({
   );
   const { showError } = useAlertDialog();
   const saving = useRef(false);
+  const [pending, setPending] = useState(false);
   const close = () => {
+    if (saving.current) return;
     Keyboard.dismiss();
     onClose();
   };
-  const save = () => {
+  const save = async () => {
     if (saving.current) return;
     const savedDraft = baseline.kind === "custom" ? initialDraft : undefined;
     if (controller.draft.rows.length && !controller.validate(savedDraft))
       return;
     try {
       saving.current = true;
+      setPending(true);
       if (selectedRow)
-        onSave({
+        await onSave({
           type: "row",
           row: controller.draft.rows[0],
           expected: selectedRow,
         });
       else
-        onSave({
+        await onSave({
           type: "setup",
           setup: controller.draft.rows.length
             ? { kind: "custom", custom: controller.draft }
             : { kind: null },
           expected: baseline,
         });
+      saving.current = false;
+      setPending(false);
       close();
     } catch (error) {
       saving.current = false;
+      setPending(false);
       showError(
-        error instanceof Error
-          ? error.message
-          : "Please retry. Your draft has been kept.",
+        getErrorMessage(error, "Please retry. Your changes have been kept."),
         "Unable to update reminders",
       );
     }
@@ -161,8 +166,14 @@ export default function EditNotificationScreen({
         className="gap-2 px-5 pt-2"
         style={{ paddingBottom: Math.max(insets.bottom, 12) }}
       >
-        <CommonButton buttonText={saveLabel} onPressFunc={save} />
         <CommonButton
+          condition={pending}
+          showLoadingIndicator
+          buttonText={saveLabel}
+          onPressFunc={save}
+        />
+        <CommonButton
+          condition={pending}
           buttonText="Cancel"
           variant="secondary"
           onPressFunc={close}

@@ -1,4 +1,4 @@
-// Accesses the shared memory-only Expense preview store.
+// Accesses the shared server-backed Expense store and isolated deferred feature previews.
 import { useContext } from "react";
 import { ExpensePreviewContext } from "@/providers/ExpensePreviewProvider";
 export function useExpensePreview() {

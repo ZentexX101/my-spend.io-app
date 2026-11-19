@@ -24,7 +24,7 @@ interface IncomePreviewContextValue {
   refetch: () => void;
   addIncome: (draft: IncomeDraft) => Promise<string>;
   updateIncome: (id: string, draft: IncomeDraft) => Promise<void>;
-  deleteIncome: (id: string) => void;
+  deleteIncome: (id: string) => Promise<void>;
 }
 
 export const IncomePreviewContext = createContext<
@@ -43,7 +43,7 @@ export function IncomePreviewProvider({ children }: { children: ReactNode }) {
   const mutation = useMutation({ mutationFn:writeIncome, retry:false, gcTime:0, meta:{persist:false} });
   const pending = useRef(false);
   const write = useCallback(async (input: Parameters<typeof writeIncome>[0]) => {
-    if (!user || pending.current) throw Error("Please wait or sign in again.");
+    if (!user || owner.current !== user.userId || pending.current) throw Error("Please wait or sign in again.");
     const account = user.userId; pending.current=true;
     try {
       const record=await mutation.mutateAsync(input);

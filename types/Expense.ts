@@ -36,6 +36,7 @@ export interface ExpenseAlertSetup {
 }
 
 export interface ExpenseEntry {
+  imageUrl?: string;
   id: string;
   name: string;
   amount: number;

@@ -64,8 +64,10 @@ const styles = StyleSheet.create({
 export default function ProductDocumentsForm({
   flow,
   variant = "upload",
+  expense = false,
 }: {
   flow: ReturnType<typeof useProductFlow>;
+  expense?: boolean;
   variant?: "upload" | "edit";
 }) {
   const { showAlert, showInfo } = useAlertDialog();
@@ -120,10 +122,18 @@ export default function ProductDocumentsForm({
   const content = (
     <>
       <Text className="font-PlusJakartaSans-SemiBold text-base text-primaryBlack">
-        {isEditing ? "Documents" : "Upload Documents"}
+        {expense
+          ? "Receipt (optional)"
+          : isEditing
+            ? "Documents"
+            : "Upload Documents"}
       </Text>
       <View className={isEditing ? "mt-2 flex-row gap-2" : "mt-4 gap-4"}>
-        {DOCUMENT_FIELDS.map(({ kind, label, action }) => {
+        {DOCUMENT_FIELDS.filter(
+          (row) => !expense || row.kind === "product",
+        ).map(({ kind, label: originalLabel, action: originalAction }) => {
+          const label = expense ? "Receipt image" : originalLabel;
+          const action = expense ? "Upload Receipt" : originalAction;
           const document = flow.documents[kind];
           const gradientId = `documentShade-${instanceId}-${kind}`;
 

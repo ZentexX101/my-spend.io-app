@@ -7,6 +7,7 @@ export type TransactionType =
   | "subscription";
 
 export interface ExpenseDraft {
+  image?: import("@/types/Product").ProductLocalDocument | null;
   name: string;
   amount: string;
   date: string;

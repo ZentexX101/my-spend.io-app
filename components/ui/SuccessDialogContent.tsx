@@ -4,7 +4,13 @@ import CommonButton from "@/components/CommonButton";
 import { MaterialIcons } from "@expo/vector-icons";
 import LottieView from "lottie-react-native";
 import { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Pressable, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  AccessibilityInfo,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
 
 const ICON_SIZE = 64;
 
@@ -13,6 +19,10 @@ const ARTWORK_SIZE = 136;
 const PLAYER_SIZE = (ICON_SIZE * successAnimation.w) / ARTWORK_SIZE;
 
 interface SuccessDialogContentProps {
+  warning?: boolean;
+  reserveSecondary?: boolean;
+  secondaryText?: string;
+  onSecondary?: () => void;
   title: string;
   message: string;
   confirmText: string;
@@ -22,6 +32,10 @@ interface SuccessDialogContentProps {
 }
 
 export default function SuccessDialogContent({
+  warning = false,
+  reserveSecondary = false,
+  secondaryText,
+  onSecondary,
   title,
   message,
   confirmText,
@@ -102,7 +116,9 @@ export default function SuccessDialogContent({
           importantForAccessibility="no-hide-descendants"
           className="h-16 w-16 items-center justify-center overflow-hidden"
         >
-          {animationFailed ? (
+          {warning ? (
+            <MaterialIcons name="warning-amber" size={56} color="#B7791F" />
+          ) : animationFailed ? (
             <Text className="text-primaryGreen">
               <MaterialIcons name="check-circle-outline" size={56} />
             </Text>
@@ -130,13 +146,19 @@ export default function SuccessDialogContent({
 
         <Text
           accessibilityRole="header"
+          numberOfLines={reserveSecondary ? 2 : undefined}
+          style={reserveSecondary ? { height: 56 } : undefined}
           className="mt-10 text-center font-PlusJakartaSans-medium-500 text-xl leading-7 text-primaryBlack"
         >
           {title}
         </Text>
 
         {!!message && (
-          <Text className="mt-1 text-center font-PlusJakartaSans-Regular text-[10px] leading-4 text-primaryGray">
+          <Text
+            numberOfLines={reserveSecondary ? 4 : undefined}
+            style={reserveSecondary ? { height: 64 } : undefined}
+            className="mt-1 text-center font-PlusJakartaSans-Regular text-[10px] leading-4 text-primaryGray"
+          >
             {message}
           </Text>
         )}
@@ -146,9 +168,26 @@ export default function SuccessDialogContent({
             size="compact"
             buttonText={confirmText}
             condition={loading}
-            showLoadingIndicator
+            leadingIcon={
+              loading ? (
+                <ActivityIndicator size="small" color="white" />
+              ) : undefined
+            }
             onPressFunc={onConfirm}
           />
+          {reserveSecondary && (
+            <View className="mt-2 h-11">
+              {secondaryText && (
+                <CommonButton
+                  size="compact"
+                  variant="secondary"
+                  condition={loading}
+                  buttonText={secondaryText}
+                  onPressFunc={onSecondary || onClose}
+                />
+              )}
+            </View>
+          )}
         </View>
       </View>
     </View>
