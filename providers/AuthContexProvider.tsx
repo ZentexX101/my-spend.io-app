@@ -328,8 +328,9 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
 
   // Update user in both React state and AsyncStorage cache
   const updateUser = useCallback(async (updatedUser: User) => {
-    setUser(updatedUser);
+    // Persist the returned profile before Welcome/Home can display a saved state.
     await AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(updatedUser));
+    setUser(updatedUser);
   }, []);
 
   const value: AuthContextType = useMemo(

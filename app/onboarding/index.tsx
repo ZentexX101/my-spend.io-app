@@ -1,31 +1,25 @@
 import DataCollection from "@/components/Onboarding/DataCollection";
-import FreeTrialStep from "@/components/Onboarding/FreeTrialStep";
 import InterestedFeatures from "@/components/Onboarding/InterestedFeatures";
 import MainGoal from "@/components/Onboarding/MainGoal";
 import { useCompleteOnboarding } from "@/hooks/useCompleteOnboarding";
 import type { OnboardingFormData } from "@/types/Onboarding";
 import { useState, useCallback } from "react";
 import { BackHandler, Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useFocusEffect, useRouter } from "expo-router";
 
 const OnboardingScreen = () => {
   const router = useRouter();
-  const { preview } = useLocalSearchParams<{ preview?: string }>();
-  // Controls which onboarding screen is currently visible.
-  // const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  // Opens step 4 directly only when testing the trial page.
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(() =>
-    preview === "trial" ? 4 : 1,
-  );
+  const insets = useSafeAreaInsets();
+  const [step, setStep] = useState<1 | 2 | 3>(1);
 
   // Keeps selected data while moving between onboarding steps.
   const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>([]);
 
   const { mutate: completeOnboarding, isPending } = useCompleteOnboarding({
-    // Opens the trial screen after the profile update succeeds.
-    onCompleted: () => setStep(4),
+    // Open Welcome only after the returned profile reaches native storage.
+    onCompleted: () => router.replace("../get-started"),
   });
 
   useFocusEffect(
@@ -56,22 +50,9 @@ const OnboardingScreen = () => {
     });
   };
 
-  const handleStartTrial = () => {
-    // Trial activation and home navigation will be added with subscription screens.
-    router.replace("/home");
-  };
-
-  const handleSeePlans = () => {
-    // Plan navigation will be added after the subscription plan screen exists.
-    router.replace("/home");
-  };
-
   return (
-    <SafeAreaView
-      edges={["top", "left", "right"]}
-      className={`flex-1 ${step === 4 ? "bg-primaryGreen" : "bg-white"}`}
-    >
-      <View className={`flex-1 ${step === 4 ? "" : "px-5 pt-10"}`}>
+    <View style={{ paddingTop: insets.top, paddingBottom: insets.bottom }} className="flex-1 bg-white">
+      <View className="flex-1 px-5 pt-10">
         {/* Hide the progress indicator on the trial screen. */}
         {step < 4 && (
           // Onboarding progress indicator */
@@ -149,14 +130,9 @@ const OnboardingScreen = () => {
             isSubmitting={isPending}
             onContinue={handleDataCollectionContinue}
           />
-        ) : (
-          <FreeTrialStep
-            onStartTrial={handleStartTrial}
-            onSeePlans={handleSeePlans}
-          />
-        )}
+        ) : null}
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 

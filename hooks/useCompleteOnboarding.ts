@@ -14,9 +14,12 @@ export const useCompleteOnboarding = (
   options: UseCompleteOnboardingOptions = {},
 ) => {
   const { user, updateUser } = useAuth();
-  const { showError, showSuccess } = useAlertDialog();
+  const { showError } = useAlertDialog();
 
   return useMutation({
+    retry: false,
+    gcTime: 0,
+    meta: { persist: false },
     mutationFn: async (input: CompleteOnboardingInput) => {
       const selectedCountry = COUNTRIES.find(
         (country) => country.value === input.country,
@@ -56,11 +59,7 @@ export const useCompleteOnboarding = (
       await updateUser(updatedUser);
 
       options.onCompleted?.();
-
-      showSuccess(
-        "Your onboarding information has been saved.",
-        "Onboarding Complete",
-      );
+
     },
 
     onError: (error: unknown) => {
