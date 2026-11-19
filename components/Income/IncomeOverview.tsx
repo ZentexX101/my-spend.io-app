@@ -29,7 +29,7 @@ export default function IncomeOverview({
       foreground: "text-incomeTotalText",
     },
     {
-      label: "Avrg. Monthly Income",
+      label: "Avg. Daily Income",
       value: data.averageMonthlyAmount,
       background: "bg-incomeAverageBackground",
       foreground: "text-incomeAverageText",

@@ -62,7 +62,7 @@ export default function AddTransactionModal() {
   const { initialType } = useLocalSearchParams<{ initialType?: string }>();
 
   const { showAlert } = useAlertDialog();
-  const { addIncome } = useIncomePreview();
+  const { addIncome, pending: incomeSaving } = useIncomePreview();
   const { addExpense } = useExpensePreview();
   const { addProduct } = useProductPreview();
   const { addSubscription } = useSubscriptionPreview();
@@ -447,16 +447,19 @@ export default function AddTransactionModal() {
     setIsReviewOpen(false);
   };
 
-  const handleIncomeSubmit = () => {
+  const incomeSubmitPending = useRef(false);
+  const handleIncomeSubmit = async () => {
+    if(incomeSubmitPending.current)return;
     if (submittedIncomeId.current) {
       openIncomes();
       return;
     }
 
     try {
-      submittedIncomeId.current = addIncome(incomeDraft);
+      incomeSubmitPending.current=true;
+      submittedIncomeId.current = await addIncome(incomeDraft);
     } catch (error) {
-      setIsReviewOpen(false);
+      incomeSubmitPending.current=false;
       showAlert({
         type: "error",
         title: "Unable to save Income",
@@ -468,6 +471,7 @@ export default function AddTransactionModal() {
       return;
     }
 
+    incomeSubmitPending.current=false;
     showAlert({
       type: "success",
       presentation: "animated-success",
@@ -720,6 +724,7 @@ export default function AddTransactionModal() {
             />
           ) : (
             <IncomeReview
+              submitting={incomeSaving}
               draft={incomeDraft}
               onBack={returnToForm}
               onSubmit={handleIncomeSubmit}

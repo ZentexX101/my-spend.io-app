@@ -11,6 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 interface IncomeReviewProps {
   draft: IncomeDraft;
+  submitting?: boolean;
   currencySymbol?: string;
   onBack: () => void;
   onSubmit: () => void;
@@ -19,6 +20,7 @@ interface IncomeReviewProps {
 
 export default function IncomeReview({
   draft,
+  submitting = false,
   currencySymbol = "$",
   onBack,
   onSubmit,
@@ -57,7 +59,7 @@ export default function IncomeReview({
         />
       </ScrollView>
       <View className="bg-white px-5 pb-3 pt-3">
-        <CommonButton buttonText="Submit" onPressFunc={onSubmit} />
+        <CommonButton buttonText="Submit" condition={submitting} showLoadingIndicator onPressFunc={onSubmit} />
       </View>
       {/* Clearance prevents the raised centre button overlapping Submit. */}
       <View className="bg-white pt-9">

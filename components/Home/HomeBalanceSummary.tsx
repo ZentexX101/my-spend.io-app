@@ -8,6 +8,7 @@ interface SummaryCardProps {
   label: string;
   amount: string;
   variant: SummaryVariant;
+  loading?: boolean;
 }
 
 const SummaryChart = ({ variant }: { variant: SummaryVariant }) => {
@@ -34,7 +35,7 @@ const SummaryChart = ({ variant }: { variant: SummaryVariant }) => {
   );
 };
 
-const SummaryCard = ({ label, amount, variant }: SummaryCardProps) => {
+const SummaryCard = ({ label, amount, variant, loading }: SummaryCardProps) => {
   const amountColor =
     variant === "income" ? "text-primaryGreen" : "text-[#E61C1C]";
 
@@ -61,14 +62,16 @@ const SummaryCard = ({ label, amount, variant }: SummaryCardProps) => {
 
 interface HomeBalanceSummaryProps {
   income: string;
+  incomeLoading?: boolean;
+  expenseLoading?: boolean;
   expense: string;
 }
 
-const HomeBalanceSummary = ({ income, expense }: HomeBalanceSummaryProps) => {
+const HomeBalanceSummary = ({ income, expense, incomeLoading, expenseLoading }: HomeBalanceSummaryProps) => {
   return (
     <View className="flex-row gap-3">
-      <SummaryCard label="Income" amount={income} variant="income" />
-      <SummaryCard label="Expense" amount={expense} variant="expense" />
+      <SummaryCard loading={incomeLoading} label="Income" amount={income} variant="income" />
+      <SummaryCard loading={expenseLoading} label="Expense" amount={expense} variant="expense" />
     </View>
   );
 };

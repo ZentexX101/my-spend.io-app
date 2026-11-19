@@ -1,3 +1,5 @@
+import { useAlertDialog } from "@/hooks/useAlertDialog";
+import { getErrorMessage } from "@/utils/errrorHandler";
 // Edits an existing Income in a responsive sheet; saving is memory-only for now.
 import CommonButton from "@/components/CommonButton";
 import IncomeIconButton from "@/components/Income/IncomeIconButton";
@@ -28,6 +30,8 @@ export default function EditIncomeSheet({
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const { containerRef, overlap, measureOverlap } = useKeyboardOverlap();
+  const { showError }=useAlertDialog();
+  const [saving,setSaving]=useState(false);
   const { updateIncome } = useIncomePreview();
   const [availableHeight, setAvailableHeight] = useState(0);
   const [draft, setDraft] = useState(() => incomeEntryToDraft(entry));
@@ -51,7 +55,7 @@ export default function EditIncomeSheet({
       setErrors((current) => ({ ...current, [field]: undefined }));
     }
   };
-  const save = () => {
+  const save = async () => {
     if (savedRef.current) return;
     const nextErrors = validateIncomeDraft(draft);
     setErrors(nextErrors);
@@ -60,8 +64,8 @@ export default function EditIncomeSheet({
       return;
     }
     savedRef.current = true;
-    updateIncome(entry.id, draft);
-    close();
+    setSaving(true);
+    try { await updateIncome(entry.id, draft); close(); } catch(error) { savedRef.current=false;showError(getErrorMessage(error)); } finally { setSaving(false); }
   };
   return (
     <View
@@ -116,6 +120,8 @@ export default function EditIncomeSheet({
           >
             <CommonButton
               size="compact"
+              condition={saving}
+              showLoadingIndicator
               buttonText="Save Changes"
               onPressFunc={save}
             />

@@ -1,3 +1,5 @@
+import DataRegion from "@/components/ui/DataRegion";
+import { getErrorMessage } from "@/utils/errrorHandler";
 // Shared history shell: search, filters and row actions; feature adapters own the data.
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import IncomeFilterPanel from "@/components/Income/IncomeFilterPanel";
@@ -66,7 +68,8 @@ interface TransactionHistoryProps<T extends { id: string }> {
   onAdd: () => void;
   onEdit: (id: string) => void;
   onDetails: (id: string) => void;
-  onDelete?: (id: string) => void;
+  onDelete?: (id: string) => void | Promise<void>;
+  remote?: { loading:boolean; error:unknown; retry:()=>void; more?:()=>void; fetchingMore?:boolean; onChange:(filters:IncomeLogFilters,search:string)=>void };
   onManageAlert?: (id: string) => void;
   canManageAlert?: (entry: T) => boolean;
   onSchedule?: (id: string) => void;
@@ -96,6 +99,7 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
   emptyState,
   pageTitle,
   logTitle,
+  remote,
 }: TransactionHistoryProps<T>) {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
@@ -120,6 +124,8 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
     ...initialFilters,
   }));
 
+  const onRemoteChange=remote?.onChange;
+  useEffect(()=>{if(!onRemoteChange)return;const timer=setTimeout(()=>onRemoteChange(filters,search),200);return()=>clearTimeout(timer);},[filters,search,onRemoteChange]);
   // Reserve the tab bar and floating logo's overhang.
   const filterBottomClearance = bottom + TAB_BAR_HEIGHT + 24;
   const filterPosition = useIncomeFilterPosition<T, TransactionLogSection<T>>(
@@ -197,7 +203,7 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
         showCancel: true,
         cancelText: "Cancel",
         confirmText: "Delete",
-        onConfirm: () => onDelete(id),
+        onConfirm: () => { void Promise.resolve().then(()=>onDelete(id)).catch(error=>showAlert({type:"error",title:"Unable to delete",message:getErrorMessage(error)})); },
       });
     }
   };
@@ -207,7 +213,7 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
   };
 
   const sections = useMemo<TransactionLogSection<T>[]>(() => {
-    const results = filterEntries(entries, filters, search);
+    const results = remote ? entries : filterEntries(entries, filters, search);
 
     if (groupEntries) return groupEntries(results);
     // Other features retain one result section, without month headings.
@@ -215,7 +221,7 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
     return results.length > 0
       ? [{ key: "transaction-log", data: results }]
       : [];
-  }, [entries, search, filters, filterEntries, groupEntries]);
+  }, [entries, search, filters, filterEntries, groupEntries, remote]);
 
   const hasSearchOrFilters = Boolean(
     search.trim() ||
@@ -248,6 +254,8 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
       <SectionList<T, TransactionLogSection<T>>
         ref={listRef}
         sections={sections}
+        onEndReached={remote?.more}
+        onEndReachedThreshold={0.3}
         keyExtractor={(item) => item.id}
         onLayout={filterPosition.onListLayout}
         onContentSizeChange={filterPosition.onContentSizeChange}
@@ -265,12 +273,13 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
           paddingBottom: bottom + TAB_BAR_HEIGHT + 32,
         }}
         ListFooterComponent={
-          <View style={{ height: filterPosition.extraBottomSpace }} />
+          <View>{remote?.fetchingMore && <DataRegion loading retry={()=>{}} />}<View style={{ height: filterPosition.extraBottomSpace }} /></View>
         }
         ListHeaderComponent={
           <View className="gap-5 pb-3">
             {typeof overview === "function" ? overview(openRowMenu) : overview}
 
+            {remote && <DataRegion loading={remote.loading} error={remote.error} retry={remote.retry} />}
             <View>
               <Text className="mb-2 font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
                 {logTitle ?? `${entity} Log`}
@@ -336,7 +345,7 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
             ? ({ section }) => renderGroupHeader(section)
             : undefined
         }
-        ListEmptyComponent={
+        ListEmptyComponent={remote?.loading || remote?.error ? null :
           !hasSearchOrFilters && emptyState ? (
             emptyState
           ) : (

@@ -1,3 +1,5 @@
+import { useHomeStats } from "@/hooks/useHomeStats";
+import { formatIncomeAmount } from "@/utils/income";
 import HomePlanningSummary from "@/components/Home/HomePlanningSummary";
 // Composes Home sections and opens implemented feature routes.
 import { useFocusEffect, useRouter } from "expo-router";
@@ -25,6 +27,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 const TAB_BAR_OVERLAY_HEIGHT = 72;
 
 const HomeDashboard = () => {
+  const homeStats=useHomeStats();
   const { user } = useAuth();
   const { showInfo } = useAlertDialog();
   const { bottom } = useSafeAreaInsets();
@@ -124,7 +127,8 @@ const HomeDashboard = () => {
 
         <View className="-mt-9 px-4">
           <HomeBalanceSummary
-            income={HOME_PREVIEW.income}
+            incomeLoading={homeStats.isPending}
+            income={homeStats.data ? formatIncomeAmount(homeStats.data.totalIncome) : "Unavailable"}
             expense={HOME_PREVIEW.expense}
           />
         </View>
