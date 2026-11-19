@@ -2,6 +2,15 @@ import api from "@/utils/api";
 import { getErrorMessage } from "@/utils/errrorHandler";
 import { parseGoogleSession } from "@/utils/googleSession";
 
+// Revoke the server refresh session before native credentials are removed.
+export async function revokeSession(): Promise<void> {
+  const response = await api.post("/auth/refresh-token-remove", {});
+  if (response.data?.success !== true) {
+    throw new Error(response.data?.message || "Unable to log out. Please try again.");
+  }
+  // data:null is the documented successful response, not a missing login payload.
+}
+
 //Register user
 export const register = async (userData: any) => {
   try {

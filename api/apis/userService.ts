@@ -6,6 +6,7 @@ import api from "../../utils/api";
 export const getUserProfile = async (): Promise<User> => {
   try {
     const response = await api.get<{ data: User }>("/user/profile");
+    if (!response.data.data?.userId) throw new Error("Invalid profile response.");
     return response.data.data;
   } catch (error) {
     console.error(

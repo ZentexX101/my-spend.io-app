@@ -1,5 +1,6 @@
 import type { GoogleSession } from "@/utils/googleSession";
-import { googleLogin } from "@/api/apis/authService";
+import { clearAccountQueryCache } from "@/providers/QueryProvider";
+import { googleLogin, revokeSession } from "@/api/apis/authService";
 import { getUserProfile } from "@/api/apis/userService";
 import api from "@/utils/api";
 import { getErrorMessage } from "@/utils/errrorHandler";
@@ -82,6 +83,9 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
   const [user, setUser] = useState<User | null>(null);
   const [userToken, setUserToken] = useState<string | null>(null);
   const googleSignInPending = useRef(false);
+  const sessionVersion = useRef(0);
+  const logoutOperation = useRef<Promise<void> | null>(null);
+  const revokeCompleted = useRef(false);
 
   //configure google sighn in on mount
   useEffect(() => {
@@ -101,8 +105,14 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       jwt: string | null,
       refreshToken?: string | null,
     ) => {
+      sessionVersion.current += 1;
       try {
         if (nextUser && jwt) {
+          // A fresh login cannot inherit another account's persisted server cache.
+          if (refreshToken !== undefined) {
+            await clearAccountQueryCache();
+            revokeCompleted.current = false;
+          }
           await Promise.all([
             SecureStore.setItemAsync(STORAGE_KEYS.token, jwt),
             AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(nextUser)),
@@ -119,6 +129,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
           setUserToken(jwt);
           setIsAuthenticated(true);
         } else {
+          await clearAccountQueryCache();
           await Promise.all([
             SecureStore.deleteItemAsync(STORAGE_KEYS.token),
             AsyncStorage.removeItem(STORAGE_KEYS.user),
@@ -150,8 +161,10 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
   // this function check whether the user login or not and call sesstion to update the state
 
   const checkAuthState = useCallback(async () => {
+    const version = sessionVersion.current;
     try {
       const token = await SecureStore.getItemAsync(STORAGE_KEYS.token);
+      if (version !== sessionVersion.current) return;
 
       //if token is not found logout the user
       if (!token) {
@@ -160,6 +173,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       }
       try {
         const freshUser = await getUserProfile();
+        if (version !== sessionVersion.current) return;
         if (freshUser) {
           const latestToken = await SecureStore.getItemAsync(
             STORAGE_KEYS.token,
@@ -170,6 +184,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
           await setSession(null, null);
         }
       } catch (fetchError: any) {
+        if (version !== sessionVersion.current) return;
         const status = fetchError?.response?.status;
         const responseDataStr = JSON.stringify(
           fetchError?.response?.data || {},
@@ -185,6 +200,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
         //internet issue (user is offline)
         else if (!fetchError.response) {
           const cachedUserStr = await AsyncStorage.getItem(STORAGE_KEYS.user);
+          if (version !== sessionVersion.current) return;
           if (cachedUserStr) {
             const cachedUser = JSON.parse(cachedUserStr);
             setUser(cachedUser);
@@ -317,13 +333,21 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
   }, [setSession]);
 
   //signout
-  const signOut = useCallback(async (): Promise<void> => {
-    try {
-      await Promise.all([GoogleSignin.signOut(), setSession(null, null)]);
-    } catch (error) {
-      console.error("Error signing out:", error);
+  const signOut = useCallback((): Promise<void> => {
+    if (logoutOperation.current) return logoutOperation.current;
+    sessionVersion.current += 1; // Invalidate a late startup profile response immediately.
+    const operation = (async () => {
+      if (!revokeCompleted.current) {
+        await revokeSession();
+        revokeCompleted.current = true;
+      }
+      // If cleanup fails, retry only cleanup: the server revoke already succeeded.
+      await GoogleSignin.signOut();
       await setSession(null, null);
-    }
+    })();
+    logoutOperation.current = operation;
+    void operation.finally(() => { logoutOperation.current = null; }).catch(() => {});
+    return operation;
   }, [setSession]);
 
   // Update user in both React state and AsyncStorage cache

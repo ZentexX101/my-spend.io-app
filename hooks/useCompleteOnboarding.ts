@@ -59,7 +59,7 @@ export const useCompleteOnboarding = (
       await updateUser(updatedUser);
 
       options.onCompleted?.();
-
+
     },
 
     onError: (error: unknown) => {
