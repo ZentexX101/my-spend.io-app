@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
-import FeaturePage, { LocalNotice } from "@/components/ui/FeaturePage";
+import FeaturePage from "@/components/ui/FeaturePage";
 import ScalePressable from "@/components/ui/ScalePressable";
 import CommonButton from "@/components/CommonButton";
 import IncomeIconButton from "@/components/Income/IncomeIconButton";
@@ -18,12 +18,13 @@ import ExpenseCategoryIcon from "@/components/Transactions/ExpenseCategoryIcon";
 import ProductCategoryIcon from "@/components/Transactions/ProductCategoryIcon";
 import SubscriptionCategoryIcon from "@/components/Transactions/SubscriptionCategoryIcon";
 import { PaymentMethodIcon } from "@/components/Transactions/PaymentMethodPicker";
+import { getErrorMessage } from "@/utils/errrorHandler";
 import EditIcon from "@/assets/icons/income/income-edit-field.svg";
 
 export default function CatalogScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ type?: string }>();
-  const { custom, save, remove } = useCatalog();
+  const { custom, save, remove, loading, error: loadError, refetch } = useCatalog();
   const { showInfo, showError, showAlert } = useAlertDialog();
   const [type, setType] = useState<CatalogType>("Income");
   const [all, setAll] = useState(false);
@@ -42,9 +43,9 @@ export default function CatalogScreen() {
       "This default or previously selected choice is preserved for now. Editing/deletion rules will be connected with the API.",
       "Category action pending",
     );
-  const update = (id: string) => {
+  const update = async (id: string) => {
     try {
-      save(type, name, id);
+      await save(type, name, id);
       setEdit(null);
     } catch (error) {
       showError((error as Error).message);
@@ -52,7 +53,7 @@ export default function CatalogScreen() {
   };
   return (
     <FeaturePage title="Categories">
-      <LocalNotice />
+
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -92,10 +93,10 @@ export default function CatalogScreen() {
           }
         />
       </View>
-      {(all ? rows : rows.slice(0, 5)).map((row) => (
+      {loadError ? <CommonButton variant="secondary" buttonText="Unable to load categories. Retry" onPressFunc={refetch} /> : loading ? <View accessibilityLabel="Loading categories" accessibilityRole="progressbar" className="gap-3">{[0,1,2,3,4].map(key => <View key={key} className="h-11 rounded bg-inputField" />)}</View> : (all ? rows : rows.slice(0, 5)).map((row) => (
         <View key={row.id} className="gap-2">
           <View className="min-h-11 flex-row items-center gap-2">
-            <CatalogIcon type={type} id={row.id} name={row.name} />
+            <CatalogIcon type={type} id={row.id} name={row.name} color={custom.find(item => item.id === row.id)?.color} />
             {edit === row.id ? (
               <TextInput
                 accessibilityLabel="Category name"
@@ -169,17 +170,13 @@ export default function CatalogScreen() {
                       return pending();
                     showAlert({
                       title: "Delete category?",
-                      message: `Delete ${row.name} from the local catalog?`,
+                      message: `Delete ${row.name} from your categories?`,
                       type: "warning",
                       presentation: "destructive-confirm",
                       showCancel: true,
                       confirmText: "Delete",
                       onConfirm: () => {
-                        try {
-                          remove(row.id);
-                        } catch (error) {
-                          showError((error as Error).message);
-                        }
+                        void remove(row.id).catch(error => showError(getErrorMessage(error)));
                       },
                     });
                   }}
@@ -209,11 +206,14 @@ function CatalogIcon({
   type,
   id,
   name,
+  color,
 }: {
   type: CatalogType;
   id: string;
   name: string;
+  color?: string;
 }) {
+  if (!CATALOG_DEFAULTS[type].some(row => row.id === id)) return <View className="h-8 w-8 items-center justify-center rounded-full" style={{ backgroundColor: color || "#E6F5ED" }}><Text className="text-xs text-primaryBlack">{name.charAt(0).toUpperCase()}</Text></View>;
   if (type === "Income")
     return (
       <IncomeSourceIcon

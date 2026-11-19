@@ -50,6 +50,7 @@ export type PaymentMethodIconKey =
   | "cryptocurrency";
 
 export interface PaymentMethodOption {
+  color?: string;
   id: string;
   name: string;
   iconKey?: PaymentMethodIconKey;

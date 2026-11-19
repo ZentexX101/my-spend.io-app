@@ -46,6 +46,7 @@ export interface SubscriptionCategoryOption {
   name: string;
   iconKey?: SubscriptionCategoryIconKey;
   imageUrl?: string;
+  color?: string;
 }
 
 export interface SubscriptionAlertSetup {

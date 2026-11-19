@@ -44,7 +44,7 @@ export default function ExpenseCategoryIcon({
   return (
     <View
       className="items-center justify-center overflow-hidden rounded-full"
-      style={{ width: size, height: size }}
+      style={{ width: size, height: size, backgroundColor: !Icon ? category.color : undefined }}
     >
       {category.imageUrl ? (
         <Image

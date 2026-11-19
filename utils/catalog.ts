@@ -13,6 +13,7 @@ export type CustomCatalogItem = {
   type: CatalogType;
   name: string;
   locked: boolean;
+  color?: string;
 };
 export const CATALOG_LABELS: Record<CatalogType, string> = {
   Income: "Income Source",

@@ -19,6 +19,7 @@ export interface ExpenseCategoryOption {
   name: string;
   iconKey?: ExpenseCategoryIconKey;
   imageUrl?: string;
+  color?: string;
 }
 export interface ExpenseEventOption {
   id: string;

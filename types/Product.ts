@@ -44,6 +44,7 @@ export interface ProductCategoryOption {
   name: string;
   iconKey?: ProductCategoryIconKey;
   imageUrl?: string;
+  color?: string;
 }
 // Session-only document metadata; no file has been uploaded to a server.
 export interface ProductLocalDocument {

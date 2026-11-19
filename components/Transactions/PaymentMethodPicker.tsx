@@ -37,7 +37,7 @@ export function PaymentMethodIcon({ method }: PaymentMethodIconProps) {
   const Icon = method.iconKey ? LOCAL_ICONS[method.iconKey] : undefined;
 
   return (
-    <View className="h-5 w-5 items-center justify-center">
+    <View className="h-5 w-5 items-center justify-center rounded-full" style={{ backgroundColor: !Icon ? method.color : undefined }}>
       {method.imageUrl ? (
         <Image
           source={{ uri: method.imageUrl }}

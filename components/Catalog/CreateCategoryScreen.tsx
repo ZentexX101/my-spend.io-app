@@ -11,7 +11,7 @@ import {
   type LayoutRectangle,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import FeaturePage, { LocalNotice } from "@/components/ui/FeaturePage";
+import FeaturePage from "@/components/ui/FeaturePage";
 import CommonButton from "@/components/CommonButton";
 import ScalePressable from "@/components/ui/ScalePressable";
 import {
@@ -25,7 +25,7 @@ import { useLayoutSettledCallback } from "@/hooks/useLayoutSettledCallback";
 export default function CreateCategoryScreen() {
   const params = useLocalSearchParams<{ type?: string }>();
   const router = useRouter();
-  const { save } = useCatalog();
+  const { save, pending } = useCatalog();
   const [type, setType] = useState<CatalogType>(
     CATALOG_TYPES.find((value) => value === params.type) ?? "Income",
   );
@@ -56,20 +56,23 @@ export default function CreateCategoryScreen() {
       action={
         <CommonButton
           buttonText="Save"
-          onPressFunc={() => {
+          condition={pending}
+          showLoadingIndicator
+          onPressFunc={async () => {
             if (saving.current) return;
+            saving.current = true;
             try {
-              save(type, name);
-              saving.current = true;
+              await save(type, name);
               router.dismissTo({ pathname: "/categories", params: { type } });
             } catch (failure) {
+              saving.current = false;
               setError((failure as Error).message);
             }
           }}
         />
       }
     >
-      <LocalNotice />
+
       <Text className="font-PlusJakartaSans-medium-500 text-sm text-primaryBlack">
         Name
       </Text>
