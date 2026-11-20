@@ -5,7 +5,11 @@ import { useAuth } from "@/providers/AuthContexProvider";
 import { useAppActive } from "@/hooks/useAppActive";
 import ScalePressable from "@/components/ui/ScalePressable";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { enqueueReportMount } from "@/utils/reportMountQueue";
+import ReportSummarySkeleton, {
+  isReportSummary,
+} from "./ReportSummarySkeleton";
 import { Text, View } from "react-native";
 import ReportRangeField from "./ReportRangeField";
 import type { ReportRange } from "@/utils/reports";
@@ -15,8 +19,7 @@ export default function RemoteReport<T>({
   parse,
   active,
   children,
-  height = 100,
-  onUnavailable,
+  height = 280,
   filter,
 }: {
   path: string;
@@ -25,7 +28,6 @@ export default function RemoteReport<T>({
   active: boolean;
   children: (data: T) => ReactNode;
   height?: number;
-  onUnavailable?: () => void;
   filter?: {
     title: string;
     value: ReportRange;
@@ -43,13 +45,24 @@ export default function RemoteReport<T>({
     staleTime: 60000,
     retry: 1,
   });
-  // Income's retained route cover must expose a real Retry state when its first chart request fails.
+  const summary = isReportSummary(path);
+  const identity = JSON.stringify([user?.userId, path, params]);
+  const [mountedIdentity, setMountedIdentity] = useState<string | null>(null);
+  const renderContent = summary || mountedIdentity === identity;
   useEffect(() => {
-    if (active && query.isError) onUnavailable?.();
-  }, [active, query.isError, onUnavailable]);
+    if (
+      summary ||
+      !active ||
+      !foreground ||
+      query.data === undefined ||
+      mountedIdentity === identity
+    )
+      return;
+    return enqueueReportMount(() => setMountedIdentity(identity));
+  }, [summary, active, foreground, query.data, identity, mountedIdentity]);
   return (
-    <View>
-      {query.data === undefined && filter && (
+    <View style={!summary ? { minHeight: height } : undefined}>
+      {(query.data === undefined || !renderContent) && filter && (
         <View className="flex-row items-center gap-2 py-2">
           <Text className="min-w-0 flex-1 font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
             {filter.title}
@@ -75,8 +88,10 @@ export default function RemoteReport<T>({
           </Text>
         </ScalePressable>
       )}
-      {query.data !== undefined ? (
+      {query.data !== undefined && renderContent ? (
         children(query.data)
+      ) : summary ? (
+        <ReportSummarySkeleton path={path} />
       ) : !query.isError ? (
         <View
           accessibilityLabel="Loading report section"

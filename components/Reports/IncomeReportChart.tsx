@@ -545,9 +545,13 @@ export default function IncomeReportChart({
   const signature = JSON.stringify(
     points.map((point) => [point.dateLabel, point.value, point.breakdown]),
   );
+  const canvasIdentity = `${range}:${signature}:${width}:${fontScale}`;
+  const [readyCanvas, setReadyCanvas] = useState<string | null>(null);
+  const canvasReady = readyCanvas === canvasIdentity;
 
   return (
     <View
+      style={{ minHeight: PLOT_HEIGHT + 88 }}
       onLayout={(event) => {
         const next = event.nativeEvent.layout.width;
 
@@ -558,8 +562,11 @@ export default function IncomeReportChart({
     >
       {width > 80 ? (
         <ChartCanvas
-          entryReady={entryReady}
-          onReady={onReady}
+          entryReady={entryReady && canvasReady}
+          onReady={() => {
+            setReadyCanvas(canvasIdentity);
+            onReady?.();
+          }}
           key={`${range}:${signature}`}
           points={points}
           hasData={hasData}
@@ -571,6 +578,18 @@ export default function IncomeReportChart({
         />
       ) : (
         <View style={{ height: PLOT_HEIGHT + 88 }} />
+      )}
+      {!canvasReady && (
+        <View
+          pointerEvents="none"
+          accessibilityRole="progressbar"
+          accessibilityLabel="Preparing Income chart"
+          className="absolute inset-0 gap-8 bg-white px-4 py-8"
+        >
+          {[0, 1, 2, 3, 4].map((index) => (
+            <View key={index} className="h-1 rounded bg-inputField" />
+          ))}
+        </View>
       )}
     </View>
   );

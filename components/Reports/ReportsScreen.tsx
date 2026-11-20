@@ -7,14 +7,12 @@ import ProductReportPage from "@/components/Reports/ProductReportPage";
 import SubscriptionReportPage from "@/components/Reports/SubscriptionReportPage";
 import ReportSkeleton from "@/components/Reports/ReportSkeleton";
 import ReportTabs, { REPORT_TABS } from "@/components/Reports/ReportTabs";
-import { loadIncomeReportModule as loadIncomeReport } from "@/utils/reportModules";
+import IncomeReportPage from "./IncomeReportPage";
 import { useIsFocused, type ParamListBase } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -36,15 +34,6 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const IncomeReportPage = lazy(loadIncomeReport);
-
-function preloadReport(index: number) {
-  // Income retains its accepted lazy path; the other local pages import directly
-  // and already supply their own layout skeletons.
-  if (REPORT_TABS[index]?.value === "income")
-    void loadIncomeReport().catch(() => {});
-}
-
 function getReportIndex(value: string | string[] | undefined): number {
   const name = Array.isArray(value) ? value[0] : value;
   const index = REPORT_TABS.findIndex((tab) => tab.value === name);
@@ -63,14 +52,11 @@ export default function ReportsScreen() {
 
   const initialIndex = getReportIndex(params.tab);
   const [selectedIndex, setSelectedIndex] = useState(initialIndex);
-  // Expense can render its shell using the known safe viewport immediately;
+  // Every report shell uses the known safe viewport immediately;
   // the existing onLayout path still corrects real width/orientation changes.
   const [width, setWidth] = useState(() =>
-    REPORT_TABS[initialIndex]?.value === "expense"
-      ? Math.max(1, windowWidth - left - right)
-      : 0,
+    Math.max(1, windowWidth - left - right),
   );
-  const [prepared, setPrepared] = useState(false);
   const [mountedPages, setMountedPages] = useState<number[]>([initialIndex]);
   const mountedRef = useRef(new Set([initialIndex]));
 
@@ -108,13 +94,6 @@ export default function ReportsScreen() {
     };
   }, [navigation]);
 
-  // Each initial report mounts during navigation under its retained skeleton.
-  const incomeEntry = initialIndex === 0;
-  const prepareEntry = useCallback(() => {
-    if (!navigation.isFocused()) return;
-    setPrepared(true);
-  }, [navigation]);
-
   const preparePage = useCallback((index: number) => {
     if (
       index < 0 ||
@@ -123,36 +102,8 @@ export default function ReportsScreen() {
     )
       return;
     mountedRef.current.add(index);
-    preloadReport(index);
     setMountedPages((current) => [...current, index]);
   }, []);
-
-  // Load the initial module during the native transition, rather than after it.
-  useEffect(() => {
-    preloadReport(initialIndex);
-  }, [initialIndex]);
-
-  // Warm only adjacent pages when the current entry is usable. No frame chain
-  // or low-priority transition blocks a requested page; visited pages stay mounted.
-  useEffect(() => {
-    // Expense now reveals its shell before its charts. Do not automatically
-    // mount heavy neighbors while it is selected; explicit taps/swipes still prepare them.
-    if (
-      !prepared ||
-      !isFocused ||
-      REPORT_TABS[selectedIndex]?.value === "expense"
-    )
-      return;
-    const next = [selectedIndex + 1, selectedIndex - 1].find(
-      (index) =>
-        index >= 0 &&
-        index < REPORT_TABS.length &&
-        !mountedPages.includes(index),
-    );
-    if (next === undefined) return;
-    const idle = requestIdleCallback(() => preparePage(next));
-    return () => cancelIdleCallback(idle);
-  }, [prepared, isFocused, selectedIndex, mountedPages, preparePage]);
 
   useLayoutEffect(() => {
     if (width <= 0) return;
@@ -207,7 +158,7 @@ export default function ReportsScreen() {
   };
 
   const selectTab = (index: number) => {
-    if (!prepared || width <= 0) return;
+    if (width <= 0) return;
 
     preparePage(index);
 
@@ -253,7 +204,6 @@ export default function ReportsScreen() {
         progress={progress}
         onSelect={selectTab}
         viewportWidth={entryWidth}
-        disabled={!prepared}
       />
 
       <View
@@ -272,7 +222,7 @@ export default function ReportsScreen() {
             <Animated.ScrollView
               ref={pagerRef}
               horizontal
-              scrollEnabled={prepared}
+              scrollEnabled
               pagingEnabled
               nestedScrollEnabled
               directionalLockEnabled
@@ -306,64 +256,18 @@ export default function ReportsScreen() {
                     {!mountedPages.includes(index) ? (
                       <ReportSkeleton active={active && presentationActive} />
                     ) : tab.value === "income" ? (
-                      <View className="flex-1">
-                        <View
-                          className="flex-1"
-                          style={{ opacity: incomeEntry && !prepared ? 0 : 1 }}
-                          pointerEvents={
-                            incomeEntry && !prepared ? "none" : "auto"
-                          }
-                          accessibilityElementsHidden={incomeEntry && !prepared}
-                          importantForAccessibility={
-                            incomeEntry && !prepared
-                              ? "no-hide-descendants"
-                              : "auto"
-                          }
-                        >
-                          <Suspense
-                            fallback={
-                              incomeEntry && !prepared ? null : (
-                                <ReportSkeleton
-                                  active={active && presentationActive}
-                                />
-                              )
-                            }
-                          >
-                            <IncomeReportPage
-                              active={active && presentationActive}
-                              entryReady={!incomeEntry || prepared}
-                              onReady={incomeEntry ? prepareEntry : undefined}
-                            />
-                          </Suspense>
-                        </View>
-                        {incomeEntry && !prepared && (
-                          <View className="absolute inset-0 bg-white">
-                            <ReportSkeleton
-                              active={active && presentationActive}
-                            />
-                          </View>
-                        )}
-                      </View>
+                      <IncomeReportPage active={active && presentationActive} />
                     ) : tab.value === "expense" ? (
                       <ExpenseReportPage
                         active={active && presentationActive}
-                        onReady={
-                          index === initialIndex ? prepareEntry : undefined
-                        }
                       />
                     ) : tab.value === "product" ? (
                       <ProductReportPage
                         active={active && presentationActive}
-                        onReady={
-                          index === initialIndex ? prepareEntry : undefined
-                        }
                       />
                     ) : (
                       <SubscriptionReportPage
                         active={active && presentationActive}
-                        onReady={
-                          index === initialIndex ? prepareEntry : undefined
-                        }
                       />
                     )}
                   </View>

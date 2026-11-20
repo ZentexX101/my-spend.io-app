@@ -11,22 +11,13 @@ import TransactionMetricCards from "@/components/Transactions/TransactionMetricC
 
 import { toDateOnly } from "@/utils/date";
 import type { ReportRange } from "@/utils/reports";
-import { useLayoutEffect, useState } from "react";
+import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 
 import ReportCountBreakdown from "./ReportCountBreakdown";
 import ProductReportList from "./ProductReportList";
-export default function ProductReportPage({
-  active,
-  onReady,
-}: {
-  active: boolean;
-  onReady?: () => void;
-}) {
+export default function ProductReportPage({ active }: { active: boolean }) {
   const [range, setRange] = useState<ReportRange>("7");
-  useLayoutEffect(() => {
-    onReady?.();
-  }, [onReady]);
   return (
     <ScrollView
       className="flex-1"

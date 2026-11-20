@@ -8,28 +8,19 @@ import {
 import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
 import { useReportMoney } from "@/hooks/useReportMoney";
 import type { ReportRange, ChartReportRange } from "@/utils/reports";
-import { useLayoutEffect, useState } from "react";
+import { useState } from "react";
 import { ScrollView, View } from "react-native";
 
 import ExpenseCategoryReport from "./ExpenseCategoryReport";
 import ExpenseReportRankings from "./ExpenseReportRankings";
 import ExpenseComparisonChart from "./ExpenseComparisonChart";
-export default function ExpenseReportPage({
-  active,
-  onReady,
-}: {
-  active: boolean;
-  onReady?: () => void;
-}) {
+export default function ExpenseReportPage({ active }: { active: boolean }) {
   const formatIncomeAmount = useReportMoney();
 
   const [categoryRange, setCategoryRange] = useState<ReportRange>("lifetime"),
     [topRange, setTopRange] = useState<ReportRange>("7"),
     [eventRange, setEventRange] = useState<ReportRange>("7"),
     [chartRange, setChartRange] = useState<ChartReportRange>("7");
-  useLayoutEffect(() => {
-    onReady?.();
-  }, [onReady]);
   return (
     <ScrollView
       className="flex-1"
@@ -99,7 +90,7 @@ export default function ExpenseReportPage({
         params={{ days: categoryRange }}
         parse={(v) => groups(v, true)}
         active={active}
-        height={340}
+        height={540}
       >
         {(rows) => (
           <ExpenseCategoryReport

@@ -21,15 +21,7 @@ import { type ChartReportRange, type ReportRange } from "@/utils/reports";
 import { useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 
-export default function IncomeReportPage({
-  active,
-  entryReady = true,
-  onReady,
-}: {
-  active: boolean;
-  entryReady?: boolean;
-  onReady?: () => void;
-}) {
+export default function IncomeReportPage({ active }: { active: boolean }) {
   const formatIncomeAmount = useReportMoney();
   const [allOpen, setAllOpen] = useState(false);
 
@@ -129,7 +121,6 @@ export default function IncomeReportPage({
         </View>
 
         <RemoteReport
-          onUnavailable={onReady}
           path="/meta-for-income/income-trend"
           params={{ range: chartRange }}
           parse={parseTrend}
@@ -138,8 +129,6 @@ export default function IncomeReportPage({
         >
           {(points) => (
             <IncomeReportChart
-              entryReady={entryReady}
-              onReady={onReady}
               points={points}
               hasData={points.some((p) => p.value > 0)}
               range={chartRange}

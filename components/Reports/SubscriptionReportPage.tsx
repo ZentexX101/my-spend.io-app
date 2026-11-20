@@ -8,25 +8,20 @@ import {
 import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
 import { useReportMoney } from "@/hooks/useReportMoney";
 import type { ReportRange } from "@/utils/reports";
-import { useLayoutEffect, useState } from "react";
+import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 
 import ReportCountBreakdown from "./ReportCountBreakdown";
 import SubscriptionReportList from "./SubscriptionReportList";
 export default function SubscriptionReportPage({
   active,
-  onReady,
 }: {
   active: boolean;
-  onReady?: () => void;
 }) {
   const formatIncomeAmount = useReportMoney();
 
   const [range, setRange] = useState<ReportRange>("7"),
     [expensive, setExpensive] = useState<ReportRange>("7");
-  useLayoutEffect(() => {
-    onReady?.();
-  }, [onReady]);
   return (
     <ScrollView
       className="flex-1"
