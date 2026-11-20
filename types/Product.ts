@@ -46,7 +46,7 @@ export interface ProductCategoryOption {
   imageUrl?: string;
   color?: string;
 }
-// Session-only document metadata; no file has been uploaded to a server.
+// Remote originals are read-only; only newly picked local files enter multipart uploads.
 export interface ProductLocalDocument {
   uri: string;
   name: string;
@@ -54,6 +54,7 @@ export interface ProductLocalDocument {
   fileSize?: number;
   width: number;
   height: number;
+  remote?: boolean;
 }
 
 export type ProductDocumentKind = "invoice" | "product";

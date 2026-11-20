@@ -1,8 +1,9 @@
-// Resolves a saved session Product; only its ID travels through navigation.
+import DataRegion from "@/components/ui/DataRegion";
+import { useSavedProduct } from "@/hooks/useProductData";
+// Loads a server Product by ID; route params never contain financial data or files.
 import CommonButton from "@/components/CommonButton";
 import ProductDetailsScreen from "@/components/Product/ProductDetailsScreen";
 import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
-import { useProductPreview } from "@/hooks/useProductPreview";
 import { useIsFocused } from "@react-navigation/native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -14,13 +15,26 @@ export default function ProductDetailsRoute() {
   const router = useRouter();
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
-  const { entries } = useProductPreview();
-  const entry = entries.find(
-    (item) => item.id === (Array.isArray(id) ? id[0] : id),
+  const { entry, loading, error, refetch } = useSavedProduct(
+    Array.isArray(id) ? id[0] : id,
   );
+
   const goBack = () =>
     router.canGoBack() ? router.back() : router.replace("/product");
 
+  if (loading || error)
+    return (
+      <View className="flex-1 bg-white p-5" style={{ paddingTop: insets.top }}>
+        <CommonButton buttonText="Back to Products" onPressFunc={goBack} />
+        <DataRegion
+          loading={loading}
+          error={error}
+          retry={() => {
+            refetch();
+          }}
+        />
+      </View>
+    );
   return (
     <View
       className="flex-1 bg-white"

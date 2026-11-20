@@ -1,5 +1,6 @@
 // Owns Product steps, local image selections and unscheduled warranty reminders.
 import * as ImagePicker from "expo-image-picker";
+import * as DocumentPicker from "expo-document-picker";
 import { useEffect, useRef, useState } from "react";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useCustomAlertDraft } from "@/hooks/useCustomAlertDraft";
@@ -68,6 +69,28 @@ export function useProductFlow(
     setPicking(kind);
 
     try {
+      if (kind === "invoice") {
+        const result = await DocumentPicker.getDocumentAsync({
+          type: ["image/*", "application/pdf"],
+          copyToCacheDirectory: true,
+          multiple: false,
+        });
+        if (!mountedRef.current || result.canceled) return;
+        const asset = result.assets[0];
+        if (!asset?.uri) throw Error("No invoice was returned.");
+        setDocuments((current) => ({
+          ...current,
+          invoice: {
+            uri: asset.uri,
+            name: asset.name,
+            mimeType: asset.mimeType,
+            fileSize: asset.size,
+            width: 0,
+            height: 0,
+          },
+        }));
+        return;
+      }
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
         allowsEditing: false,
@@ -84,9 +107,7 @@ export function useProductFlow(
 
       const document: ProductLocalDocument = {
         uri: asset.uri,
-        name:
-          asset.fileName ||
-          (kind === "invoice" ? "Invoice image" : "Product image"),
+        name: asset.fileName || "Product image",
         mimeType: asset.mimeType ?? undefined,
         fileSize: asset.fileSize,
         width: asset.width,

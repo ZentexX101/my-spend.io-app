@@ -1,4 +1,4 @@
-// Reviews the preserved Product draft and documents before session-only saving.
+// Reviews the private Product draft; Submit performs the confirmed server save.
 import CommonButton from "@/components/CommonButton";
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import IncomePageHeader from "@/components/Income/IncomePageHeader";
@@ -20,6 +20,7 @@ interface ProductReviewProps {
   onHome: () => void;
   onAddExpense: () => void;
   submitted?: boolean;
+  submitting?: boolean;
 }
 
 const REVIEW_ENTER = FadeIn.duration(120).reduceMotion(ReduceMotion.System);
@@ -32,6 +33,7 @@ export default function ProductReview({
   onSubmit,
   onHome,
   submitted = false,
+  submitting = false,
   onAddExpense,
 }: ProductReviewProps) {
   const { top, left, right } = useSafeAreaInsets();
@@ -53,7 +55,10 @@ export default function ProductReview({
       </ScrollView>
       <View className="bg-white px-5 pb-3 pt-3">
         <CommonButton
-          buttonText={submitted ? "View Products" : "Submit"}
+          buttonText={
+            submitting ? "Saving..." : submitted ? "View Products" : "Submit"
+          }
+          disabledCondition1={submitting}
           onPressFunc={onSubmit}
         />
       </View>

@@ -84,6 +84,8 @@ export default function AddTransactionModal() {
   const [expenseSaving, setExpenseSaving] = useState(false);
   const expenseSavingRef = useRef(false);
   const { addProduct } = useProductPreview();
+  const [productSaving, setProductSaving] = useState(false);
+  const productOutcomeUnknown = useRef(false);
   const { addSubscription } = useSubscriptionPreview();
   const { addLoan } = useLoanPreview();
   const submittedLoanId = useRef<string | null>(null);
@@ -204,6 +206,7 @@ export default function AddTransactionModal() {
   };
 
   const returnToForm = () => {
+    if (expenseSavingRef.current) return;
     if (selectedType === "loan" && submittedLoanId.current) {
       openLoans();
       return;
@@ -506,47 +509,56 @@ export default function AddTransactionModal() {
     attempts: ReminderAttempt[],
     busy = false,
     failure?: string,
+    product = false,
   ) => {
     if (!mounted.current || activeAccount.current !== account) return;
+    const noun = product ? "Product" : "Expense";
+    const plural = product ? "Products" : "Expenses";
+    const open = product ? openProducts : openExpenses;
     const complete = attempts.every((row) => row.status === "confirmed");
     showAlert({
       type: complete ? "success" : "warning",
       presentation: "reminder-result",
       keepOpen: !complete,
       loading: busy,
-      title: complete ? "Expense saved successfully" : "Expense saved",
+      title: complete ? noun + " saved successfully" : noun + " saved",
       message: busy
         ? "Checking and saving your reminders..."
         : complete
-          ? "Expense and reminders saved successfully."
+          ? noun + " and reminders saved successfully."
           : failure ||
             "Some reminders couldn't be created. Retry now or add them later using Manage Reminder.",
       confirmText: complete
-        ? "View Expenses"
+        ? "View " + plural
         : busy
           ? "Retrying..."
           : "Retry Reminder",
       showCancel: !complete,
-      cancelText: "View Expenses",
-      onCancel: openExpenses,
+      cancelText: "View " + plural,
+      onCancel: open,
       onConfirm: complete
-        ? openExpenses
+        ? open
         : () => {
             if (expenseSavingRef.current) return;
             expenseSavingRef.current = true;
-            showExpenseResult(attempts, true);
+            showExpenseResult(attempts, true, undefined, product);
             void retryReminders(
               attempts,
               () => mounted.current && activeAccount.current === account,
+              product ? "product" : "expense",
             )
               .then(() => {
                 void client.invalidateQueries({
-                  queryKey: ["expenseAlarms", account],
+                  queryKey: [
+                    product ? "productAlarms" : "expenseAlarms",
+                    account,
+                  ],
                 });
                 showExpenseResult(
                   attempts,
                   false,
                   attempts.find((row) => row.status !== "confirmed")?.error,
+                  product,
                 );
               })
               .catch((error) =>
@@ -554,6 +566,7 @@ export default function AddTransactionModal() {
                   attempts,
                   false,
                   getErrorMessage(error, "Unable to check reminders."),
+                  product,
                 ),
               )
               .finally(() => {
@@ -603,7 +616,12 @@ export default function AddTransactionModal() {
     }
   };
 
-  const handleProductSubmit = () => {
+  const handleProductSubmit = async () => {
+    if (expenseSavingRef.current) return;
+    if (productOutcomeUnknown.current) {
+      openProducts();
+      return;
+    }
     if (submittedProductId.current) {
       openProducts();
       return;
@@ -636,7 +654,9 @@ export default function AddTransactionModal() {
     }
 
     try {
-      submittedProductId.current = addProduct({
+      expenseSavingRef.current = true;
+      setProductSaving(true);
+      const result = await addProduct({
         draft: productDraft,
         documents: productFlow.documents,
         alert: buildAddReminderSetup(
@@ -645,31 +665,41 @@ export default function AddTransactionModal() {
           productFlow.emailAlerts.draft,
         ),
       });
+      if (!mounted.current || activeAccount.current !== account) return;
+      submittedProductId.current = result.id;
+      setProductSubmitted(true);
+      if (result.reminders.length)
+        showExpenseResult(result.reminders, false, undefined, true);
+      else
+        showAlert({
+          type: "success",
+          presentation: "animated-success",
+          title: "Product Added Successfully",
+          message: "Your product has been saved successfully.",
+          confirmText: "View Products",
+          onConfirm: openProducts,
+        });
     } catch (error) {
+      if (!mounted.current || activeAccount.current !== account) return;
+      // Backend may save Product before its linked Expense call fails. Check server records before another submission.
+      productOutcomeUnknown.current = true;
       showAlert({
-        type: "error",
-        title: "Unable to save Product",
+        type: "warning",
+        title: "Check Product save status",
         message:
-          error instanceof Error
-            ? error.message
-            : "Please try again. Your entered values have been kept.",
+          getErrorMessage(error, "Product could not be confirmed.") +
+          " Check Products before submitting again; the Product may already have been saved.",
+        confirmText: "View Products",
+        onConfirm: openProducts,
       });
-      return;
+    } finally {
+      expenseSavingRef.current = false;
+      if (mounted.current) setProductSaving(false);
     }
-
-    setProductSubmitted(true);
-    showAlert({
-      type: "success",
-      presentation: "animated-success",
-      title: "Product Added Successfully",
-      message:
-        "Preview only — saved for this session. Images have not been uploaded and alerts are not scheduled.",
-      confirmText: "View Products",
-      onConfirm: openProducts,
-    });
   };
 
   const goHome = () => {
+    if (expenseSavingRef.current) return;
     isClosingFlowRef.current = true;
     Keyboard.dismiss();
     router.dismissTo("/(tabs)/home");
@@ -799,6 +829,7 @@ export default function AddTransactionModal() {
               alertKind={productReviewKind}
               submitted={productSubmitted}
               onBack={returnToForm}
+              submitting={productSaving}
               onSubmit={handleProductSubmit}
               onAddExpense={productSubmitted ? openProducts : openExpenseForm}
               onHome={goHome}

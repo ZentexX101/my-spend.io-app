@@ -16,6 +16,8 @@ import { useProductPreview } from "@/hooks/useProductPreview";
 import type { ProductDraftChange, ProductEntry } from "@/types/Product";
 import { productEntryToDraft } from "@/utils/product";
 import { validateProductDraft } from "@/utils/validators/productValidator";
+import { getErrorMessage } from "@/utils/errrorHandler";
+import { usePreventRemove } from "@react-navigation/native";
 
 export default function EditProductSheet({
   entry,
@@ -33,6 +35,8 @@ export default function EditProductSheet({
   );
   const [validationAttempt, setValidationAttempt] = useState(0);
   const saved = useRef(false);
+  const [saving, setSaving] = useState(false);
+  usePreventRemove(saving, () => {});
   const alertManager = useEmbeddedAlertManager({
     source: "product",
     title: entry.name,
@@ -45,10 +49,11 @@ export default function EditProductSheet({
   };
   const flow = useProductFlow(changeField, entry);
   const close = () => {
+    if (saved.current) return;
     Keyboard.dismiss();
     onClose();
   };
-  const save = () => {
+  const save = async () => {
     if (saved.current || flow.picking !== null) return;
     const next = validateProductDraft(draft, { allowExpiredWarranty: true });
     setErrors(next);
@@ -58,19 +63,20 @@ export default function EditProductSheet({
     }
     try {
       saved.current = true;
+      setSaving(true);
       // The sheet stays mounted while its shared manager updates the provider.
-      updateProduct(
+      await updateProduct(
         entry.id,
         { draft, documents: flow.documents, alert: entry.alert },
         true,
       );
+      saved.current = false;
       close();
     } catch (error) {
+      setSaving(false);
       saved.current = false;
       showError(
-        error instanceof Error
-          ? error.message
-          : "Please retry. Your edits have been kept.",
+        getErrorMessage(error, "Please retry. Your edits have been kept."),
         "Unable to save Product",
       );
     }
@@ -134,8 +140,8 @@ export default function EditProductSheet({
             >
               <CommonButton
                 size="compact"
-                buttonText="Save Changes"
-                disabledCondition1={flow.picking !== null}
+                buttonText={saving ? "Saving..." : "Save Changes"}
+                disabledCondition1={saving || flow.picking !== null}
                 onPressFunc={save}
               />
             </View>

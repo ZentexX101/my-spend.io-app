@@ -13,6 +13,7 @@ import { isProductCardMethod } from "@/utils/validators/productValidator";
 
 export function getProductDocumentExportInfo(document: ProductLocalDocument) {
   const formats: Record<string, string> = {
+    "application/pdf": "pdf",
     "image/jpeg": "jpg",
     "image/png": "png",
     "image/webp": "webp",

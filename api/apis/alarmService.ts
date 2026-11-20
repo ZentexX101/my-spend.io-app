@@ -32,8 +32,20 @@ export interface ReminderAttempt {
   error?: string;
 }
 export async function getExpenseAlarms(signal?: AbortSignal) {
+  return getCategoryAlarms("expense", signal);
+}
+// Category history includes delivered rows, so unknown create outcomes can be reconciled without guessing.
+export async function getCategoryAlarms(
+  category: string,
+  signal?: AbortSignal,
+) {
   const data = unpack<AlarmRecord[]>(
-    (await api.get("/alarm/get-alarm-by-category/expense", { signal })).data,
+    (
+      await api.get(
+        `/alarm/get-alarm-by-category/${encodeURIComponent(category)}`,
+        { signal },
+      )
+    ).data,
   );
   if (!Array.isArray(data)) throw Error("Invalid reminder list.");
   return data;
@@ -142,9 +154,10 @@ export async function sendReminder(attempt: ReminderAttempt) {
 export async function retryReminders(
   attempts: ReminderAttempt[],
   active = () => true,
+  category = "expense",
 ) {
   if (!active()) throw Error("Your account has changed.");
-  const records = await getExpenseAlarms();
+  const records = await getCategoryAlarms(category);
   const used = new Set(
     attempts.filter((row) => row.alarmId).map((row) => row.alarmId),
   );

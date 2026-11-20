@@ -10,6 +10,9 @@ import { Image } from "expo-image";
 import { useEffect, useId, useRef, useState } from "react";
 import { Keyboard, ScrollView, StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import ProductPdfDocument, {
+  isPdfDocument,
+} from "@/components/Product/ProductPdfDocument";
 
 const DOCUMENT_FIELDS: {
   kind: ProductDocumentKind;
@@ -159,18 +162,22 @@ export default function ProductDocumentsForm({
               >
                 {document ? (
                   <>
-                    <Image
-                      source={{ uri: document.uri }}
-                      contentFit="cover"
-                      accessibilityLabel={`${label} preview`}
-                      style={StyleSheet.absoluteFill}
-                      onError={() =>
-                        setImageErrors((current) => ({
-                          ...current,
-                          [kind]: document.uri,
-                        }))
-                      }
-                    />
+                    {isPdfDocument(document) ? (
+                      <ProductPdfDocument document={document} />
+                    ) : (
+                      <Image
+                        source={{ uri: document.uri }}
+                        contentFit="cover"
+                        accessibilityLabel={`${label} preview`}
+                        style={StyleSheet.absoluteFill}
+                        onError={() =>
+                          setImageErrors((current) => ({
+                            ...current,
+                            [kind]: document.uri,
+                          }))
+                        }
+                      />
+                    )}
                     {imageErrors[kind] === document.uri && (
                       <View className="absolute inset-0 items-center justify-center bg-inputField px-2">
                         <Text className="text-center font-PlusJakartaSans-medium-500 text-xs text-primaryGray">

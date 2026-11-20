@@ -3,6 +3,7 @@ import type { ProductDocumentKind, ProductSubmission } from "@/types/Product";
 import { Image } from "expo-image";
 import { useState } from "react";
 import { Text, View } from "react-native";
+import ProductPdfDocument, { isPdfDocument } from "./ProductPdfDocument";
 
 export const PRODUCT_DOCUMENT_LABELS: {
   kind: ProductDocumentKind;
@@ -45,7 +46,12 @@ export default function ProductDocumentPreviews({
                 className="flex-1 items-center justify-center overflow-hidden rounded-xl bg-inputField"
                 style={{ aspectRatio: 157 / 104 }}
               >
-                {errors[kind] === document.uri ? (
+                {isPdfDocument(document) ? (
+                  <ProductPdfDocument
+                    document={document}
+                    onSettled={() => onSettled?.(kind, document.uri)}
+                  />
+                ) : errors[kind] === document.uri ? (
                   <Text className="px-2 text-center font-PlusJakartaSans-Regular text-xs text-primaryGray">
                     {label} preview unavailable.
                   </Text>

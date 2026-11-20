@@ -1,5 +1,10 @@
+import { useProductLog } from "@/hooks/useProductData";
+import { productRecord, type ProductParams } from "@/api/apis/productService";
+import type { IncomeLogFilters } from "@/types/Income";
+import DataRegion from "@/components/ui/DataRegion";
+import OverviewRangePicker from "@/components/ui/OverviewRangePicker";
 import { useCatalogOptions } from "@/providers/CatalogProvider";
-// Composes local Product statistics, nearest reminder and searchable warranty log.
+// Combines an independently filtered server Log with complete-collection Overview and saved warranty alarms.
 import TransactionOverviewHeader from "@/components/Transactions/TransactionOverviewHeader";
 import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
 import ProductLogRow from "@/components/Product/ProductLogRow";
@@ -8,12 +13,10 @@ import TransactionHistoryScreen from "@/components/Transactions/TransactionHisto
 import UpcomingAlertSection, {
   type UpcomingAlertItem,
 } from "@/components/Transactions/UpcomingAlertSection";
-import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useProductPreview } from "@/hooks/useProductPreview";
 import { getAlertRowTimestamp } from "@/utils/alert";
 import { PRODUCT_CATEGORY_OPTIONS as DEFAULT_PRODUCT_CATEGORY_OPTIONS } from "@/utils/constants/product";
 import { parseDateOnly, toDateOnly } from "@/utils/date";
-import { filterProductEntries } from "@/utils/product";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
@@ -29,10 +32,35 @@ function formatPeriodDate(value: string): string {
 }
 
 export default function ProductScreen() {
-  const PRODUCT_CATEGORY_OPTIONS = useCatalogOptions("Product", DEFAULT_PRODUCT_CATEGORY_OPTIONS);
+  const PRODUCT_CATEGORY_OPTIONS = useCatalogOptions(
+    "Product",
+    DEFAULT_PRODUCT_CATEGORY_OPTIONS,
+  );
   const router = useRouter();
-  const { entries, deleteProduct } = useProductPreview();
-  const { showInfo } = useAlertDialog();
+  const { entries, deleteProduct, loading, error, refetch } =
+    useProductPreview();
+  const [params, setParams] = useState<ProductParams>({});
+  const log = useProductLog(params);
+  const [range, setRange] = useState({ startDate: "", endDate: "" });
+  const [picker, setPicker] = useState(false);
+  const onChange = useCallback(
+    (filters: IncomeLogFilters, search: string) =>
+      setParams({
+        startDate: filters.startDate,
+        endDate: filters.endDate,
+        categories: filters.categories.join(","),
+        transactionMethods: filters.method,
+        searchText: search,
+      }),
+    [],
+  );
+  const rows = (log.data?.pages || [])
+    .flatMap((page) => page.products)
+    .map(
+      (row) =>
+        entries.find((entry) => entry.id === row.productId) ||
+        productRecord(row, PRODUCT_CATEGORY_OPTIONS),
+    );
   const [today, setToday] = useState(() => toDateOnly(new Date()));
 
   useFocusEffect(
@@ -41,23 +69,28 @@ export default function ProductScreen() {
     }, []),
   );
 
-  const periodStart = `${today.slice(0, 7)}-01`;
+  const periodStart = range.startDate;
 
   const counts = useMemo(() => {
     const periodEntries = entries.filter(
       (entry) =>
-        entry.warrantyStartDate >= periodStart &&
-        entry.warrantyStartDate <= today,
+        (!periodStart || entry.warrantyStartDate >= periodStart) &&
+        (!range.endDate || entry.warrantyStartDate <= range.endDate),
     );
 
     return {
+      firstDate:
+        periodEntries.map((row) => row.warrantyStartDate).sort()[0] || "",
+      lastDate:
+        periodEntries
+          .map((row) => row.warrantyStartDate)
+          .sort()
+          .at(-1) || "",
       total: periodEntries.length,
-      active: periodEntries.filter(
-        (entry) =>
-          entry.warrantyStartDate <= today && entry.warrantyEndDate >= today,
-      ).length,
+      active: periodEntries.filter((entry) => entry.warrantyEndDate >= today)
+        .length,
     };
-  }, [entries, periodStart, today]);
+  }, [entries, periodStart, range.endDate, today]);
 
   const upcomingAlerts = useMemo<UpcomingAlertItem[]>(
     () =>
@@ -90,76 +123,113 @@ export default function ProductScreen() {
       params: { initialType: "product" },
     });
 
-  const comingNext = (feature: string) =>
-    showInfo(`${feature} will be connected in its next checkpoint.`, feature);
-
   return (
-    <TransactionHistoryScreen
-      entity="Product"
-      pageTitle="Product Track"
-      logTitle="Warranty Product Log"
-      entries={entries}
-      categoryOptions={PRODUCT_CATEGORY_OPTIONS}
-      filterEntries={filterProductEntries}
-      overview={
-        <>
-          <View className="gap-3">
-            <TransactionOverviewHeader
-              entity="Product"
-              title="My Product Overview"
-              periodLabel={`${formatPeriodDate(periodStart)} – ${formatPeriodDate(today)}`}
-              onReports={() => comingNext("Product reports")}
-              onDateRange={() => comingNext("Overview date selection")}
-              onAdd={onAdd}
-            />
-
-            <View className="rounded-xl bg-inputField p-2">
-              <TransactionMetricCards
-                valueSize="xs"
-                badgeRadius="default"
-                metrics={[
-                  {
-                    label: "Total Product Track",
-                    value: String(counts.total).padStart(2, "0"),
-                    background: "bg-productCountBackground",
-                    foreground: "text-productCountText",
-                  },
-                  {
-                    label: "Warranty Active",
-                    value: String(counts.active).padStart(2, "0"),
-                    background: "bg-productActiveBackground",
-                    foreground: "text-productActiveText",
-                  },
-                ]}
+    <>
+      <TransactionHistoryScreen
+        entity="Product"
+        pageTitle="Product Track"
+        logTitle="Warranty Product Log"
+        entries={rows}
+        remote={{
+          loading: log.isPending,
+          error: log.error,
+          retry: () => {
+            void log.refetch();
+          },
+          more: log.hasNextPage
+            ? () => {
+                if (!log.isFetchingNextPage) void log.fetchNextPage();
+              }
+            : undefined,
+          fetchingMore: log.isFetchingNextPage,
+          onChange,
+        }}
+        categoryOptions={PRODUCT_CATEGORY_OPTIONS}
+        filterEntries={(rows) => rows}
+        overview={
+          <>
+            <View className="gap-3">
+              <TransactionOverviewHeader
+                entity="Product"
+                title="My Product Overview"
+                periodLabel={
+                  [
+                    formatPeriodDate(range.startDate || counts.firstDate),
+                    formatPeriodDate(range.endDate || counts.lastDate),
+                  ]
+                    .filter(Boolean)
+                    .join(" - ") || "No recorded dates"
+                }
+                onReports={() =>
+                  router.push({
+                    pathname: "/reports",
+                    params: { tab: "product" },
+                  })
+                }
+                onDateRange={() => setPicker(true)}
+                onAdd={onAdd}
               />
-            </View>
-          </View>
 
-          <UpcomingAlertSection
-            alerts={upcomingAlerts}
-            alertType="product"
-            categoryLabel="Products"
-            emptyMessage="You don't have any warranty alerts yet."
+              <DataRegion loading={loading} error={error} retry={refetch}>
+                <View className="rounded-xl bg-inputField p-2">
+                  <TransactionMetricCards
+                    valueSize="xs"
+                    badgeRadius="default"
+                    metrics={[
+                      {
+                        label: "Total Product Track",
+                        value: String(counts.total).padStart(2, "0"),
+                        background: "bg-productCountBackground",
+                        foreground: "text-productCountText",
+                      },
+                      {
+                        label: "Warranty Active",
+                        value: String(counts.active).padStart(2, "0"),
+                        background: "bg-productActiveBackground",
+                        foreground: "text-productActiveText",
+                      },
+                    ]}
+                  />
+                </View>
+              </DataRegion>
+            </View>
+
+            <UpcomingAlertSection
+              alerts={upcomingAlerts}
+              alertType="product"
+              categoryLabel="Products"
+              emptyMessage="You don't have any warranty alerts yet."
+            />
+          </>
+        }
+        renderEntry={(entry, onActions) => (
+          <ProductLogRow
+            entry={entry}
+            onActions={(anchor) => onActions(entry, anchor)}
           />
-        </>
-      }
-      renderEntry={(entry, onActions) => (
-        <ProductLogRow
-          entry={entry}
-          onActions={(anchor) => onActions(entry, anchor)}
+        )}
+        emptyState={
+          <TransactionEmptyState
+            log
+            message="You don't have any products yet."
+          />
+        }
+        onAdd={onAdd}
+        onEdit={(id) =>
+          router.push({ pathname: "/edit-product", params: { id } })
+        }
+        onDetails={(id) =>
+          router.push({ pathname: "/product-details", params: { id } })
+        }
+        onDelete={deleteProduct}
+      />
+      {picker && (
+        <OverviewRangePicker
+          value={range}
+          onApply={setRange}
+          onClose={() => setPicker(false)}
         />
       )}
-      emptyState={
-        <TransactionEmptyState log message="You don't have any products yet." />
-      }
-      onAdd={onAdd}
-      onEdit={(id) =>
-        router.push({ pathname: "/edit-product", params: { id } })
-      }
-      onDetails={(id) =>
-        router.push({ pathname: "/product-details", params: { id } })
-      }
-      onDelete={deleteProduct}
-    />
+    </>
   );
 }
