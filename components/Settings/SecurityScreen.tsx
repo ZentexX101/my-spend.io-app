@@ -1,11 +1,10 @@
-// Figma Security layout; sensitive account actions remain disconnected previews.
+// Figma Security layout; profile/password/deletion actions follow verified APIs.
 import EditIcon from "@/assets/icons/income/income-edit-field.svg";
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import IncomePageHeader from "@/components/Income/IncomePageHeader";
 import ScalePressable from "@/components/ui/ScalePressable";
 import DeleteAccountModal from "@/components/Settings/DeleteAccountModal";
 import { useAuth } from "@/providers/AuthContexProvider";
-import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useIsFocused } from "@react-navigation/native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -17,7 +16,7 @@ export default function SecurityScreen() {
   const router = useRouter();
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
-  const { showInfo } = useAlertDialog();
+
   const { user } = useAuth();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -66,10 +65,14 @@ export default function SecurityScreen() {
                 onPress={() =>
                   label === "Delete Account"
                     ? setDeleteOpen(true)
-                    : showInfo(
-                        `${label} will be connected during API integration.`,
-                        label,
-                      )
+                    : label === "Change Password"
+                      ? navigate(() => router.push("/forgot-password"))
+                      : navigate(() =>
+                          router.push({
+                            pathname: "/my-profile",
+                            params: { edit: "personal" },
+                          }),
+                        )
                 }
                 className="min-h-12 flex-row items-center justify-between rounded-lg border border-inputFieldBorder bg-white px-3 py-2"
               >

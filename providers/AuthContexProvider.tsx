@@ -1,3 +1,4 @@
+import { clearPasswordReset } from "@/utils/passwordResetSession";
 import type { GoogleSession } from "@/utils/googleSession";
 import { clearAccountQueryCache } from "@/providers/QueryProvider";
 import { googleLogin, revokeSession } from "@/api/apis/authService";
@@ -39,8 +40,18 @@ interface AuthContextType {
     status?: number;
     requiresVerification?: boolean;
   }>;
-  signInWithGoogle: () => Promise<{ success: boolean; message?: string; data?: GoogleSession; cancelled?: boolean; requiresVerification?: boolean }>;
+  signInWithGoogle: () => Promise<{
+    success: boolean;
+    message?: string;
+    data?: GoogleSession;
+    cancelled?: boolean;
+    requiresVerification?: boolean;
+  }>;
   signOut: () => Promise<void>;
+  clearInvalidatedSession: (
+    expectedAccount?: string | null,
+    expectedToken?: string | null,
+  ) => Promise<void>;
   checkAuthState: () => Promise<void>;
   setSession: (
     nextUser: User | null,
@@ -84,6 +95,9 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
   const [userToken, setUserToken] = useState<string | null>(null);
   const googleSignInPending = useRef(false);
   const sessionVersion = useRef(0);
+  const sessionUser = useRef<User | null>(null);
+  const sessionJwt = useRef<string | null>(null);
+  const profileWrites = useRef<Promise<void>>(Promise.resolve());
   const logoutOperation = useRef<Promise<void> | null>(null);
   const revokeCompleted = useRef(false);
 
@@ -106,6 +120,10 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       refreshToken?: string | null,
     ) => {
       sessionVersion.current += 1;
+      sessionUser.current = nextUser;
+      sessionJwt.current = jwt;
+      clearPasswordReset();
+      await profileWrites.current.catch(() => {});
       try {
         if (nextUser && jwt) {
           // A fresh login cannot inherit another account's persisted server cache.
@@ -179,7 +197,20 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
             STORAGE_KEYS.token,
           );
 
-          await setSession(freshUser, latestToken);
+          const cachedText = await AsyncStorage.getItem(STORAGE_KEYS.user);
+          let cached: User | null = null;
+          try {
+            cached = cachedText ? JSON.parse(cachedText) : null;
+          } catch {
+            /* Invalid cache cannot replace the validated server profile. */
+          }
+          if (version !== sessionVersion.current) return;
+          await setSession(
+            cached?.userId === freshUser.userId
+              ? { ...cached, ...freshUser }
+              : freshUser,
+            latestToken,
+          );
         } else {
           await setSession(null, null);
         }
@@ -203,6 +234,8 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
           if (version !== sessionVersion.current) return;
           if (cachedUserStr) {
             const cachedUser = JSON.parse(cachedUserStr);
+            sessionUser.current = cachedUser;
+            sessionJwt.current = token;
             setUser(cachedUser);
             setUserToken(token);
             setIsAuthenticated(true);
@@ -292,7 +325,8 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       }
 
       const signInResult = await GoogleSignin.signIn();
-      if (signInResult.type === "cancelled") return { success: false, cancelled: true };
+      if (signInResult.type === "cancelled")
+        return { success: false, cancelled: true };
       const idToken = signInResult.data?.idToken;
 
       if (!idToken) {
@@ -316,7 +350,11 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       }
     } catch (error: any) {
       if (error.code === statusCodes.SIGN_IN_CANCELLED) {
-        return { success: false, cancelled: true, message: "Sign in cancelled" };
+        return {
+          success: false,
+          cancelled: true,
+          message: "Sign in cancelled",
+        };
       } else if (error.code === statusCodes.IN_PROGRESS) {
         return { success: false, message: "Sign in in progress" };
       } else if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
@@ -346,15 +384,78 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       await setSession(null, null);
     })();
     logoutOperation.current = operation;
-    void operation.finally(() => { logoutOperation.current = null; }).catch(() => {});
+    void operation
+      .finally(() => {
+        logoutOperation.current = null;
+      })
+      .catch(() => {});
     return operation;
   }, [setSession]);
 
-  // Update user in both React state and AsyncStorage cache
-  const updateUser = useCallback(async (updatedUser: User) => {
-    // Persist the returned profile before Welcome/Home can display a saved state.
-    await AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(updatedUser));
-    setUser(updatedUser);
+  // Only confirmed invalidation/deletion uses this local boundary; ordinary logout still requires server revoke.
+  const clearInvalidatedSession = useCallback(
+    async (expectedAccount?: string | null, expectedToken?: string | null) => {
+      if (
+        expectedAccount !== undefined &&
+        sessionUser.current &&
+        (sessionUser.current.userId !== expectedAccount ||
+          (expectedToken !== undefined && sessionJwt.current !== expectedToken))
+      )
+        throw Error(
+          "Your account session has changed; old cleanup was cancelled.",
+        );
+      sessionVersion.current++;
+      sessionUser.current = null;
+      sessionJwt.current = null;
+      clearPasswordReset();
+      setUser(null);
+      setUserToken(null);
+      setIsAuthenticated(false);
+      await profileWrites.current.catch(() => {});
+      const results = await Promise.allSettled([
+        clearAccountQueryCache(),
+        SecureStore.deleteItemAsync(STORAGE_KEYS.token),
+        SecureStore.deleteItemAsync(STORAGE_KEYS.refreshToken),
+        AsyncStorage.removeItem(STORAGE_KEYS.user),
+        GoogleSignin.signOut(),
+      ]);
+      if (results.some((result) => result.status === "rejected"))
+        throw Error(
+          "Account access has ended, but local cleanup needs another attempt.",
+        );
+    },
+    [],
+  );
+  // Persist returned profiles before displaying Save success; reject/reconcile late writes from another session.
+  const updateUser = useCallback((updatedUser: User): Promise<void> => {
+    const version = sessionVersion.current;
+    const operation = profileWrites.current
+      .catch(() => {})
+      .then(async () => {
+        if (
+          version !== sessionVersion.current ||
+          sessionUser.current?.userId !== updatedUser.userId
+        )
+          throw Error("Your account has changed.");
+        const merged = { ...sessionUser.current, ...updatedUser };
+        await AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(merged));
+        if (
+          version !== sessionVersion.current ||
+          sessionUser.current?.userId !== updatedUser.userId
+        ) {
+          if (sessionUser.current)
+            await AsyncStorage.setItem(
+              STORAGE_KEYS.user,
+              JSON.stringify(sessionUser.current),
+            );
+          else await AsyncStorage.removeItem(STORAGE_KEYS.user);
+          throw Error("Your account has changed.");
+        }
+        sessionUser.current = merged;
+        setUser(merged);
+      });
+    profileWrites.current = operation;
+    return operation;
   }, []);
 
   const value: AuthContextType = useMemo(
@@ -366,6 +467,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       signIn,
       signInWithGoogle,
       signOut,
+      clearInvalidatedSession,
       checkAuthState,
       setSession,
       setUser,
@@ -380,6 +482,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       signIn,
       signInWithGoogle,
       signOut,
+      clearInvalidatedSession,
       checkAuthState,
       setSession,
       updateUser,

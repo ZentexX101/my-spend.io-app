@@ -6,7 +6,7 @@ import CommonButton from "@/components/CommonButton";
 import Logo from "@/components/ui/Logo";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useResetPassword } from "@/hooks/useResetPassword";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getPasswordReset } from "@/utils/passwordResetSession";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -22,7 +22,7 @@ const ResetPasswordScreen = () => {
   const router = useRouter();
   const { showError } = useAlertDialog();
   const scrollRef = useRef<ScrollView>(null);
-  const [email, setEmail] = useState<string | null>(null);
+  const [email] = useState(() => getPasswordReset()?.email || null);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -34,30 +34,13 @@ const ResetPasswordScreen = () => {
   const { mutate: submitResetPassword, isPending } = useResetPassword();
 
   useEffect(() => {
-    const getResetEmail = async () => {
-      try {
-        const storedEmail = await AsyncStorage.getItem("reset_email");
-
-        if (!storedEmail) {
-          showError(
-            "Your reset session has expired. Please start again.",
-            "Session Expired",
-            () => router.replace("/forgot-password"),
-          );
-          return;
-        }
-
-        setEmail(storedEmail);
-      } catch {
-        showError(
-          "Could not restore your reset session.",
-          "Session Error",
-          () => router.replace("/forgot-password"),
-        );
-      }
-    };
-
-    getResetEmail();
+    if (!getPasswordReset()?.token) {
+      showError(
+        "Your reset session has expired. Please start again.",
+        "Session Expired",
+        () => router.replace("/forgot-password"),
+      );
+    }
   }, [router, showError]);
 
   const handleSubmit = () => {
@@ -74,9 +57,13 @@ const ResetPasswordScreen = () => {
       return;
     }
 
-    if (newPassword.length < 8) {
+    if (
+      !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,128}$/.test(
+        newPassword,
+      )
+    ) {
       showError(
-        "Password must be at least 8 characters long.",
+        "Use at least 10 characters with uppercase, lowercase, a number and a special character.",
         "Weak Password",
       );
       return;
@@ -88,7 +75,6 @@ const ResetPasswordScreen = () => {
     }
 
     submitResetPassword({
-      email,
       newPassword,
     });
   };

@@ -1,10 +1,9 @@
-// UI-only OTP/confirmation preview: never sends codes or mutates a session.
+// Existing two-step design now requests/verifies email OTP, then separately confirms scheduled deletion.
 import LogoutIcon from "@/assets/icons/settings/logout.svg";
 import CommonButton from "@/components/CommonButton";
 import ScalePressable from "@/components/ui/ScalePressable";
-import { useState } from "react";
+import { useAccountDeletion } from "@/hooks/useAccountDeletion";
 import {
-  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -29,18 +28,8 @@ export default function DeleteAccountModal({
 }) {
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
-  const [step, setStep] = useState<"otp" | "confirm">("otp");
-  const [otp, setOtp] = useState("");
-  const [feedback, setFeedback] = useState("");
-  const close = () => {
-    Keyboard.dismiss();
-    onClose();
-  };
-  const changeStep = (next: typeof step) => {
-    Keyboard.dismiss();
-    setFeedback("");
-    setStep(next);
-  };
+  const flow = useAccountDeletion(onClose);
+  const { step, otp, feedback, close, busy } = flow;
   return (
     <Modal
       transparent
@@ -55,7 +44,7 @@ export default function DeleteAccountModal({
       >
         <View className="flex-1 justify-center px-5">
           <Pressable
-            accessibilityLabel="Close account deletion preview"
+            accessibilityLabel="Close account deletion"
             onPress={close}
             className="absolute inset-0 bg-black/45"
           />
@@ -80,9 +69,7 @@ export default function DeleteAccountModal({
                   <Text className="text-xl text-primaryGray">×</Text>
                 </ScalePressable>
               </View>
-              <Text className="mb-3 font-PlusJakartaSans-SemiBold text-xs text-primaryGreen">
-                Design preview · API not connected
-              </Text>
+
               <Animated.View
                 key={step}
                 entering={
@@ -102,9 +89,10 @@ export default function DeleteAccountModal({
                 {step === "otp" ? (
                   <>
                     <Text className="mb-4 font-PlusJakartaSans-Regular text-xs leading-5 text-primaryGray">
-                      A 6-digit email code will be required for{" "}
-                      {email || "your account"}. No code has been sent in this
-                      preview.
+                      {flow.sent
+                        ? "A verification code was sent to"
+                        : "Send a verification code to"}{" "}
+                      {email || "your account"}.
                     </Text>
                     <Text className="mb-2 font-PlusJakartaSans-Regular text-xs text-primaryBlack">
                       Verification code
@@ -112,10 +100,8 @@ export default function DeleteAccountModal({
                     <TextInput
                       accessibilityLabel="6-digit verification code"
                       value={otp}
-                      onChangeText={(value) => {
-                        setOtp(value.replace(/\D/g, "").slice(0, 6));
-                        setFeedback("");
-                      }}
+                      onChangeText={flow.setOtp}
+                      editable={!busy}
                       maxLength={6}
                       keyboardType="number-pad"
                       textContentType="oneTimeCode"
@@ -125,69 +111,58 @@ export default function DeleteAccountModal({
                       className="mb-3 min-h-12 rounded-lg border border-inputFieldBorder bg-inputField px-3 font-PlusJakartaSans-Regular text-base text-primaryBlack"
                     />
                     <CommonButton
-                      buttonText="Verify code"
-                      onPressFunc={() =>
-                        setFeedback(
-                          otp.length !== 6
-                            ? "Enter a 6-digit code. Verification will be available after API integration."
-                            : "Verification is not connected. This code has not been verified.",
-                        )
+                      buttonText={
+                        busy
+                          ? "Please wait..."
+                          : flow.sent
+                            ? "Verify code"
+                            : "Send code"
                       }
+                      disabledCondition1={busy}
+                      onPressFunc={flow.sent ? flow.verify : flow.send}
                     />
                     <ScalePressable
                       accessibilityRole="button"
-                      onPress={() =>
-                        setFeedback(
-                          "Resend will be available after API integration. No email has been sent.",
-                        )
-                      }
+                      onPress={flow.send}
+                      disabled={busy}
                       className="min-h-11 justify-center"
                     >
                       <Text className="text-center font-PlusJakartaSans-Regular text-xs text-primaryGreen">
                         Resend code
                       </Text>
                     </ScalePressable>
-                    <ScalePressable
-                      accessibilityRole="button"
-                      onPress={() => changeStep("confirm")}
-                      className="min-h-11 justify-center"
-                    >
-                      <Text className="text-center font-PlusJakartaSans-Regular text-xs text-primaryGray">
-                        Preview confirmation design (no verification)
-                      </Text>
-                    </ScalePressable>
                   </>
                 ) : (
                   <>
                     <Text className="mb-4 font-PlusJakartaSans-Regular text-xs leading-5 text-primaryGray">
-                      Your account will be permanently deleted after 30 days.
-                      You can log in during this period to restore your account.
+                      Your account will be scheduled for deletion. Archive
+                      processing happens later; this does not promise permanent
+                      erasure of all data at exactly 30 days.
                     </Text>
                     <Text className="mb-4 font-PlusJakartaSans-Regular text-xs text-primaryGray">
-                      Preview only. This action cannot delete your account.
+                      Confirm only if you want to schedule account deletion.
                     </Text>
                     <View className="gap-3">
                       <CommonButton
                         variant="destructive"
-                        buttonText="Delete Account"
-                        onPressFunc={() =>
-                          setFeedback(
-                            "Account deletion is not connected. Your account and data have not changed.",
-                          )
-                        }
+                        buttonText={busy ? "Please wait..." : "Delete Account"}
+                        disabledCondition1={busy}
+                        onPressFunc={flow.remove}
                       />
                       <CommonButton
                         variant="secondary"
                         buttonText="No, Keep It"
+                        disabledCondition1={busy}
                         onPressFunc={close}
                       />
                       <ScalePressable
                         accessibilityRole="button"
-                        onPress={() => changeStep("otp")}
+                        onPress={flow.back}
+                        disabled={busy}
                         className="min-h-11 justify-center"
                       >
                         <Text className="text-center text-xs text-primaryGreen">
-                          Back to code preview
+                          Back to verification code
                         </Text>
                       </ScalePressable>
                     </View>

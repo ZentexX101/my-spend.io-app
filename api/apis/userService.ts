@@ -1,56 +1,55 @@
-import { isAxiosError } from "axios";
-import { User } from "../../types/User";
-import api from "../../utils/api";
-
-// get user profile
-export const getUserProfile = async (): Promise<User> => {
-  try {
-    const response = await api.get<{ data: User }>("/user/profile");
-    if (!response.data.data?.userId) throw new Error("Invalid profile response.");
-    return response.data.data;
-  } catch (error) {
-    console.error(
-      "Error fetching user profile:",
-      isAxiosError(error) ? error.response?.data : error,
-    );
-    // Re-throw the original error to preserve .response property for proper handling
-    throw error;
-  }
-};
-
-// Updates the authenticated user's profile.
-export const updateUserProfile = async (
-  payload: Partial<User>,
-): Promise<User> => {
-  try {
-    const response = await api.patch<{
-      success?: boolean;
-      message?: string;
-      data?: User;
-    }>("/user/update-profile", payload);
-
-    // Converts a backend success:false response into a mutation error.
-    if (response.data.success === false) {
-      throw new Error(
-        response.data.message || "Failed to update onboarding information.",
+// Authenticated profile read/update. Only the backend-supported profile whitelist crosses this boundary.
+import type { User } from "@/types/User";
+import api from "@/utils/api";
+import { unpack } from "./catalogService";
+export type ProfileUpdate = Partial<
+  Pick<
+    User,
+    | "firstName"
+    | "lastName"
+    | "country"
+    | "phone"
+    | "occupation"
+    | "userTimeZone"
+    | "currency"
+  >
+> & { isTourCompleted?: boolean };
+export function validUser(user: User) {
+  if (!user?.userId || !user.email) throw Error("Invalid profile response.");
+  return user;
+}
+export async function getUserProfile(signal?: AbortSignal): Promise<User> {
+  return validUser(
+    unpack<User>((await api.get("/user/profile", { signal })).data),
+  );
+}
+export async function updateUserProfile(payload: ProfileUpdate): Promise<User> {
+  const allowed = [
+    "firstName",
+    "lastName",
+    "country",
+    "phone",
+    "occupation",
+    "userTimeZone",
+    "currency",
+    "isTourCompleted",
+  ] as const;
+  const body = Object.fromEntries(
+    allowed
+      .filter((key) => payload[key] !== undefined)
+      .map((key) => [key, payload[key]]),
+  );
+  const saved = validUser(
+    unpack<User>((await api.patch("/user/update-profile", body)).data),
+  );
+  for (const [key, value] of Object.entries(body)) {
+    if ((saved as unknown as Record<string, unknown>)[key] !== value)
+      throw Error(
+        "The profile response did not confirm your changes. Refresh before saving again.",
       );
-    }
-
-    if (!response.data.data) {
-      throw new Error("Updated user data was not returned by the server.");
-    }
-
-    return response.data.data;
-  } catch (error) {
-    console.error(
-      "Error updating profile:",
-      isAxiosError(error) ? error.response?.data : error,
-    );
-
-    throw error;
   }
-};
-
+  return saved;
+}
 // user email verification result
 type VerificationResult =
   | { isVerified: false }

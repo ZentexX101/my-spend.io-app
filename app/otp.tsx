@@ -4,7 +4,7 @@ import ResendOtpFooter from "@/components/Authentication/ResendOtpFooter";
 import CommonButton from "@/components/CommonButton";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useOtp } from "@/hooks/useOtp";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getPasswordReset } from "@/utils/passwordResetSession";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
@@ -23,21 +23,14 @@ const OtpScreen = () => {
   } = useOtp();
   const router = useRouter();
   const { showError } = useAlertDialog();
-  const [email, setEmail] = useState("");
+  const [email] = useState(() => getPasswordReset()?.email || "");
 
-  // fetching the stored email from forgot password page from local storage
   useEffect(() => {
-    const getEmail = async () => {
-      const storedEmail = await AsyncStorage.getItem("reset_email");
-      if (storedEmail) {
-        setEmail(storedEmail);
-      } else {
-        showError("Please enter your email first");
-        router.replace("/forgot-password");
-      }
-    };
-    getEmail();
-  }, []);
+    if (!email) {
+      showError("Please enter your email first");
+      router.replace("/forgot-password");
+    }
+  }, [email, router, showError]);
   return (
     <SafeAreaView edges={["top", "left", "right"]} className="flex-1 bg-white">
       <KeyboardAvoidingView

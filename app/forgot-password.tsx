@@ -1,3 +1,4 @@
+import { useAuth } from "@/providers/AuthContexProvider";
 import AuthHeader from "@/components/Authentication/AuthHeader";
 import EmailField from "@/components/Authentication/EmailField";
 import CommonButton from "@/components/CommonButton";
@@ -10,7 +11,8 @@ import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const ForgetPasswordScreen = () => {
-  const [email, setEmail] = useState("");
+  const { user } = useAuth();
+  const [email, setEmail] = useState(user?.email || "");
   const { mutate: sendForgotPasswordEmail, isPending } = useForgotPassword();
   const { showError } = useAlertDialog();
 

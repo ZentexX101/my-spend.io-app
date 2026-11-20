@@ -17,7 +17,7 @@ function harness(failRevoke = false) {
     '@react-native-async-storage/async-storage': { default: storage },
     '@react-native-google-signin/google-signin': { GoogleSignin: { signOut: async () => calls.push('native-signout') }, statusCodes: {} },
     'expo-secure-store': { deleteItemAsync: async key => calls.push(key + '-cleared') },
-    '@/utils/authEvent': {}, axios: {},
+    '@/utils/authEvent': {}, '@/utils/passwordResetSession': {clearPasswordReset:()=>{}}, axios: {},
   };
   vm.runInNewContext(ts.transpileModule(fs.readFileSync('providers/AuthContexProvider.tsx', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },

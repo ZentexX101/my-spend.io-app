@@ -1,4 +1,13 @@
-// Profile local-edit preview with mutually exclusive sections and measured readiness.
+import { useProfileData } from "@/hooks/useProfileData";
+import {
+  normalizeProfilePhone,
+  isTimeZone,
+  timeZoneOptions,
+} from "@/utils/profile";
+import { getErrorMessage } from "@/utils/errrorHandler";
+import DataRegion from "@/components/ui/DataRegion";
+import { usePreventRemove, useIsFocused } from "@react-navigation/native";
+// Server-backed Profile with private mutually exclusive edits and the existing picker/keyboard behavior.
 import EditIcon from "@/assets/icons/income/income-edit-field.svg";
 import CrownIcon from "@/assets/icons/transactions/alert-pro-crown.svg";
 import CommonButton from "@/components/CommonButton";
@@ -12,8 +21,7 @@ import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useLayoutSettledCallback } from "@/hooks/useLayoutSettledCallback";
 import { useAuth } from "@/providers/AuthContexProvider";
 import { COUNTRIES } from "@/utils/constants/country";
-import { useIsFocused } from "@react-navigation/native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, Keyboard, Text, TextInput, View } from "react-native";
@@ -30,7 +38,7 @@ const ProfileScrollView = Animated.createAnimatedComponent(
 );
 
 type Section = "personal" | "address";
-type Picker = "country" | "currency";
+type Picker = "country" | "currency" | "userTimeZone";
 
 type Values = {
   firstName: string;
@@ -38,6 +46,7 @@ type Values = {
   phone: string;
   country: string;
   currency: string;
+  userTimeZone: string;
 };
 
 const PLAN_LABELS: Record<string, string> = {
@@ -65,12 +74,14 @@ function ProfileField({
   editing = false,
   onChange,
   phone = false,
+  disabled = false,
 }: {
   label: string;
   value: string;
   editing?: boolean;
   onChange?: (value: string) => void;
   phone?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <View className="gap-1.5 border-b border-inputFieldBorder py-3">
@@ -82,6 +93,7 @@ function ProfileField({
         <TextInput
           accessibilityLabel={label}
           value={value}
+          editable={!disabled}
           onChangeText={onChange}
           keyboardType={phone ? "phone-pad" : "default"}
           autoCapitalize={phone ? "none" : "words"}
@@ -106,10 +118,12 @@ function SectionHeading({
   title,
   editing,
   onEdit,
+  disabled = false,
 }: {
   title: string;
   editing: boolean;
   onEdit: () => void;
+  disabled?: boolean;
 }) {
   return (
     <View className="mt-4 min-h-12 flex-row items-center justify-between rounded bg-inputField pl-3">
@@ -124,6 +138,7 @@ function SectionHeading({
         accessibilityRole="button"
         accessibilityLabel={`Edit ${title}`}
         accessibilityState={{ expanded: editing }}
+        disabled={disabled}
         onPress={onEdit}
         className="h-11 w-11 items-center justify-center web:cursor-pointer"
       >
@@ -139,11 +154,25 @@ function SectionHeading({
 }
 
 export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
-  const { user } = useAuth();
+  const { user: authUser } = useAuth();
+  const data = useProfileData();
+  const user = data.profile || authUser;
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  usePreventRemove(saving, () => {});
+  const owner = useRef(authUser?.userId);
+  owner.current = authUser?.userId;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const router = useRouter();
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
-  const { showInfo } = useAlertDialog();
+  const { showError } = useAlertDialog();
 
   // Saved values belong only to this mounted Profile preview.
   const [saved, setSaved] = useState<Values>(() => ({
@@ -152,9 +181,27 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
     phone: user?.phone ?? "",
     country: user?.country ?? "",
     currency: user?.currency ?? "",
+    userTimeZone: user?.userTimeZone ?? "",
   }));
   const [draft, setDraft] = useState(saved);
-  const [section, setSection] = useState<Section | null>(null);
+  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  const [section, setSection] = useState<Section | null>(() =>
+    edit === "personal" ? "personal" : null,
+  );
+  useEffect(() => {
+    if (user && !section) {
+      const values = {
+        firstName: user.firstName || "",
+        lastName: user.lastName || "",
+        phone: user.phone || "",
+        country: user.country || "",
+        currency: user.currency || "",
+        userTimeZone: user.userTimeZone || "",
+      };
+      setSaved(values);
+      setDraft(values);
+    }
+  }, [user, section]);
   const [picker, setPicker] = useState<Picker | null>(null);
   const [error, setError] = useState("");
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -192,6 +239,7 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
   }, [focused, onReady, viewportHeight, contentHeight]);
 
   const cancelEdit = useCallback(() => {
+    if (savingRef.current) return;
     cancelPendingPicker();
     Keyboard.dismiss();
     setDraft({ ...saved });
@@ -226,6 +274,7 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
   );
 
   const beginEdit = (next: Section) => {
+    if (savingRef.current) return;
     if (section === next) return;
 
     // Switching sections discards the previous draft without saving it.
@@ -238,11 +287,13 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
   };
 
   const change = (key: keyof Values, value: string) => {
+    if (savingRef.current) return;
     setError("");
     setDraft((previous) => ({ ...previous, [key]: value }));
   };
 
   const openPicker = (next: Picker) => {
+    if (savingRef.current) return;
     cancelPendingPicker();
 
     if (Keyboard.isVisible()) {
@@ -254,59 +305,59 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
   };
 
   const navigate = (action: () => void) => {
-    if (openingRef.current) return;
+    if (openingRef.current || savingRef.current) return;
     openingRef.current = true;
     cancelEdit();
     action();
   };
 
-  const save = () => {
-    if (!section) return;
-
+  const save = async () => {
+    if (!section || savingRef.current) return;
     if (section === "personal" && !draft.firstName.trim()) {
       setError("Enter your first name.");
       return;
     }
-
-    const phone = draft.phone.trim();
-
     if (
-      section === "personal" &&
-      phone &&
-      !/^\+[1-9]\d{6,14}$/.test(phone.replace(/[\s()-]/g, ""))
+      section === "address" &&
+      (!draft.country || !draft.currency || !isTimeZone(draft.userTimeZone))
     ) {
-      setError(
-        "Use a full phone number with + and country code, or leave it empty.",
-      );
+      setError("Choose a country, currency and valid timezone.");
       return;
     }
-
-    if (section === "address" && (!draft.country || !draft.currency)) {
-      setError("Choose a country and currency.");
-      return;
+    const account = authUser?.userId;
+    try {
+      const payload =
+        section === "personal"
+          ? {
+              firstName: draft.firstName.trim(),
+              lastName: draft.lastName.trim(),
+              phone: normalizeProfilePhone(draft.phone),
+            }
+          : {
+              country: draft.country,
+              currency: draft.currency,
+              userTimeZone: draft.userTimeZone,
+            };
+      savingRef.current = true;
+      setSaving(true);
+      await data.save(payload);
+      if (!mounted.current || owner.current !== account) return;
+      setSection(null);
+      setPicker(null);
+      Keyboard.dismiss();
+      setError("");
+    } catch (error) {
+      if (mounted.current && owner.current === account)
+        showError(
+          getErrorMessage(
+            error,
+            "Unable to save Profile. Your edits have been kept.",
+          ),
+        );
+    } finally {
+      savingRef.current = false;
+      if (mounted.current) setSaving(false);
     }
-
-    setSaved((previous) =>
-      section === "address"
-        ? {
-            ...previous,
-            country: draft.country,
-            currency: draft.currency,
-          }
-        : {
-            ...previous,
-            firstName: draft.firstName.trim(),
-            lastName: draft.lastName.trim(),
-            phone,
-          },
-    );
-
-    cancelEdit();
-
-    showInfo(
-      "Changes apply to this Profile preview only. They reset when this page is closed; your account has not been updated.",
-      "Preview updated",
-    );
   };
 
   const actions = (owner: Section) =>
@@ -315,13 +366,15 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
         <FieldError message={error} />
         <CommonButton
           size="compact"
-          buttonText="Save preview"
+          buttonText={saving ? "Saving..." : "Save Changes"}
+          disabledCondition1={saving}
           onPressFunc={save}
         />
         <CommonButton
           size="compact"
           variant="secondary"
           buttonText="Cancel"
+          disabledCondition1={saving}
           onPressFunc={cancelEdit}
         />
       </View>
@@ -412,6 +465,7 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
           <SectionHeading
             title="Personal Information"
             editing={personalEditing}
+            disabled={saving}
             onEdit={() => beginEdit("personal")}
           />
 
@@ -419,12 +473,14 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
             label="First Name"
             value={personalEditing ? draft.firstName : saved.firstName}
             editing={personalEditing}
+            disabled={saving}
             onChange={(value) => change("firstName", value)}
           />
           <ProfileField
             label="Last Name"
             value={personalEditing ? draft.lastName : saved.lastName}
             editing={personalEditing}
+            disabled={saving}
             onChange={(value) => change("lastName", value)}
           />
           <ProfileField label="Email Address" value={user?.email ?? ""} />
@@ -432,6 +488,7 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
             label="Phone Number"
             value={personalEditing ? draft.phone : saved.phone}
             editing={personalEditing}
+            disabled={saving}
             phone
             onChange={(value) => change("phone", value)}
           />
@@ -441,10 +498,11 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
           <SectionHeading
             title="Address"
             editing={section === "address"}
+            disabled={saving}
             onEdit={() => beginEdit("address")}
           />
 
-          {(["country", "currency"] as const).map((key) =>
+          {(["country", "currency", "userTimeZone"] as const).map((key) =>
             section === "address" ? (
               <ScalePressable
                 key={key}
@@ -456,7 +514,11 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
                 {({ pressed }) => (
                   <>
                     <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryGray">
-                      {key === "country" ? "Country" : "Currency"}
+                      {key === "country"
+                        ? "Country"
+                        : key === "currency"
+                          ? "Currency"
+                          : "Timezone"}
                     </Text>
                     <Text
                       className={`font-PlusJakartaSans-medium-500 text-sm ${
@@ -479,10 +541,7 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
 
           {actions("address")}
 
-          <Text className="mt-4 font-PlusJakartaSans-Regular text-xs text-primaryGray">
-            Local edit preview — account changes will be connected in the API
-            checkpoint.
-          </Text>
+          {data.error && <DataRegion error={data.error} retry={data.refetch} />}
         </ProfileScrollView>
 
         <ScrollIndicator
@@ -509,8 +568,20 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
 
       {picker && (
         <ProfileOptionModal
-          title={picker === "country" ? "Choose country" : "Choose currency"}
-          options={picker === "country" ? COUNTRY_OPTIONS : CURRENCY_OPTIONS}
+          title={
+            picker === "country"
+              ? "Choose country"
+              : picker === "currency"
+                ? "Choose currency"
+                : "Choose timezone"
+          }
+          options={
+            picker === "country"
+              ? COUNTRY_OPTIONS
+              : picker === "currency"
+                ? CURRENCY_OPTIONS
+                : timeZoneOptions(saved.userTimeZone)
+          }
           selectedValue={draft[picker]}
           onClose={() => setPicker(null)}
           onSelect={(value) => {

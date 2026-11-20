@@ -6,7 +6,9 @@ import { parseGoogleSession } from "@/utils/googleSession";
 export async function revokeSession(): Promise<void> {
   const response = await api.post("/auth/refresh-token-remove", {});
   if (response.data?.success !== true) {
-    throw new Error(response.data?.message || "Unable to log out. Please try again.");
+    throw new Error(
+      response.data?.message || "Unable to log out. Please try again.",
+    );
   }
   // data:null is the documented successful response, not a missing login payload.
 }
@@ -36,33 +38,4 @@ export const googleLogin = async (code: string | null) => {
   } catch (error: any) {
     return { success: false, message: getErrorMessage(error) };
   }
-};
-
-// ..................
-// otp page api calls
-// ..................
-
-export const verifyOtp = async (data: { email: string; otp: string }) => {
-  const response = await api.post("/auth/verify-otp", data);
-  return response.data;
-};
-
-export const resendOtp = async (email: string) => {
-  const response = await api.post("/auth/forgot-password", {
-    email,
-  });
-
-  return response.data;
-};
-
-// ..................
-// reset passoword page api calls
-// ..................
-
-export const resetPassword = async (data: {
-  email: string;
-  newPassword: string;
-}) => {
-  const response = await api.put("/auth/reset-password", data);
-  return response.data;
 };

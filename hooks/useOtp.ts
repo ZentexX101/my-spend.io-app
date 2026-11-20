@@ -1,10 +1,20 @@
+import { usePreventRemove } from "@react-navigation/native";
 // otp page functionalities
 
-import { resendOtp, verifyOtp } from "@/api/apis/authService";
+import {
+  requestPasswordOtp,
+  verifyPasswordOtp,
+} from "@/api/apis/securityService";
+import {
+  getPasswordReset,
+  acceptResetToken,
+  clearPasswordReset,
+  invalidateResetToken,
+} from "@/utils/passwordResetSession";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import { getErrorMessage } from "@/utils/errrorHandler";
 import { useMutation } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
 import { TextInput } from "react-native";
 import { useAlertDialog } from "./useAlertDialog";
 
@@ -15,47 +25,68 @@ export const useOtp = () => {
   const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(""));
   const inputRefs = useRef<(TextInput | null)[]>([]);
 
-  //otp verification function
+  const lock = useRef(false);
+  const forward = useRef(false);
+  const version = useRef(0);
+  useFocusEffect(
+    useCallback(() => {
+      forward.current = false;
+      invalidateResetToken();
+      return () => {
+        if (!forward.current) clearPasswordReset();
+      };
+    }, []),
+  );
   const verifyMutation = useMutation({
-    mutationFn: verifyOtp,
-    onSuccess: (responseData) => {
-      if (
-        responseData?.success === true ||
-        responseData?.data?.success === true
-      ) {
-        router.push("/reset-password");
-      } else {
-        showError(responseData?.message || "Invalid OTP. Please try again.");
-      }
-    },
-    onError: (error: unknown) => {
-      showError(getErrorMessage(error, "Invalid OTP. Please try again."));
-    },
-  });
-
-  //   resend otp function
-  const resendMutation = useMutation({
-    mutationFn: resendOtp,
-
-    onSuccess: (responseData) => {
-      if (
-        responseData?.success === true ||
-        responseData?.data?.success === true
-      ) {
-        showSuccess("OTP resent to your email");
-
+    retry: false,
+    gcTime: 0,
+    meta: { persist: false },
+    mutationFn: ({ email, otp }: { email: string; otp: string }) =>
+      verifyPasswordOtp(email, otp),
+    onSuccess: (data, variables) => {
+      if (getPasswordReset()?.generation !== version.current) return;
+      try {
+        acceptResetToken(variables.email, data.resetToken, version.current);
+        forward.current = true;
+        verifyMutation.reset();
         setOtp(Array(OTP_LENGTH).fill(""));
-
-        inputRefs.current[0]?.focus();
-      } else {
-        showError(responseData?.message || "Failed to resend OTP.");
+        router.push("/reset-password");
+      } catch (error) {
+        showError(getErrorMessage(error));
       }
     },
-
-    onError: (error: unknown) => {
-      showError(getErrorMessage(error, "Failed to resend OTP."));
+    onError: (error) => {
+      if (getPasswordReset()?.generation === version.current)
+        showError(getErrorMessage(error, "Invalid OTP. Please try again."));
+    },
+    onSettled: () => {
+      lock.current = false;
     },
   });
+  const resendMutation = useMutation({
+    retry: false,
+    gcTime: 0,
+    meta: { persist: false },
+    mutationFn: requestPasswordOtp,
+    onSuccess: () => {
+      if (getPasswordReset()?.generation !== version.current) return;
+      showSuccess("OTP resent to your email");
+      setOtp(Array(OTP_LENGTH).fill(""));
+      inputRefs.current[0]?.focus();
+    },
+    onError: (error) => {
+      if (getPasswordReset()?.generation === version.current)
+        showError(getErrorMessage(error, "Unable to resend OTP."));
+    },
+    onSettled: () => {
+      lock.current = false;
+    },
+  });
+
+  usePreventRemove(
+    verifyMutation.isPending || resendMutation.isPending,
+    () => {},
+  );
 
   //otp change handle in the text box for both otp paste and single otp value
   const handleOtpChange = (text: string, index: number) => {
@@ -120,6 +151,7 @@ export const useOtp = () => {
 
   // verify button
   const handleSubmit = (email: string) => {
+    if (lock.current) return;
     const enteredOtp = otp.join("");
 
     if (enteredOtp.length !== OTP_LENGTH) {
@@ -127,6 +159,13 @@ export const useOtp = () => {
       return;
     }
 
+    const flow = getPasswordReset();
+    if (!flow || flow.email !== email.toLowerCase()) {
+      showError("Please restart password reset.");
+      return;
+    }
+    version.current = flow.generation;
+    lock.current = true;
     verifyMutation.mutate({
       email,
       otp: enteredOtp,
@@ -135,10 +174,13 @@ export const useOtp = () => {
 
   //   resend button
   const handleResend = (email: string) => {
-    if (resendMutation.isPending) {
+    if (lock.current || resendMutation.isPending) {
       return;
     }
 
+    invalidateResetToken();
+    version.current = getPasswordReset()?.generation || 0;
+    lock.current = true;
     resendMutation.mutate(email);
   };
   return {
