@@ -4,6 +4,7 @@ export type BudgetAllocation = {
   name: string;
   amount: number;
   rollover: boolean;
+  thresholds?: number[];
 };
 export type LocalBudget = {
   month: string;
@@ -51,7 +52,7 @@ export const budgetTotal = (budget: LocalBudget) =>
   roundMoney(budget.allocations.reduce((sum, row) => sum + row.amount, 0));
 export function validateBudget(budget: LocalBudget) {
   monthRange(budget.month);
-  parseMoney(String(budget.income), true);
+  parseMoney(String(budget.income));
   const ids = new Set<string>();
   for (const row of budget.allocations) {
     if (!row.id || !row.name.trim() || ids.has(row.id))

@@ -1,9 +1,8 @@
-import { useFeatureNavigation } from "@/hooks/useFeatureNavigation";
-// Website Budget capabilities adapted to a single native page and small local draft dialogs.
-import { useMemo, useState } from "react";
+// Server Budget regions retain native shell/month controls; dialogs write only the field the user intended to change.
+import { useState } from "react";
 import { Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import FeaturePage, { LocalNotice } from "@/components/ui/FeaturePage";
+import FeaturePage from "@/components/ui/FeaturePage";
 import {
   FeatureChoice,
   FeatureField,
@@ -13,24 +12,28 @@ import {
 import CommonButton from "@/components/CommonButton";
 import ScalePressable from "@/components/ui/ScalePressable";
 import { useBudget } from "@/providers/BudgetProvider";
-import { useExpensePreview } from "@/hooks/useExpensePreview";
+import {
+  useBudgetMonth,
+  useBudgetSummary,
+  useBudgetInsight,
+} from "@/hooks/useBudgetData";
 import { useAuth } from "@/providers/AuthContexProvider";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
+import { useFeatureNavigation } from "@/hooks/useFeatureNavigation";
 import {
-  budgetSummary,
-  copyBudget,
   formatLocalMoney,
   monthKey,
   monthRange,
   shiftMonth,
-  moveAllocation,
   parseMoney,
-  type LocalBudget,
 } from "@/utils/budget";
-
-type Operation = { kind: "edit" | "move" | "settings" | "ai"; id?: string };
+import { getErrorMessage } from "@/utils/errrorHandler";
+import type { BudgetRecord } from "@/api/apis/budgetService";
+type Operation = {
+  kind: "income" | "category" | "move" | "settings";
+  id?: string;
+};
 export default function BudgetScreen() {
-  const navigate = useFeatureNavigation();
   const { month: requested } = useLocalSearchParams<{ month?: string }>();
   const [month, setMonth] = useState(() => {
     try {
@@ -41,227 +44,247 @@ export default function BudgetScreen() {
     } catch {}
     return monthKey();
   });
-  const { budgets, save } = useBudget();
-  const { entries } = useExpensePreview();
-  const { user } = useAuth();
-  const { showConfirm, showInfo, showError } = useAlertDialog();
-  const [operation, setOperation] = useState<Operation | null>(null);
-  const budget = budgets[month];
-  const summary = useMemo(
-    () => (budget ? budgetSummary(budget, entries) : null),
-    [budget, entries],
-  );
-  const money = (value: number) => formatLocalMoney(value, user?.currency);
-  const openSetup = () =>
-    navigate({ pathname: "/budget-setup", params: { month } });
+  const detail = useBudgetMonth(month),
+    query = useBudgetSummary(month),
+    insight = useBudgetInsight(month),
+    { write, busy } = useBudget(),
+    { user } = useAuth(),
+    navigate = useFeatureNavigation(),
+    { showConfirm, showError, showInfo } = useAlertDialog();
+  const [operation, setOperation] = useState<Operation | null>(null),
+    budget = detail.data,
+    summary = query.data;
+  const money = (v: number) => formatLocalMoney(v, user?.currency);
   const copy = () => {
-    const previous = budgets[shiftMonth(month, -1)];
-    if (!previous)
-      return showInfo(
-        "There is no previous-month budget in this session.",
-        "Nothing to copy",
-      );
+    if (!budget) return;
     showConfirm(
-      `Copy ${previous.month} limits/preferences to ${month}? Existing limits will be replaced. Actual spending is not copied.`,
+      "Replace " +
+        month +
+        " with the immediately previous month’s plan? Actual spending is not copied.",
       () => {
-        try {
-          save(copyBudget(previous, month));
-        } catch (error) {
-          showError((error as Error).message);
-        }
+        void write({ kind: "copy", id: budget.budgetId }, month).catch((e) =>
+          showError(getErrorMessage(e)),
+        );
       },
       "Copy previous budget",
     );
   };
   return (
     <FeaturePage title="Budget">
-      <LocalNotice />
       <View className="flex-row items-center justify-between gap-2">
-        <CommonButton
-          size="compact"
-          variant="secondary"
-          buttonText="‹"
-          onPressFunc={() => {
-            setOperation(null);
-            try {
-              setMonth(shiftMonth(month, -1));
-            } catch (error) {
-              showError((error as Error).message);
-            }
-          }}
-        />
-        <Text className="font-PlusJakartaSans-SemiBold text-base">{month}</Text>
-        <CommonButton
-          size="compact"
-          variant="secondary"
-          buttonText="›"
-          onPressFunc={() => {
-            setOperation(null);
-            try {
-              setMonth(shiftMonth(month, 1));
-            } catch (error) {
-              showError((error as Error).message);
-            }
-          }}
-        />
+        {[-1, 1].map((offset, i) => (
+          <CommonButton
+            key={offset}
+            size="compact"
+            variant="secondary"
+            buttonText={i ? "Next month" : "Previous month"}
+            disabledCondition1={busy}
+            onPressFunc={() => {
+              setOperation(null);
+              try {
+                setMonth(shiftMonth(month, offset));
+              } catch (e) {
+                showError(getErrorMessage(e));
+              }
+            }}
+          />
+        ))}
+        <Text className="text-sm">{month}</Text>
       </View>
-      {!budget || !summary ? (
+      {(detail.isError || query.isError) && (
+        <CommonButton
+          variant="secondary"
+          buttonText="Could not refresh Budget. Retry"
+          onPressFunc={() => {
+            void detail.refetch();
+            void query.refetch();
+          }}
+        />
+      )}
+      {summary === undefined ? (
+        <View
+          accessibilityLabel="Loading Budget"
+          className="h-40 rounded-xl bg-inputField"
+        />
+      ) : !summary.hasBudget ? (
         <View className="gap-4 rounded-xl border border-inputFieldBorder p-4">
           <Text className="font-PlusJakartaSans-SemiBold text-lg">
             Plan your month
           </Text>
-          <Text className="font-PlusJakartaSans-Regular text-sm text-primaryGray">
-            Set expected income, category limits and preferences. This does not
-            add transactions.
+          <Text className="text-sm text-primaryGray">
+            Set expected income and category limits. This does not add
+            transactions.
           </Text>
-          <CommonButton buttonText="Create budget" onPressFunc={openSetup} />
           <CommonButton
-            variant="secondary"
-            buttonText="Copy previous month"
-            onPressFunc={copy}
+            buttonText="Create budget"
+            disabledCondition1={busy || detail.data === undefined}
+            onPressFunc={() =>
+              navigate({ pathname: "/budget-setup", params: { month } })
+            }
           />
         </View>
       ) : (
         <>
           <View className="gap-3 rounded-xl bg-inputField p-4">
             {[
-              ["Expected Income", budget.income],
-              ["Planned Budget", summary.planned],
-              ["Total Spent", summary.spent],
+              ["Expected Income", summary.expectedIncome],
+              ["Planned Budget", summary.plannedBudget],
+              ["Effective Budget", summary.effectiveBudget],
+              ["Total Spent", summary.totalSpent],
               ["Left to Spend", summary.remaining],
-              ["Available to Budget", summary.unallocated],
+              ["Available to Budget", summary.availableToBudget],
             ].map(([label, value]) => (
               <View
                 key={String(label)}
                 className="flex-row justify-between gap-2"
               >
-                <Text className="flex-1 font-PlusJakartaSans-Regular text-xs text-primaryGray">
-                  {label}
-                </Text>
-                <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
+                <Text className="flex-1 text-xs text-primaryGray">{label}</Text>
+                <Text className="text-sm text-primaryBlack">
                   {money(Number(value))}
                 </Text>
               </View>
             ))}
           </View>
-          <ProgressBar
-            percent={
-              summary.planned ? (summary.spent / summary.planned) * 100 : 0
-            }
-          />
-          <Text className="font-PlusJakartaSans-Regular text-xs text-primaryGray">
-            {summary.remaining < 0
-              ? "Over budget"
-              : summary.planned && summary.spent >= summary.planned * 0.8
-                ? "Approaching your limits"
-                : "Budget is on track"}{" "}
-            · Based on recorded local expenses.
-          </Text>
-          <Text className="font-PlusJakartaSans-Regular text-xs text-primaryGray">
-            Projected spend: {money(summary.projected)}
-            {summary.safeDaily !== null
-              ? ` · Safe daily spend: ${money(summary.safeDaily)}`
+          <ProgressBar percent={summary.percentageUsed} />
+          <Text className="text-xs text-primaryGray">
+            {summary.status} · Projected spend: {money(summary.projectedSpend)}
+            {summary.safeDailySpend !== null
+              ? " · Safe daily spend: " + money(summary.safeDailySpend)
               : ""}
-            . Projection is a simple daily-rate estimate. Safe daily spend
-            awaits the API rule.
           </Text>
+          {insight.data && (
+            <View className="gap-2 rounded-xl bg-inputField p-3">
+              <Text className="text-sm text-primaryBlack">
+                {insight.data.title}
+              </Text>
+              <Text className="text-xs text-primaryGray">
+                {insight.data.message}
+              </Text>
+            </View>
+          )}
+          {insight.isError && (
+            <CommonButton
+              variant="secondary"
+              buttonText="Retry insight"
+              onPressFunc={() => void insight.refetch()}
+            />
+          )}
           <View className="flex-row flex-wrap gap-2">
+            {(
+              [
+                ["income", "Edit expected income"],
+                ["settings", "Settings"],
+              ] as const
+            ).map(([kind, label]) => (
+              <CommonButton
+                key={kind}
+                size="compact"
+                variant="secondary"
+                buttonText={label}
+                disabledCondition1={busy || !budget}
+                onPressFunc={() => setOperation({ kind })}
+              />
+            ))}
             <CommonButton
               size="compact"
               buttonText="Edit budget"
-              onPressFunc={openSetup}
+              disabledCondition1={busy || !budget}
+              onPressFunc={() =>
+                navigate({ pathname: "/budget-setup", params: { month } })
+              }
             />
             <CommonButton
               size="compact"
               variant="secondary"
-              buttonText="Copy previous"
+              buttonText={busy ? "Saving…" : "Copy previous"}
+              disabledCondition1={busy || !budget}
               onPressFunc={copy}
             />
             <CommonButton
               size="compact"
               variant="secondary"
-              buttonText="Settings"
-              onPressFunc={() => setOperation({ kind: "settings" })}
-            />
-            <CommonButton
-              size="compact"
-              variant="secondary"
               buttonText="AI Budget Builder"
-              onPressFunc={() => setOperation({ kind: "ai" })}
+              onPressFunc={() =>
+                showInfo(
+                  "AI Budget Builder will be connected in checkpoint 7O.",
+                )
+              }
             />
           </View>
           <Text className="font-PlusJakartaSans-SemiBold text-base">
             Category budgets
           </Text>
-          {!summary.categories.length && (
-            <Text className="text-sm text-primaryGray">
-              No category limits yet. Edit budget to add allocations.
-            </Text>
-          )}
           {summary.categories.map((row) => (
             <View
-              key={row.id}
+              key={row.categoryId}
               className="gap-3 rounded-xl border border-inputFieldBorder p-4"
             >
-              <View className="flex-row justify-between gap-2">
-                <Text className="flex-1 font-PlusJakartaSans-SemiBold text-sm">
-                  {row.name}
-                </Text>
+              <View className="flex-row justify-between">
+                <Text className="flex-1 text-sm">{row.categoryName}</Text>
                 <Text className="text-xs text-primaryGray">{row.status}</Text>
               </View>
               <Text className="text-xs text-primaryGray">
-                Spent {money(row.spent)} / {money(row.amount)} · Remaining{" "}
-                {money(row.remaining)}
+                Spent {money(row.spent!)} / {money(row.effectiveBudget!)} ·
+                Remaining {money(row.remaining!)} · Rollover{" "}
+                {money(row.rolloverAmount)}
               </Text>
-              <ProgressBar percent={row.percent} />
+              <ProgressBar percent={row.percentageUsed!} />
               <View className="flex-row flex-wrap gap-2">
+                {(
+                  [
+                    ["category", "Edit"],
+                    ["move", "Move money"],
+                  ] as const
+                ).map(([kind, label]) => (
+                  <CommonButton
+                    key={kind}
+                    size="compact"
+                    variant="secondary"
+                    buttonText={label}
+                    disabledCondition1={busy || !budget}
+                    onPressFunc={() =>
+                      setOperation({ kind, id: row.categoryId })
+                    }
+                  />
+                ))}
                 <CommonButton
-                  variant="secondary"
                   size="compact"
-                  buttonText="Edit"
-                  onPressFunc={() => setOperation({ kind: "edit", id: row.id })}
-                />
-                <CommonButton
                   variant="secondary"
-                  size="compact"
-                  buttonText="Move money"
-                  onPressFunc={() => setOperation({ kind: "move", id: row.id })}
-                />
-                <CommonButton
-                  variant="secondary"
-                  size="compact"
                   buttonText="View spending"
                   onPressFunc={() =>
                     navigate({
                       pathname: "/expense",
-                      params: { budgetMonth: month, budgetCategory: row.name },
+                      params: {
+                        budgetMonth: month,
+                        budgetCategory: row.categoryName,
+                      },
                     })
                   }
                 />
               </View>
               <ScalePressable
+                disabled={busy || !budget}
                 accessibilityRole="switch"
-                accessibilityState={{ checked: row.rollover }}
+                accessibilityState={{
+                  checked: row.rolloverEnabled,
+                  disabled: busy || !budget,
+                }}
                 onPress={() => {
-                  if (!budget.allocations.some((item) => item.id === row.id))
-                    return showInfo("Add an allocation first.");
-                  save({
-                    ...budget,
-                    allocations: budget.allocations.map((item) =>
-                      item.id === row.id
-                        ? { ...item, rollover: !item.rollover }
-                        : item,
-                    ),
-                  });
-                  showInfo(
-                    "Rollover preference saved locally. Carried amounts await the verified API rule.",
-                    "Rollover preview",
-                  );
+                  if (budget)
+                    void write(
+                      {
+                        kind: "category",
+                        id: budget.budgetId,
+                        categoryId: row.categoryId,
+                        patch: { rolloverEnabled: !row.rolloverEnabled },
+                      },
+                      month,
+                    ).catch((e) => showError(getErrorMessage(e)));
                 }}
                 className="min-h-11 justify-center"
               >
                 <Text className="text-xs text-primaryGreen">
-                  Rollover {row.rollover ? "On" : "Off"} · preference only
+                  Rollover {row.rolloverEnabled ? "On" : "Off"}
                 </Text>
               </ScalePressable>
             </View>
@@ -270,218 +293,154 @@ export default function BudgetScreen() {
       )}
       {operation && budget && (
         <BudgetOperation
-          key={`${month}:${operation.kind}:${operation.id}`}
+          key={month + operation.kind + operation.id}
           budget={budget}
           operation={operation}
-          onClose={() => setOperation(null)}
+          onClose={() => {
+            if (!busy) setOperation(null);
+          }}
         />
       )}
     </FeaturePage>
   );
 }
-
 function BudgetOperation({
   budget,
   operation,
   onClose,
 }: {
-  budget: LocalBudget;
+  budget: BudgetRecord;
   operation: Operation;
   onClose: () => void;
 }) {
-  const { save } = useBudget();
-  const { entries } = useExpensePreview();
-  const { showError, showConfirm, showInfo } = useAlertDialog();
-  const summary = budgetSummary(budget, entries);
-  const target = summary.categories.find((row) => row.id === operation.id);
+  const { write, busy } = useBudget(),
+    { showError } = useAlertDialog(),
+    target = budget.categories.find((c) => c.categoryId === operation.id);
   const [amount, setAmount] = useState(
-    operation.kind === "move" ? "" : String(target?.amount ?? ""),
-  );
-  const [source, setSource] = useState("");
-  const [thresholds, setThresholds] = useState([...budget.thresholds]);
-  const [aiStep, setAiStep] = useState(0);
-  const [answer, setAnswer] = useState("");
-  const [sample, setSample] = useState(false);
-  const submit = () => {
+      operation.kind === "income"
+        ? String(budget.expectedIncome)
+        : operation.kind === "move"
+          ? ""
+          : String(target?.plannedAmount ?? ""),
+    ),
+    [source, setSource] = useState(""),
+    [thresholds, setThresholds] = useState([
+      ...budget.preferences.defaultAlertThresholds,
+    ]);
+  const submit = async () => {
     try {
-      if (operation.kind === "settings") save({ ...budget, thresholds });
-      else if (operation.kind === "move")
-        save(
-          moveAllocation(
-            budget,
-            source,
-            operation.id ?? "",
-            parseMoney(amount, true),
-            entries,
-          ),
+      if (operation.kind === "settings")
+        await write(
+          {
+            kind: "update",
+            id: budget.budgetId,
+            patch: { preferences: { defaultAlertThresholds: thresholds } },
+          },
+          budget.month,
         );
-      else if (target)
-        save({
-          ...budget,
-          allocations: budget.allocations.some((row) => row.id === target.id)
-            ? budget.allocations.map((row) =>
-                row.id === target.id
-                  ? { ...row, amount: parseMoney(amount) }
-                  : row,
-              )
-            : [
-                ...budget.allocations,
-                {
-                  id: target.id,
-                  name: target.name,
-                  amount: parseMoney(amount),
-                  rollover: false,
-                },
-              ],
-        });
+      else if (operation.kind === "income")
+        await write(
+          {
+            kind: "update",
+            id: budget.budgetId,
+            patch: { expectedIncome: parseMoney(amount) },
+          },
+          budget.month,
+        );
+      else if (operation.kind === "category")
+        await write(
+          {
+            kind: "category",
+            id: budget.budgetId,
+            categoryId: operation.id!,
+            patch: { plannedAmount: parseMoney(amount) },
+          },
+          budget.month,
+        );
+      else {
+        const value = parseMoney(amount, true),
+          from = budget.categories.find((c) => c.categoryId === source);
+        if (
+          !from ||
+          !target ||
+          source === target.categoryId ||
+          value > from.plannedAmount
+        )
+          throw Error(
+            "Choose different existing categories and an amount within the source planned allocation.",
+          );
+        await write(
+          {
+            kind: "move",
+            id: budget.budgetId,
+            sourceCategoryId: source,
+            destinationCategoryId: target.categoryId,
+            amount: value,
+          },
+          budget.month,
+        );
+      }
       onClose();
-    } catch (error) {
-      showError((error as Error).message);
+    } catch (e) {
+      showError(getErrorMessage(e));
     }
   };
   return (
     <FeatureModal
       title={
-        operation.kind === "ai"
-          ? "AI Budget Builder · design preview"
+        operation.kind === "move"
+          ? "Move planned allocation"
           : operation.kind === "settings"
             ? "Budget settings"
-            : operation.kind === "move"
-              ? `Cover ${target?.name ?? "category"}`
-              : `Edit ${target?.name ?? "category"}`
+            : operation.kind === "income"
+              ? "Expected Income"
+              : "Edit " + target?.categoryName
       }
-      onClose={onClose}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
     >
-      {operation.kind === "ai" ? (
-        <>
-          <Text className="text-xs text-primaryGray">
-            No AI service request is made. Answers are draft-only and reset on
-            Close.
-          </Text>
-          <Text className="font-PlusJakartaSans-SemiBold text-sm">
-            {
-              [
-                "What are your monthly priorities?",
-                "Any unusual spending this month?",
-                "Review a sample allocation?",
-              ][aiStep]
-            }
-          </Text>
-          <FeatureField
-            label="Your answer (design preview)"
-            value={answer}
-            onChangeText={setAnswer}
-            multiline
-          />
-          <CommonButton
-            buttonText={aiStep < 2 ? "Next question" : "Show sample plan"}
-            onPressFunc={() =>
-              aiStep < 2
-                ? (setAiStep(aiStep + 1), setAnswer(""))
-                : setSample(true)
-            }
-          />
-          {sample && (
-            <>
-              <Text className="text-sm text-primaryGray">
-                Sample only: divide current expected income equally among your
-                existing allocated categories. This is not an AI recommendation.
-              </Text>
-              <CommonButton
-                buttonText="Apply sample to local budget"
-                onPressFunc={() => {
-                  if (!budget.allocations.length)
-                    return showInfo("Allocate categories first.");
-                  showConfirm(
-                    "Replace category limits with this explicitly demonstrated sample?",
-                    () => {
-                      const cents = Math.round(budget.income * 100);
-                      const each = Math.floor(
-                        cents / budget.allocations.length,
-                      );
-                      save({
-                        ...budget,
-                        allocations: budget.allocations.map((row, index) => ({
-                          ...row,
-                          amount:
-                            (index === budget.allocations.length - 1
-                              ? cents - each * index
-                              : each) / 100,
-                        })),
-                      });
-                      onClose();
-                    },
-                    "Apply sample plan",
-                  );
-                }}
-              />
-            </>
-          )}
-          <CommonButton
-            variant="secondary"
-            buttonText="Generate with AI (not connected)"
-            onPressFunc={() =>
-              showInfo(
-                "Actual generation, history and usage limits will be connected with the Budget AI API.",
-              )
-            }
-          />
-          <CommonButton
-            variant="secondary"
-            buttonText="Restart"
-            onPressFunc={() => {
-              setAiStep(0);
-              setAnswer("");
-              setSample(false);
-            }}
-          />
-        </>
-      ) : operation.kind === "settings" ? (
+      {operation.kind === "settings" ? (
         <>
           {[80, 100].map((value) => (
             <ScalePressable
               key={value}
+              disabled={busy}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: thresholds.includes(value) }}
               onPress={() =>
                 setThresholds((current) =>
                   current.includes(value)
-                    ? current.filter((item) => item !== value)
+                    ? current.filter((v) => v !== value)
                     : [...current, value],
                 )
               }
               className="min-h-12 justify-center rounded bg-inputField px-3"
             >
               <Text>
-                {thresholds.includes(value) ? "☑" : "☐"} {value}% alert
+                {thresholds.includes(value) ? "✓" : "○"} {value}% alert
+                preference
               </Text>
             </ScalePressable>
           ))}
           <Text className="text-xs text-primaryGray">
-            Preference only. Notifications are not scheduled or delivered.
+            Preferences do not establish notification delivery.
           </Text>
-          <CommonButton buttonText="Save preferences" onPressFunc={submit} />
         </>
       ) : (
         <>
           {operation.kind === "move" && (
-            <>
-              <Text className="text-xs text-primaryGray">
-                Changes planning allocations only; expense records stay
-                unchanged.
-              </Text>
-              <FeatureChoice
-                label="Move from"
-                value={source}
-                options={budget.allocations
-                  .filter((row) => row.id !== target?.id)
-                  .map((row) => ({
-                    id: row.id,
-                    name: `${row.name} · available ${summary.categories.find((item) => item.id === row.id)?.remaining ?? 0}`,
-                  }))}
-                onChange={setSource}
-              />
-            </>
+            <FeatureChoice
+              label="Move from"
+              value={source}
+              options={budget.categories
+                .filter((c) => c.categoryId !== operation.id)
+                .map((c) => ({
+                  id: c.categoryId,
+                  name: c.categoryName + " (planned " + c.plannedAmount + ")",
+                }))}
+              onChange={setSource}
+            />
           )}
           <FeatureField
             label="Amount"
@@ -489,14 +448,13 @@ function BudgetOperation({
             onChangeText={setAmount}
             keyboardType="decimal-pad"
           />
-          <CommonButton
-            buttonText={
-              operation.kind === "move" ? "Move money" : "Save allocation"
-            }
-            onPressFunc={submit}
-          />
         </>
       )}
+      <CommonButton
+        buttonText={busy ? "Saving…" : "Save"}
+        disabledCondition1={busy}
+        onPressFunc={() => void submit()}
+      />
     </FeatureModal>
   );
 }

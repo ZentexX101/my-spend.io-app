@@ -3,29 +3,45 @@ import { useFeatureNavigation } from "@/hooks/useFeatureNavigation";
 import { Text, View } from "react-native";
 import CommonButton from "@/components/CommonButton";
 import ScalePressable from "@/components/ui/ScalePressable";
-import { useBudget } from "@/providers/BudgetProvider";
+import { useBudgetSummary } from "@/hooks/useBudgetData";
 import { useShoppingNotes } from "@/providers/ShoppingNotesProvider";
-import { useExpensePreview } from "@/hooks/useExpensePreview";
+
 import { useAuth } from "@/providers/AuthContexProvider";
-import { budgetSummary, formatLocalMoney, monthKey } from "@/utils/budget";
+import { formatLocalMoney, monthKey } from "@/utils/budget";
 export default function HomePlanningSummary() {
   const navigate = useFeatureNavigation();
-  const { budgets } = useBudget();
+  const query = useBudgetSummary(monthKey());
   const { notes } = useShoppingNotes();
-  const { entries } = useExpensePreview();
+
   const { user } = useAuth();
-  const budget = budgets[monthKey()];
-  const summary = budget ? budgetSummary(budget, entries) : null;
+  const summary = query.data?.hasBudget ? query.data : null;
+  const budget = summary;
   return (
     <View className="gap-4">
       <View className="gap-3 rounded-xl border border-inputFieldBorder p-4">
         <Text className="font-PlusJakartaSans-SemiBold text-base">
           Monthly Budget
         </Text>
+        {query.data === undefined && !query.isError ? (
+          <View
+            accessibilityLabel="Loading monthly Budget"
+            className="h-12 rounded bg-inputField"
+          />
+        ) : null}
+        {query.isError && (
+          <CommonButton
+            size="compact"
+            variant="secondary"
+            buttonText="Retry Budget summary"
+            onPressFunc={() => void query.refetch()}
+          />
+        )}
         <Text className="text-xs text-primaryGray">
           {summary
-            ? `Spent ${formatLocalMoney(summary.spent, user?.currency)} · Remaining ${formatLocalMoney(summary.remaining, user?.currency)}`
-            : "Plan this month's category limits."}
+            ? `Spent ${formatLocalMoney(summary.totalSpent, user?.currency)} · Remaining ${formatLocalMoney(summary.remaining, user?.currency)}`
+            : query.data
+              ? "Plan this month's category limits."
+              : "Budget summary unavailable."}
         </Text>
         <CommonButton
           size="compact"
