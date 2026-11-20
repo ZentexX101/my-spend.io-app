@@ -1,4 +1,5 @@
-// Real local arithmetic/parser rules: month boundaries, cents, copy isolation and line-price semantics.
+/* global __dirname */
+// Pure/legacy helper and parser regressions. Dedicated Budget/Note API tests establish the new server-backed UI contracts.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const ts = require("typescript");
@@ -39,7 +40,7 @@ test("money precision, allocation bounds and leap-month validation", () => {
   assert.equal(b.shiftMonth("2026-01", -1), "2025-12");
   assert.throws(() => b.validateBudget({ ...plan, income: 99 }));
 });
-test("live spending filters dates, includes unbudgeted categories and moves only unspent allocation", () => {
+test("legacy preview helper keeps date/copy arithmetic isolated; server Budget UI no longer uses its spending/move rules", () => {
   const expenses = [
     { date: "2026-11-01", amount: 20, category: { id: "food", name: "Food" } },
     { date: "2026-10-31", amount: 99, category: { id: "food", name: "Food" } },
@@ -110,7 +111,7 @@ test("unknown expense categories stay visible, month spending is included and em
     0,
   );
 });
-test("note normalization preserves explicit zero, rejects duplicate IDs and invalid price drafts cannot produce NaN totals", () => {
+test("note normalization preserves explicit zero and unchecked intent, rejects duplicate IDs and invalid prices", () => {
   const item = { ...n.emptyNoteItem(), name: "Milk", actual: "0" };
   const saved = n.normalizeNote({
     id: "note",
@@ -120,7 +121,7 @@ test("note normalization preserves explicit zero, rejects duplicate IDs and inva
     items: [item],
   });
   assert.equal(saved.title, "Milk");
-  assert.equal(saved.items[0].purchased, true);
+  assert.equal(saved.items[0].purchased, false); // Amount alone must not silently undo an explicit uncheck.
   assert.throws(() => n.normalizeItems([item, { ...item }]));
   assert.throws(() => n.normalizeItems([{ ...item, actual: "." }]));
   assert.ok(
@@ -129,66 +130,4 @@ test("note normalization preserves explicit zero, rejects duplicate IDs and inva
     ),
   );
 });
-test("session notes copy drafts on save and stale edit cannot recreate a removed note", () => {
-  let current,
-    state = [];
-  const react = {
-    createContext: () => ({ Provider: "Provider" }),
-    useRef: () => (current ??= { current: state }),
-    useState: () => [
-      state,
-      (value) => {
-        state = value;
-      },
-    ],
-    useMemo: (build) => build(),
-  };
-  const exports = {};
-  const code = ts.transpileModule(
-    fs.readFileSync(
-      __dirname + "/../providers/ShoppingNotesProvider.tsx",
-      "utf8",
-    ),
-    {
-      compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2020,
-        jsx: ts.JsxEmit.ReactJSX,
-      },
-    },
-  ).outputText;
-  vm.runInNewContext(code, {
-    exports,
-    require: (name) =>
-      name === "react"
-        ? react
-        : name === "react/jsx-runtime"
-          ? { jsx: (type, props) => ({ props }) }
-          : n,
-  });
-  const render = () =>
-    exports.ShoppingNotesProvider({ children: null }).props.value;
-  const draft = {
-    id: "n",
-    title: "",
-    category: "Shopping",
-    status: "active",
-    items: [{ ...n.emptyNoteItem(), name: "Rice" }],
-  };
-  const store = render();
-  store.save(draft);
-  draft.items[0].name = "Changed unsaved";
-  assert.equal(render().notes[0].items[0].name, "Rice");
-  store.save(
-    {
-      ...draft,
-      items: [{ ...draft.items[0], purchased: true }],
-      status: "completed",
-    },
-    true,
-  );
-  assert.equal(render().notes[0].status, "completed");
-  store.remove("n");
-  assert.throws(() => store.save(draft, true));
-  assert.equal(render().notes.length, 0);
-});
+// Server Notes provider mutation/ownership/reconciliation coverage now lives in noteApi.test.cjs.

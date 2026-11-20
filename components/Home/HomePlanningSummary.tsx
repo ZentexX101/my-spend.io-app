@@ -1,17 +1,18 @@
 import { useFeatureNavigation } from "@/hooks/useFeatureNavigation";
-// Small live summaries consume the same session stores; no hidden feature screens are mounted.
+// Small Budget and latest4 Notes queries reuse account cache; no hidden feature screens are mounted.
 import { Text, View } from "react-native";
 import CommonButton from "@/components/CommonButton";
 import ScalePressable from "@/components/ui/ScalePressable";
 import { useBudgetSummary } from "@/hooks/useBudgetData";
-import { useShoppingNotes } from "@/providers/ShoppingNotesProvider";
+import { useNotesList } from "@/hooks/useNotesData";
 
 import { useAuth } from "@/providers/AuthContexProvider";
 import { formatLocalMoney, monthKey } from "@/utils/budget";
 export default function HomePlanningSummary() {
   const navigate = useFeatureNavigation();
   const query = useBudgetSummary(monthKey());
-  const { notes } = useShoppingNotes();
+  const recent = useNotesList({ page: 1, limit: 4 });
+  const notes = recent.data?.notes ?? [];
 
   const { user } = useAuth();
   const summary = query.data?.hasBudget ? query.data : null;
@@ -54,33 +55,52 @@ export default function HomePlanningSummary() {
         <Text className="font-PlusJakartaSans-SemiBold text-base">
           Recent Notes
         </Text>
-        {notes
-          .filter((row) => row.status !== "archived")
-          .slice(0, 3)
-          .map((row) => (
-            <ScalePressable
-              key={row.id}
-              accessibilityRole="button"
-              onPress={() =>
-                navigate({
-                  pathname: "/note-details",
-                  params: { id: row.id },
-                })
-              }
-              className="min-h-11 justify-center"
-            >
-              <Text numberOfLines={1} className="text-sm text-primaryBlack">
-                {row.title}
-              </Text>
-              <Text className="text-xs text-primaryGray">
-                {row.status} · {row.items.length} items
-              </Text>
-            </ScalePressable>
-          ))}
-        {!notes.some((row) => row.status !== "archived") && (
+        {recent.data === undefined && !recent.isError && (
+          <View
+            accessibilityLabel="Loading Recent Notes"
+            className="h-24 rounded-lg bg-inputField"
+          />
+        )}
+        {recent.isError && (
+          <CommonButton
+            size="compact"
+            variant="secondary"
+            buttonText="Retry Recent Notes"
+            onPressFunc={() => void recent.refetch()}
+          />
+        )}
+        {notes.map((row) => (
+          <ScalePressable
+            key={row.id}
+            accessibilityRole="button"
+            onPress={() =>
+              navigate({
+                pathname: "/note-details",
+                params: { id: row.id },
+              })
+            }
+            className="min-h-11 justify-center"
+          >
+            <Text numberOfLines={1} className="text-sm text-primaryBlack">
+              {row.title}
+            </Text>
+            <Text className="text-xs text-primaryGray">
+              {row.category} - {row.status} - {row.totalItems} items -{" "}
+              {new Date(row.updatedAt).toLocaleDateString()}
+            </Text>
+          </ScalePressable>
+        ))}
+        {recent.data && notes.length === 0 && (
           <Text className="text-xs text-primaryGray">
             Create a shopping list to see it here.
           </Text>
+        )}
+        {!notes.length && recent.data && (
+          <CommonButton
+            size="compact"
+            buttonText="Create Note"
+            onPressFunc={() => navigate("/note-edit")}
+          />
         )}
         <CommonButton
           size="compact"

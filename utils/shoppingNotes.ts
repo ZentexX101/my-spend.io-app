@@ -79,7 +79,7 @@ export function normalizeItems(items: NoteItem[]) {
       detail: row.detail.trim(),
       estimated: row.estimated.trim(),
       actual: row.actual.trim(),
-      purchased: row.actual.trim() !== "" || row.purchased,
+      purchased: row.purchased,
     };
   });
 }

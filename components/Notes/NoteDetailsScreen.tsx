@@ -1,75 +1,189 @@
-import { useFeatureNavigation } from "@/hooks/useFeatureNavigation";
-// Shopping progress stays a draft until Save/Complete; conversion remains a truthful API-pending action.
-import { useState } from "react";
+// Shopping edits are a private draft. Only explicit Save/Complete writes, and Details saves progress before backend Expense conversion.
+import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import FeaturePage, { LocalNotice } from "@/components/ui/FeaturePage";
+import { useLocalSearchParams, useRouter, useNavigation } from "expo-router";
+import { usePreventRemove } from "@react-navigation/native";
+import FeaturePage from "@/components/ui/FeaturePage";
 import { FeatureField, ProgressBar } from "@/components/ui/FeatureControls";
 import CommonButton from "@/components/CommonButton";
 import ScalePressable from "@/components/ui/ScalePressable";
 import { useShoppingNotes } from "@/providers/ShoppingNotesProvider";
+import { useNoteDetail } from "@/hooks/useNotesData";
 import { useAuth } from "@/providers/AuthContexProvider";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
+import { useFeatureNavigation } from "@/hooks/useFeatureNavigation";
 import { formatLocalMoney } from "@/utils/budget";
-import {
-  normalizeItems,
-  noteTotals,
-  type ShoppingNote,
-} from "@/utils/shoppingNotes";
+import { noteTotals, normalizeItems } from "@/utils/shoppingNotes";
+import { nextNoteStatus, type SavedNote } from "@/api/apis/noteService";
+import { getErrorMessage } from "@/utils/errrorHandler";
 export default function NoteDetailsScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { notes } = useShoppingNotes();
-  const note = notes.find((row) => row.id === id);
-  if (!note)
+  const { id } = useLocalSearchParams<{ id: string }>(),
+    query = useNoteDetail(id),
+    { user } = useAuth();
+  if (!id)
     return (
       <FeaturePage title="Note unavailable">
-        <Text>This note no longer exists. Return to Notes.</Text>
+        <Text className="text-sm text-primaryGray">
+          Choose a Note from the Notes list.
+        </Text>
       </FeaturePage>
     );
-  return <NoteDetails key={`${note.id}:${note.updatedAt}`} note={note} />;
-}
-function NoteDetails({ note }: { note: ShoppingNote }) {
-  const router = useRouter();
-  const navigate = useFeatureNavigation();
-  const { save, remove } = useShoppingNotes();
-  const { user } = useAuth();
-  const { showError, showConfirm, showInfo } = useAlertDialog();
-  const [shopping, setShopping] = useState(false);
-  const [items, setItems] = useState(() =>
-    note.items.map((row) => ({ ...row })),
-  );
-  const totals = noteTotals(items);
-  const money = (value: number) => formatLocalMoney(value, user?.currency);
-  const commit = (complete = false) => {
-    try {
-      const normalized = normalizeItems(items);
-      save(
-        {
-          ...note,
-          items: normalized,
-          status: complete ? "completed" : "shopping",
-        },
-        true,
-      );
-      setShopping(false);
-    } catch (failure) {
-      showError((failure as Error).message);
-    }
-  };
-  const convert = () =>
-    showInfo(
-      "The website sends this note ID to its conversion API. The server's expense mapping is not available in the frontend, so this preview creates no expense. API integration will connect this action.",
-      "Add to Expenses · API pending",
+  if (query.data === undefined)
+    return (
+      <FeaturePage title="Note details">
+        {query.isError ? (
+          <>
+            <Text className="text-sm text-primaryGray">
+              {(query.error as { response?: { status?: number } }).response
+                ?.status === 404
+                ? "This Note no longer exists. Return to Notes."
+                : "The Note could not load."}
+            </Text>
+            <CommonButton
+              buttonText="Retry Note"
+              onPressFunc={() => void query.refetch()}
+            />
+          </>
+        ) : (
+          <View
+            accessibilityLabel="Loading Note"
+            className="h-40 rounded-xl bg-inputField"
+          />
+        )}
+      </FeaturePage>
     );
   return (
+    <NoteDetails
+      key={user?.userId + ":" + id}
+      note={query.data}
+      refresh={() => void query.refetch()}
+      fetchError={query.error}
+    />
+  );
+}
+function NoteDetails({
+  note,
+  refresh,
+  fetchError,
+}: {
+  note: SavedNote;
+  refresh: () => void;
+  fetchError: unknown;
+}) {
+  const router = useRouter(),
+    navigation = useNavigation(),
+    navigate = useFeatureNavigation(),
+    { progress, remove, setStatus, convert, verify, busy } = useShoppingNotes(),
+    { user } = useAuth(),
+    { showError, showConfirm, showInfo, showSuccess } = useAlertDialog();
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const account = useRef(user?.userId);
+  account.current = user?.userId;
+  const [shopping, setShopping] = useState(false),
+    [items, setItems] = useState(() => note.items.map((i) => ({ ...i }))),
+    [leaving, setLeaving] = useState<null | "back" | "expense">(null),
+    [uncertain, setUncertain] = useState(false);
+  const dirty =
+    shopping && JSON.stringify(items) !== JSON.stringify(note.items);
+  useEffect(() => {
+    if (!shopping || note.expenseConverted) {
+      setItems(note.items.map((i) => ({ ...i })));
+      if (note.expenseConverted) setShopping(false);
+    }
+  }, [note, shopping]);
+  usePreventRemove(!leaving && (busy || dirty), ({ data }) => {
+    if (busy) return;
+    showConfirm(
+      "Discard unsaved shopping changes?",
+      () => navigation.dispatch(data.action),
+      "Discard changes",
+    );
+  });
+  useEffect(() => {
+    if (leaving === "back") router.back();
+    if (leaving === "expense") router.replace("/expense");
+  }, [leaving, router]);
+  const draftTotals = noteTotals(items),
+    totals = shopping
+      ? draftTotals
+      : {
+          count: note.totalItems,
+          purchased: note.purchasedItems,
+          progress: note.progress,
+          estimated: note.estimatedTotal,
+          actual: note.actualTotal,
+        };
+  const money = (v: number) => formatLocalMoney(v, user?.currency);
+  const locked = busy || note.expenseConverted || uncertain;
+  const task = async (fn: () => Promise<unknown>) => {
+    const expected = user?.userId;
+    try {
+      await fn();
+    } catch (e) {
+      if (alive.current && account.current === expected)
+        showError(getErrorMessage(e));
+    }
+  };
+  const commit = async (complete = false) =>
+    task(async () => {
+      const clean = normalizeItems(items);
+      if (complete && clean.some((i) => !i.purchased))
+        throw Error("Purchase every item before completing shopping.");
+      await progress(
+        note.id,
+        clean,
+        complete ? "completed" : nextNoteStatus(clean),
+      );
+      setShopping(false);
+      showSuccess("Shopping progress saved.");
+    });
+  const addExpense = () =>
+    task(async () => {
+      const clean = normalizeItems(items);
+      if (!clean.some((i) => i.purchased))
+        throw Error("Mark at least one purchased item.");
+      try {
+        await convert(note.id, { ...note, items: clean });
+        showSuccess("Purchased items are in Expenses.");
+        setLeaving("expense");
+      } catch (e) {
+        setUncertain(true);
+        throw e;
+      }
+    });
+  return (
     <FeaturePage title={shopping ? "Shopping mode" : "Note details"}>
-      <LocalNotice />
+      {fetchError ? (
+        <CommonButton
+          variant="secondary"
+          buttonText="Could not refresh Note. Retry"
+          onPressFunc={refresh}
+        />
+      ) : null}
       <Text className="font-PlusJakartaSans-SemiBold text-lg">
         {note.title}
       </Text>
       <Text className="text-xs text-primaryGray">
-        {note.category} · {note.status}
+        {note.category} · {note.status} · Updated{" "}
+        {new Date(note.updatedAt).toLocaleString()}
       </Text>
+      {note.expenseConverted && (
+        <Text className="text-sm text-primaryGreen">
+          In Expenses · Editing shopping items is locked.
+        </Text>
+      )}
+      {note.expenseConverted && note.purchasedItems < note.totalItems && (
+        <Text className="text-xs text-primaryGray">
+          Only purchased items were added. Remaining items in this Note are
+          locked.
+        </Text>
+      )}
       <View className="gap-2 rounded-xl bg-inputField p-4">
         <Text className="text-sm">
           Purchased {totals.purchased}/{totals.count} · {totals.progress}%
@@ -79,16 +193,44 @@ function NoteDetails({ note }: { note: ShoppingNote }) {
           Estimated {money(totals.estimated)} · Actual {money(totals.actual)}
         </Text>
       </View>
+      {uncertain && (
+        <View className="gap-2 rounded-lg bg-inputField p-3">
+          <Text className="text-xs text-primaryGray">
+            Progress may already be saved. Verify the conversion result before
+            another action.
+          </Text>
+          <CommonButton
+            buttonText="Verify result"
+            disabledCondition1={busy}
+            onPressFunc={() =>
+              void task(async () => {
+                const result = await verify(note.id);
+                if (result.expenseConverted) {
+                  setUncertain(false);
+                  setShopping(false);
+                  showInfo("The server confirms this Note is in Expenses.");
+                } else {
+                  setUncertain(false);
+                  showInfo(
+                    "The current Note is not marked converted. If a previous request timed out, its conversion remains blocked until the outcome can be established.",
+                  );
+                }
+              })
+            }
+          />
+        </View>
+      )}
       {!shopping ? (
         <View className="gap-2">
           <CommonButton
             buttonText="Start / resume shopping"
-            disabledCondition1={note.status === "archived"}
+            disabledCondition1={locked || note.status === "archived"}
             onPressFunc={() => setShopping(true)}
           />
           <CommonButton
             variant="secondary"
             buttonText="Edit note"
+            disabledCondition1={locked}
             onPressFunc={() =>
               navigate({ pathname: "/note-edit", params: { id: note.id } })
             }
@@ -97,26 +239,26 @@ function NoteDetails({ note }: { note: ShoppingNote }) {
       ) : (
         <>
           <Text className="text-xs text-primaryGray">
-            Actual price is the total for this item line. Blank uses quantity ×
-            estimated unit price; zero is kept as zero. Changes save only with
-            the buttons below.
+            Amount Paid is the total for the whole row. Blank uses quantity ×
+            estimated unit price; zero stays zero. Changes save only using the
+            buttons below.
           </Text>
           <CommonButton
-            buttonText="Save progress"
-            onPressFunc={() => commit()}
+            buttonText={busy ? "Saving..." : "Save progress"}
+            disabledCondition1={locked}
+            onPressFunc={() => void commit()}
           />
-          <Text className="text-xs text-primaryGray">
-            Complete becomes available after every item is marked purchased.
-          </Text>
           <CommonButton
             buttonText="Complete shopping"
             disabledCondition1={
-              !totals.count || totals.purchased !== totals.count
+              locked || !totals.count || totals.purchased !== totals.count
             }
             onPressFunc={() =>
               showConfirm(
                 "Save all items as completed?",
-                () => commit(true),
+                () => {
+                  void commit(true);
+                },
                 "Complete shopping",
               )
             }
@@ -124,8 +266,9 @@ function NoteDetails({ note }: { note: ShoppingNote }) {
           <CommonButton
             variant="secondary"
             buttonText="Cancel shopping changes"
+            disabledCondition1={busy}
             onPressFunc={() => {
-              setItems(note.items.map((row) => ({ ...row })));
+              setItems(note.items.map((i) => ({ ...i })));
               setShopping(false);
             }}
           />
@@ -140,17 +283,21 @@ function NoteDetails({ note }: { note: ShoppingNote }) {
             {row.name}
           </Text>
           <Text className="text-xs text-primaryGray">
-            {row.quantity} {row.unit} {row.detail ? `· ${row.detail}` : ""}
+            {row.quantity} {row.unit} {row.detail ? "· " + row.detail : ""}
           </Text>
           <Text className="text-xs text-primaryGray">
             Estimated unit price {money(Number(row.estimated || 0))} ·{" "}
             {row.purchased ? "Purchased" : "Pending"}
           </Text>
-          {shopping && (
+          {shopping && !note.expenseConverted && (
             <>
               <ScalePressable
+                disabled={locked}
                 accessibilityRole="checkbox"
-                accessibilityState={{ checked: row.purchased }}
+                accessibilityState={{
+                  checked: row.purchased,
+                  disabled: locked,
+                }}
                 onPress={() =>
                   setItems((current) =>
                     current.map((item) =>
@@ -167,23 +314,18 @@ function NoteDetails({ note }: { note: ShoppingNote }) {
                 className="min-h-12 justify-center rounded bg-inputField px-3"
               >
                 <Text className="text-primaryGreen">
-                  {row.purchased ? "☑ Purchased" : "☐ Mark purchased"}
+                  {row.purchased ? "✓ Purchased" : "○ Mark purchased"}
                 </Text>
               </ScalePressable>
               <FeatureField
-                label="Actual total price (optional)"
+                label="Amount Paid (row total, optional)"
                 keyboardType="decimal-pad"
                 value={row.actual}
+                editable={!locked && row.purchased}
                 onChangeText={(actual) =>
                   setItems((current) =>
                     current.map((item) =>
-                      item.id === row.id
-                        ? {
-                            ...item,
-                            actual,
-                            purchased: actual.trim() !== "" || item.purchased,
-                          }
-                        : item,
+                      item.id === row.id ? { ...item, actual } : item,
                     ),
                   )
                 }
@@ -192,39 +334,50 @@ function NoteDetails({ note }: { note: ShoppingNote }) {
           )}
         </View>
       ))}
+      <CommonButton
+        buttonText={
+          note.expenseConverted
+            ? "Already in Expenses"
+            : busy
+              ? "Saving..."
+              : "Add to Expenses"
+        }
+        disabledCondition1={locked || !totals.purchased}
+        onPressFunc={() => void addExpense()}
+      />
       {!shopping && (
         <>
-          <CommonButton
-            buttonText="Add to Expenses"
-            disabledCondition1={!totals.purchased}
-            onPressFunc={convert}
-          />
           <CommonButton
             variant="secondary"
             buttonText={
               note.status === "archived" ? "Restore note" : "Archive note"
             }
+            disabledCondition1={busy || uncertain}
             onPressFunc={() =>
-              save(
-                {
-                  ...note,
-                  status: note.status === "archived" ? "active" : "archived",
-                },
-                true,
-              )
+              void task(async () => {
+                await setStatus(
+                  note.id,
+                  note.status === "archived" ? "active" : "archived",
+                );
+              })
             }
           />
           <CommonButton
             variant="destructive"
             buttonText="Delete note"
+            disabledCondition1={busy || uncertain}
             onPressFunc={() =>
               showConfirm(
-                "Delete only this local note? Expense records remain unchanged.",
+                note.expenseConverted
+                  ? "Delete this Note only? Its linked Expense will remain."
+                  : "Delete this Note? Expense records remain unchanged.",
                 () => {
-                  remove(note.id);
-                  router.back();
+                  void task(async () => {
+                    await remove(note.id);
+                    setLeaving("back");
+                  });
                 },
-                "Delete note",
+                "Delete Note",
               )
             }
           />

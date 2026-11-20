@@ -1,27 +1,31 @@
+import type { SavedNote } from "@/api/apis/noteService";
+import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useFeatureNavigation } from "@/hooks/useFeatureNavigation";
-// Native Notes list: local search/filter and recycled rows, shared with Home's session store.
-import { useMemo, useState } from "react";
+// Server search/filter/page results use recycled rows and the existing UI-thread green scrollbar.
+import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import Animated, {
   useAnimatedScrollHandler,
   useSharedValue,
 } from "react-native-reanimated";
-import FeaturePage, { LocalNotice } from "@/components/ui/FeaturePage";
+import FeaturePage from "@/components/ui/FeaturePage";
 import { FeatureChoice, FeatureField } from "@/components/ui/FeatureControls";
 import ScrollIndicator from "@/components/ui/ScrollIndicator";
 import ScalePressable from "@/components/ui/ScalePressable";
 import CommonButton from "@/components/CommonButton";
 import { useShoppingNotes } from "@/providers/ShoppingNotesProvider";
-import {
-  NOTE_STATUSES,
-  noteTotals,
-  type ShoppingNote,
-} from "@/utils/shoppingNotes";
-const NoteList = Animated.createAnimatedComponent(FlashList<ShoppingNote>);
+import { useNotesList } from "@/hooks/useNotesData";
+import { useCatalogOptions } from "@/providers/CatalogProvider";
+import { EXPENSE_CATEGORY_OPTIONS } from "@/utils/constants/expense";
+import { NOTE_STATUSES, NOTE_CATEGORIES } from "@/utils/shoppingNotes";
+const NoteList = Animated.createAnimatedComponent(FlashList<SavedNote>);
 export default function NotesScreen() {
   const navigate = useFeatureNavigation();
-  const { notes } = useShoppingNotes();
+  const { busy, convert, remove } = useShoppingNotes();
+  const { showError, showConfirm, showSuccess } = useAlertDialog();
+  const categories = useCatalogOptions("Expense", EXPENSE_CATEGORY_OPTIONS);
+  const [page, setPage] = useState(1);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [category, setCategory] = useState("");
@@ -32,24 +36,21 @@ export default function NotesScreen() {
   const onScroll = useAnimatedScrollHandler((event) => {
     offset.value = event.contentOffset.y;
   });
-  const results = useMemo(
-    () =>
-      notes
-        .filter(
-          (note) =>
-            (!status || note.status === status) &&
-            (!category || note.category === category) &&
-            `${note.title} ${note.items.map((row) => row.name).join(" ")}`
-              .toLowerCase()
-              .includes(query.trim().toLowerCase()),
-        )
-        .sort((a, b) => b.updatedAt - a.updatedAt),
-    [notes, status, category, query],
-  );
+  const remote = useNotesList({
+    page,
+    limit: 8,
+    searchText: query,
+    status,
+    category,
+  });
+  const results = remote.data?.notes ?? [];
+  useEffect(() => {
+    if (remote.data && page > 1 && remote.data.notes.length === 0)
+      setPage(Math.max(1, Math.ceil(remote.data.totalNotes / 8)));
+  }, [remote.data, page]);
   return (
     <FeaturePage title="Shopping Notes" scroll={false}>
       <View className="gap-3 p-4">
-        <LocalNotice />
         <CommonButton
           buttonText="Create note"
           onPressFunc={() => navigate("/note-edit")}
@@ -57,7 +58,10 @@ export default function NotesScreen() {
         <FeatureField
           label="Search notes or items"
           value={query}
-          onChangeText={setQuery}
+          onChangeText={(value) => {
+            setPage(1);
+            setQuery(value);
+          }}
         />
         <CommonButton
           variant="secondary"
@@ -74,25 +78,38 @@ export default function NotesScreen() {
                 { id: "", name: "All statuses" },
                 ...NOTE_STATUSES.map((id) => ({ id, name: id })),
               ]}
-              onChange={setStatus}
+              onChange={(value) => {
+                setPage(1);
+                setStatus(value);
+              }}
             />
             <FeatureChoice
               label="Category"
               value={category}
               options={[
                 { id: "", name: "All categories" },
-                ...[...new Set(notes.map((row) => row.category))].map((id) => ({
+                ...[
+                  ...new Set([
+                    ...NOTE_CATEGORIES,
+                    ...categories.map((row) => row.name),
+                    ...(category ? [category] : []),
+                  ]),
+                ].map((id) => ({
                   id,
                   name: id,
                 })),
               ]}
-              onChange={setCategory}
+              onChange={(value) => {
+                setPage(1);
+                setCategory(value);
+              }}
             />
             <CommonButton
               size="compact"
               variant="secondary"
               buttonText="Clear filters"
               onPressFunc={() => {
+                setPage(1);
                 setStatus("");
                 setCategory("");
                 setQuery("");
@@ -105,8 +122,23 @@ export default function NotesScreen() {
         className="flex-1"
         onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
       >
+        {remote.isError && (
+          <CommonButton
+            variant="secondary"
+            buttonText="Retry Notes"
+            onPressFunc={() => void remote.refetch()}
+          />
+        )}
         <NoteList
           data={results}
+          ListHeaderComponent={
+            remote.isPending ? (
+              <View
+                accessibilityLabel="Loading Notes"
+                className="h-40 rounded-lg bg-inputField"
+              />
+            ) : null
+          }
           keyExtractor={(row) => row.id}
           onScroll={onScroll}
           scrollEventThrottle={16}
@@ -118,13 +150,20 @@ export default function NotesScreen() {
           maintainVisibleContentPosition={{ disabled: true }}
           ListEmptyComponent={
             <Text className="p-4 text-sm text-primaryGray">
-              {notes.length
-                ? "No notes match these filters."
-                : "No notes yet. Create a manual list or paste item lines."}
+              {remote.isPending
+                ? "Loading Notes..."
+                : remote.isError
+                  ? "Notes could not load."
+                  : query || status || category
+                    ? "No notes match these filters."
+                    : "No notes yet. Create a manual list or paste item lines."}
             </Text>
           }
           renderItem={({ item }) => {
-            const totals = noteTotals(item.items);
+            const totals = {
+              purchased: item.purchasedItems,
+              count: item.totalItems,
+            };
             return (
               <ScalePressable
                 accessibilityRole="button"
@@ -147,11 +186,71 @@ export default function NotesScreen() {
                   {item.category} · {item.status} · {totals.purchased}/
                   {totals.count} purchased
                 </Text>
+                {item.expenseConverted && (
+                  <Text className="text-xs text-primaryGreen">In Expenses</Text>
+                )}
+                <View className="flex-row gap-2">
+                  <CommonButton
+                    size="compact"
+                    variant="secondary"
+                    buttonText="Add to Expenses"
+                    disabledCondition1={
+                      busy || item.expenseConverted || !item.purchasedItems
+                    }
+                    onPressFunc={() =>
+                      void convert(item.id)
+                        .then(() =>
+                          showSuccess("Purchased items are in Expenses."),
+                        )
+                        .catch((e) => showError((e as Error).message))
+                    }
+                  />
+                  <CommonButton
+                    size="compact"
+                    variant="secondary"
+                    buttonText="Delete"
+                    disabledCondition1={busy}
+                    onPressFunc={() =>
+                      showConfirm(
+                        "Delete this Note only? Any linked Expense remains.",
+                        () => {
+                          void remove(item.id).catch((e) =>
+                            showError((e as Error).message),
+                          );
+                        },
+                        "Delete Note",
+                      )
+                    }
+                  />
+                </View>
                 <Text className="text-xs text-primaryGreen">View note →</Text>
               </ScalePressable>
             );
           }}
         />
+        <View className="flex-row items-center justify-between gap-2 p-2">
+          <CommonButton
+            size="compact"
+            variant="secondary"
+            buttonText="Previous"
+            disabledCondition1={page <= 1 || remote.isFetching}
+            onPressFunc={() => setPage(page - 1)}
+          />
+          <Text className="text-xs text-primaryGray">
+            Page {page} - {remote.data?.totalNotes ?? "..."} Notes
+          </Text>
+          <CommonButton
+            size="compact"
+            variant="secondary"
+            buttonText="Next"
+            disabledCondition1={
+              remote.isFetching ||
+              !remote.data ||
+              page * 8 >= remote.data.totalNotes
+            }
+            onPressFunc={() => setPage(page + 1)}
+          />
+        </View>
         <ScrollIndicator
           contentHeight={content}
           viewportHeight={height}
