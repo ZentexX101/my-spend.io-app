@@ -1,4 +1,9 @@
-// Figma 234:3504: private checkbox draft over explicitly labelled demo schedule rows.
+import DataRegion from "@/components/ui/DataRegion";
+import { useSavedLoan } from "@/hooks/useLoanData";
+import { LoanScheduleError } from "@/api/apis/loanService";
+import { getErrorMessage } from "@/utils/errrorHandler";
+import { useAuth } from "@/providers/AuthContexProvider";
+// Private checkbox draft over the real server schedule; only Update commits one-way actions.
 import CommonButton from "@/components/CommonButton";
 import IncomeIconButton, {
   IncomeIcon,
@@ -11,11 +16,9 @@ import type { LoanEntry } from "@/types/Loan";
 import { parseDateOnly } from "@/utils/date";
 import { formatIncomeAmount } from "@/utils/income";
 import { getLoanChannels } from "@/utils/loan";
-import {
-  createLoanSchedulePreview,
-  hasLoanScheduleChanges,
-} from "@/utils/loanSchedulePreview";
-import { useState } from "react";
+import { hasLoanScheduleChanges } from "@/utils/loanSchedulePreview";
+import { useEffect, useRef, useState } from "react";
+import type { LoanSchedulePreviewRow } from "@/utils/loanSchedulePreview";
 import { Modal, Pressable, Text, View } from "react-native";
 import Animated, {
   useAnimatedScrollHandler,
@@ -40,7 +43,7 @@ function ScheduleChoice({
   return (
     <ScalePressable
       accessibilityRole="checkbox"
-      accessibilityLabel={`Demo payment ${rowNumber}: ${label}`}
+      accessibilityLabel={`Payment ${rowNumber}: ${label}`}
       accessibilityState={{ checked, disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -75,12 +78,35 @@ export default function LoanScheduleSheet({
 }) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
-  const { schedulePreviews, updateSchedulePreview } = useLoanPreview();
+  const { updateSchedule } = useLoanPreview();
+  const detail = useSavedLoan(entry.id);
+  const { user } = useAuth();
+  const account = user?.userId;
+  const owner = useRef(account);
+  owner.current = account;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const active = () => mounted.current && owner.current === account;
+  const lock = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [needsRefresh, setNeedsRefresh] = useState(false);
+  const initialized = useRef(false);
   const { showError } = useAlertDialog();
-  const [original, setOriginal] = useState(
-    () => schedulePreviews[entry.id] ?? createLoanSchedulePreview(),
-  );
-  const [rows, setRows] = useState(original);
+  const [original, setOriginal] = useState<LoanSchedulePreviewRow[]>([]);
+  const [rows, setRows] = useState<LoanSchedulePreviewRow[]>([]);
+  useEffect(() => {
+    if (!initialized.current && detail.entry && !detail.loading) {
+      const data = detail.entry.paymentSchedule || [];
+      setOriginal(data);
+      setRows(data);
+      initialized.current = true;
+    }
+  }, [detail.entry, detail.loading]);
   const [message, setMessage] = useState("");
   const [contentHeight, setContentHeight] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -95,8 +121,33 @@ export default function LoanScheduleSheet({
   );
 
   const changed = hasLoanScheduleChanges(original, rows);
+  const close = () => {
+    if (!lock.current) onClose();
+  };
+  const refresh = async () => {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    try {
+      const result = await detail.refetch();
+      if (!active()) return;
+      if (!result) throw Error("Unable to refresh schedule.");
+      const data = result.paymentSchedule || [];
+      setOriginal(data);
+      setRows(data);
+      initialized.current = true;
+      setNeedsRefresh(false);
+    } catch (error) {
+      if (active())
+        showError(getErrorMessage(error, "Unable to refresh schedule."));
+    } finally {
+      lock.current = false;
+      if (active()) setBusy(false);
+    }
+  };
 
   const toggle = (id: string, field: "isPaid" | "isAvailableAtExpense") => {
+    if (lock.current) return;
     setMessage("");
     setRows((current) =>
       current.map((row) =>
@@ -105,29 +156,36 @@ export default function LoanScheduleSheet({
     );
   };
 
-  const save = () => {
-    if (!changed) return;
-
+  const save = async () => {
+    if (lock.current || !changed || needsRefresh) return;
+    lock.current = true;
+    setBusy(true);
     try {
-      const { rows: committed, expensesAdded } = updateSchedulePreview(
-        entry.id,
-        rows,
-      );
-
-      setOriginal(committed);
-      setRows(committed);
-      setMessage(
-        expensesAdded
-          ? `${expensesAdded} demo Expense ${expensesAdded === 1 ? "entry" : "entries"} added. Saved for this session only.`
-          : "Demo payment status saved for this session only.",
-      );
+      const committed = await updateSchedule(entry.id, original, rows);
+      if (!active()) return;
+      setOriginal(committed.paymentSchedule || []);
+      setRows(committed.paymentSchedule || []);
+      setMessage("Your selected payment actions have been saved.");
     } catch (error) {
-      showError(
-        error instanceof Error
-          ? error.message
-          : "Unable to save. Please retry. Your selections have been kept.",
-        "Unable to update demo schedule",
+      if (!active()) return;
+      const current = error instanceof LoanScheduleError ? error.current : null;
+      if (current) {
+        const data = (current.paymentSchedule || []).map((row) => ({
+          ...row,
+          dueDate: row.dueDate.slice(0, 10),
+        }));
+        setOriginal(data);
+        setRows(data);
+      } else setNeedsRefresh(true);
+      const text = getErrorMessage(
+        error,
+        "Unable to confirm Update. Refresh the schedule before trying again.",
       );
+      setMessage(text);
+      showError(text, "Schedule update not fully confirmed");
+    } finally {
+      lock.current = false;
+      if (active()) setBusy(false);
     }
   };
 
@@ -136,7 +194,7 @@ export default function LoanScheduleSheet({
       transparent
       visible
       animationType={reduceMotion ? "none" : "slide"}
-      onRequestClose={onClose}
+      onRequestClose={close}
     >
       <View
         className="flex-1 justify-end"
@@ -145,7 +203,7 @@ export default function LoanScheduleSheet({
         <Pressable
           accessible={false}
           importantForAccessibility="no"
-          onPress={onClose}
+          onPress={close}
           className="absolute inset-0 bg-black/50"
         />
 
@@ -165,7 +223,7 @@ export default function LoanScheduleSheet({
               icon="close"
               appearance="plain"
               label="Close loan schedule, discard unsaved changes"
-              onPress={onClose}
+              onPress={close}
             />
           </View>
 
@@ -177,9 +235,8 @@ export default function LoanScheduleSheet({
               {entry.loanName}
             </Text>
             <Text className="font-PlusJakartaSans-Regular text-xs text-primaryGray">
-              Demo schedule: sample dates and amounts. Add to Expense records a
-              session-only Expense using today&apos;s date and Bank. Mark as
-              Paid changes only the demo status, not loan balances.
+              Select Paid and Add to Expense separately, then tap Update.
+              Confirmed actions cannot be reversed here.
             </Text>
           </View>
 
@@ -189,79 +246,94 @@ export default function LoanScheduleSheet({
               setViewportHeight(event.nativeEvent.layout.height)
             }
           >
-            <Animated.ScrollView
-              contentContainerClassName="gap-2 px-5 pb-2"
-              showsVerticalScrollIndicator={false}
-              onContentSizeChange={(_, height) => setContentHeight(height)}
-              onScroll={onScroll}
-              scrollEventThrottle={16}
+            <DataRegion
+              loading={!initialized.current && !detail.error}
+              error={!initialized.current ? detail.error : undefined}
+              retry={() => {
+                void refresh();
+              }}
             >
-              {rows.map((row, index) => {
-                const saved = original.find(
-                  (item) => item.installmentId === row.installmentId,
-                )!;
-                const date = parseDateOnly(row.dueDate)?.toLocaleDateString(
-                  "en-GB",
-                  { day: "2-digit", month: "short", year: "numeric" },
-                );
+              {initialized.current && rows.length === 0 && (
+                <Text className="px-5 text-sm text-primaryGray">
+                  No installment schedule is available for this Loan.
+                </Text>
+              )}
+              <Animated.ScrollView
+                contentContainerClassName="gap-2 px-5 pb-2"
+                showsVerticalScrollIndicator={false}
+                onContentSizeChange={(_, height) => setContentHeight(height)}
+                onScroll={onScroll}
+                scrollEventThrottle={16}
+              >
+                {rows.map((row, index) => {
+                  const saved = original.find(
+                    (item) => item.installmentId === row.installmentId,
+                  )!;
+                  const date = parseDateOnly(row.dueDate)?.toLocaleDateString(
+                    "en-GB",
+                    { day: "2-digit", month: "short", year: "numeric" },
+                  );
 
-                return (
-                  <View
-                    key={row.installmentId}
-                    className="rounded-lg border border-inputFieldBorder bg-white px-2 py-3"
-                  >
-                    <Text className="mb-1 font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
-                      Next Installment Date: {date}
-                    </Text>
-
-                    <View className="flex-row flex-wrap items-center justify-between gap-2">
-                      <Text className="font-PlusJakartaSans-medium-500 text-sm text-primaryBlack">
-                        Installment Amount
+                  return (
+                    <View
+                      key={row.installmentId}
+                      className="rounded-lg border border-inputFieldBorder bg-white px-2 py-3"
+                    >
+                      <Text className="mb-1 font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
+                        Next Installment Date: {date}
                       </Text>
-                      <Text className="font-PlusJakartaSans-medium-500 text-base text-primaryBlack">
-                        {formatIncomeAmount(row.amount)}
-                      </Text>
-                    </View>
 
-                    <View className="flex-row flex-wrap items-center justify-between gap-x-2">
-                      <View className="flex-row flex-wrap gap-x-3">
-                        <ScheduleChoice
-                          rowNumber={index + 1}
-                          label="Add to Expense"
-                          checked={row.isAvailableAtExpense}
-                          disabled={saved.isAvailableAtExpense}
-                          onPress={() =>
-                            toggle(row.installmentId, "isAvailableAtExpense")
-                          }
-                        />
-                        <ScheduleChoice
-                          rowNumber={index + 1}
-                          label="Mark as Paid"
-                          checked={row.isPaid}
-                          disabled={saved.isPaid}
-                          onPress={() => toggle(row.installmentId, "isPaid")}
-                        />
+                      <View className="flex-row flex-wrap items-center justify-between gap-2">
+                        <Text className="font-PlusJakartaSans-medium-500 text-sm text-primaryBlack">
+                          Installment Amount
+                        </Text>
+                        <Text className="font-PlusJakartaSans-medium-500 text-base text-primaryBlack">
+                          {formatIncomeAmount(row.amount)}
+                        </Text>
                       </View>
 
-                      <View className="flex-row gap-1">
-                        {channels.map((channel) => (
-                          <View
-                            key={channel}
-                            className={`rounded px-2 py-0.5 ${channel === "SMS" ? "bg-alertSmsBackground" : "bg-alertCallBackground"}`}
-                          >
-                            <Text
-                              className={`font-PlusJakartaSans-Regular text-[8px] ${channel === "SMS" ? "text-alertSmsText" : "text-alertCallText"}`}
+                      <View className="flex-row flex-wrap items-center justify-between gap-x-2">
+                        <View className="flex-row flex-wrap gap-x-3">
+                          <ScheduleChoice
+                            rowNumber={index + 1}
+                            label="Add to Expense"
+                            checked={row.isAvailableAtExpense}
+                            disabled={
+                              busy || needsRefresh || saved.isAvailableAtExpense
+                            }
+                            onPress={() =>
+                              toggle(row.installmentId, "isAvailableAtExpense")
+                            }
+                          />
+                          <ScheduleChoice
+                            rowNumber={index + 1}
+                            label="Mark as Paid"
+                            checked={row.isPaid}
+                            disabled={busy || needsRefresh || saved.isPaid}
+                            onPress={() => toggle(row.installmentId, "isPaid")}
+                          />
+                        </View>
+
+                        <View className="flex-row gap-1">
+                          {channels.map((channel) => (
+                            <View
+                              key={channel}
+                              className={`rounded px-2 py-0.5 ${channel === "SMS" ? "bg-alertSmsBackground" : "bg-alertCallBackground"}`}
                             >
-                              {channel}
-                            </Text>
-                          </View>
-                        ))}
+                              <Text
+                                className={`font-PlusJakartaSans-Regular text-[8px] ${channel === "SMS" ? "text-alertSmsText" : "text-alertCallText"}`}
+                              >
+                                {channel}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
                       </View>
                     </View>
-                  </View>
-                );
-              })}
-            </Animated.ScrollView>
+                  );
+                })}
+              </Animated.ScrollView>
+            </DataRegion>
 
             <ScrollIndicator
               contentHeight={contentHeight}
@@ -287,14 +359,21 @@ export default function LoanScheduleSheet({
             )}
 
             <CommonButton
-              buttonText="Update"
-              disabledCondition1={!changed}
-              onPressFunc={save}
+              buttonText={
+                busy
+                  ? "Updating..."
+                  : needsRefresh
+                    ? "Refresh Schedule"
+                    : "Update"
+              }
+              disabledCondition1={busy || (!needsRefresh && !changed)}
+              onPressFunc={needsRefresh ? refresh : save}
             />
             <CommonButton
               buttonText="Back"
+              disabledCondition1={busy}
               variant="secondary"
-              onPressFunc={onClose}
+              onPressFunc={close}
             />
           </View>
         </View>

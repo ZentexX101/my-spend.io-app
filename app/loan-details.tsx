@@ -1,9 +1,10 @@
+import DataRegion from "@/components/ui/DataRegion";
+import { useSavedLoan } from "@/hooks/useLoanData";
 // Displays the latest saved Loan and exports its content-only summary as PNG.
 import CommonButton from "@/components/CommonButton";
 import LoanSummary from "@/components/Loan/LoanSummary";
 import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
 import TransactionSummaryPage from "@/components/Transactions/TransactionSummaryPage";
-import { useLoanPreview } from "@/hooks/useLoanPreview";
 import { loanEntryToDraft } from "@/utils/loan";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { View } from "react-native";
@@ -11,14 +12,20 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function LoanDetailsRoute() {
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
-  const { entries } = useLoanPreview();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const entry = entries.find(
-    (item) => item.id === (Array.isArray(id) ? id[0] : id),
+  const { entry, loading, error, refetch } = useSavedLoan(
+    Array.isArray(id) ? id[0] : id,
   );
   const back = () =>
     router.canGoBack() ? router.back() : router.replace("/loan");
+  if (loading || error)
+    return (
+      <View className="flex-1 bg-white p-5" style={{ paddingTop: insets.top }}>
+        <CommonButton buttonText="Back to Loans" onPressFunc={back} />
+        <DataRegion loading={loading} error={error} retry={refetch} />
+      </View>
+    );
   if (!entry)
     return (
       <View

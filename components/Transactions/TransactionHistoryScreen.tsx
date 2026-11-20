@@ -69,7 +69,7 @@ interface TransactionHistoryProps<T extends { id: string }> {
   onEdit: (id: string) => void;
   onDetails: (id: string) => void;
   onDelete?: (id: string) => void | Promise<void>;
-  remote?: { loading:boolean; error:unknown; retry:()=>void; more?:()=>void; fetchingMore?:boolean; onChange:(filters:IncomeLogFilters,search:string)=>void };
+  remote?: { loading:boolean; error:unknown; retry:()=>void; more?:()=>void; fetchingMore?:boolean; filterLocally?:boolean; onChange:(filters:IncomeLogFilters,search:string)=>void };
   onManageAlert?: (id: string) => void;
   canManageAlert?: (entry: T) => boolean;
   onSchedule?: (id: string) => void;
@@ -213,7 +213,7 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
   };
 
   const sections = useMemo<TransactionLogSection<T>[]>(() => {
-    const results = remote ? entries : filterEntries(entries, filters, search);
+    const results = remote && !remote.filterLocally ? entries : filterEntries(entries, filters, search);
 
     if (groupEntries) return groupEntries(results);
     // Other features retain one result section, without month headings.

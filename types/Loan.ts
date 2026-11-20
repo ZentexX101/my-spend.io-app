@@ -34,6 +34,7 @@ export interface LoanSubmission {
 
 // Only active type-specific amounts enter saved state; hidden drafts remain in the form.
 export interface LoanEntry {
+  paymentSchedule?: import("@/utils/loanSchedulePreview").LoanSchedulePreviewRow[];
   id: string;
   createdAt: number;
   loanName: string;

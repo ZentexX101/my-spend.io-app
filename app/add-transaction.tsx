@@ -90,6 +90,8 @@ export default function AddTransactionModal() {
   const { addLoan } = useLoanPreview();
   const submittedLoanId = useRef<string | null>(null);
   const [loanSubmitted, setLoanSubmitted] = useState(false);
+  const [loanSaving, setLoanSaving] = useState(false);
+  const loanOutcomeUnknown = useRef(false);
   const [loanReviewKind, setLoanReviewKind] =
     useState<AlertDeliveryKind | null>(null);
   const submittedSubscriptionId = useRef<string | null>(null);
@@ -344,7 +346,12 @@ export default function AddTransactionModal() {
     router.dismissTo("/loan");
   };
 
-  const handleLoanSubmit = () => {
+  const handleLoanSubmit = async () => {
+    if (expenseSavingRef.current) return;
+    if (loanOutcomeUnknown.current) {
+      openLoans();
+      return;
+    }
     // A ref guards rapid repeated taps before React commits the submitted UI state.
     if (submittedLoanId.current) {
       openLoans();
@@ -374,7 +381,9 @@ export default function AddTransactionModal() {
       return;
     }
     try {
-      submittedLoanId.current = addLoan({
+      expenseSavingRef.current = true;
+      setLoanSaving(true);
+      const result = await addLoan({
         draft: loanDraft,
         alert: buildAddReminderSetup(
           loanReviewKind,
@@ -382,27 +391,43 @@ export default function AddTransactionModal() {
           loanFlow.emailAlerts.draft,
         ),
       });
+      if (!mounted.current || activeAccount.current !== account) return;
+      submittedLoanId.current = result.id;
+      setLoanSubmitted(true);
+      if (result.reminders.length)
+        showExpenseResult(result.reminders, false, undefined, "loan");
+      else
+        showAlert({
+          type: "success",
+          presentation: "animated-success",
+          title: "Loan Added Successfully",
+          message: "Your Loan has been saved successfully.",
+          confirmText: "View Loans",
+          onConfirm: openLoans,
+        });
     } catch (error) {
+      if (!mounted.current || activeAccount.current !== account) return;
+      const status = (error as { response?: { status?: number } }).response
+        ?.status;
+      loanOutcomeUnknown.current = !status || status >= 500;
       showAlert({
-        type: "error",
-        title: "Unable to save Loan",
+        type: loanOutcomeUnknown.current ? "warning" : "error",
+        title: loanOutcomeUnknown.current
+          ? "Check Loan save status"
+          : "Unable to save Loan",
         message:
-          error instanceof Error
-            ? error.message
-            : "Please retry. Your entered values have been kept.",
+          getErrorMessage(error, "Loan could not be confirmed.") +
+          (loanOutcomeUnknown.current
+            ? " Check Loans before submitting again; it may already have been saved."
+            : " Your entries have been kept."),
+        ...(loanOutcomeUnknown.current
+          ? { confirmText: "View Loans", onConfirm: openLoans }
+          : {}),
       });
-      return;
+    } finally {
+      expenseSavingRef.current = false;
+      if (mounted.current) setLoanSaving(false);
     }
-    setLoanSubmitted(true);
-    showAlert({
-      type: "success",
-      presentation: "animated-success",
-      title: "Loan Added Successfully",
-      message:
-        "Preview only — saved for this session. No reminder has been scheduled or sent.",
-      confirmText: "View Loans",
-      onConfirm: openLoans,
-    });
   };
 
   const handleSubscriptionSubmit = async () => {
@@ -535,27 +560,33 @@ export default function AddTransactionModal() {
     attempts: ReminderAttempt[],
     busy = false,
     failure?: string,
-    entity: "expense" | "product" | "subscription" = "expense",
+    entity: "expense" | "product" | "subscription" | "loan" = "expense",
   ) => {
     if (!mounted.current || activeAccount.current !== account) return;
     const noun =
-      entity === "subscription"
-        ? "Subscription"
-        : entity === "product"
-          ? "Product"
-          : "Expense";
+      entity === "loan"
+        ? "Loan"
+        : entity === "subscription"
+          ? "Subscription"
+          : entity === "product"
+            ? "Product"
+            : "Expense";
     const plural =
-      entity === "subscription"
-        ? "Subscriptions"
-        : entity === "product"
-          ? "Products"
-          : "Expenses";
+      entity === "loan"
+        ? "Loans"
+        : entity === "subscription"
+          ? "Subscriptions"
+          : entity === "product"
+            ? "Products"
+            : "Expenses";
     const open =
-      entity === "subscription"
-        ? openSubscriptions
-        : entity === "product"
-          ? openProducts
-          : openExpenses;
+      entity === "loan"
+        ? openLoans
+        : entity === "subscription"
+          ? openSubscriptions
+          : entity === "product"
+            ? openProducts
+            : openExpenses;
     const complete = attempts.every((row) => row.status === "confirmed");
     showAlert({
       type: complete ? "success" : "warning",
@@ -586,7 +617,7 @@ export default function AddTransactionModal() {
             void retryReminders(
               attempts,
               () => mounted.current && activeAccount.current === account,
-              entity,
+              entity === "loan" ? "Loan" : entity,
             )
               .then(() => {
                 void client.invalidateQueries({
@@ -837,6 +868,7 @@ export default function AddTransactionModal() {
                 ),
               }}
               submitted={loanSubmitted}
+              submitting={loanSaving}
               onBack={returnToForm}
               onSubmit={handleLoanSubmit}
               onHome={goHome}

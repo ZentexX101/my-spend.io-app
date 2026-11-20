@@ -6,6 +6,7 @@ import type { LoanSubmission } from "@/types/Loan";
 export default function LoanReview({
   input,
   submitted,
+  submitting = false,
   onBack,
   onSubmit,
   onHome,
@@ -13,6 +14,7 @@ export default function LoanReview({
 }: {
   input: LoanSubmission;
   submitted: boolean;
+  submitting?: boolean;
   onBack: () => void;
   onSubmit: () => void;
   onHome: () => void;
@@ -21,7 +23,10 @@ export default function LoanReview({
   return (
     <TransactionSummaryPage
       title="Track Your Loan"
-      primaryLabel={submitted ? "View Loans" : "Submit"}
+      disabled={submitting}
+      primaryLabel={
+        submitting ? "Saving..." : submitted ? "View Loans" : "Submit"
+      }
       onPrimary={onSubmit}
       onBack={onBack}
       onHome={onHome}

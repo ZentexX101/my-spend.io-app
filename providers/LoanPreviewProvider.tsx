@@ -1,221 +1,298 @@
-// Owns session Loans and demo schedule updates, including linked local Expenses.
-import { useExpensePreview } from "@/hooks/useExpensePreview";
-import type { LoanEntry, LoanSubmission } from "@/types/Loan";
-import type { ExpenseDraft } from "@/types/Transaction";
-import { toDateOnly } from "@/utils/date";
-import { validateExpenseDraft } from "@/utils/validators/expenseValidator";
+// Server Loans and capital-Loan alarms. Status writes are locked and reconciled; backend owns linked Expenses.
+import { createContext, useMemo, useRef, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/providers/AuthContexProvider";
+
+import {
+  getLoanCollection,
+  getLoan,
+  loanRecord,
+  saveLoan,
+  removeLoan,
+  commitLoanSchedule,
+  type LoanRecord,
+} from "@/api/apis/loanService";
+import {
+  getCategoryAlarms,
+  alarmSetup,
+  alarmInput,
+  sendReminder,
+  updateAlarm,
+  removeAlarm,
+  type ReminderAttempt,
+} from "@/api/apis/alarmService";
 import { applyReminderChange, type ReminderChange } from "@/utils/reminder";
-import {
-  createLoanSchedulePreview,
-  mergeLoanSchedulePreview,
-  type LoanSchedulePreviewRow,
-} from "@/utils/loanSchedulePreview";
-import {
-  applyLoanDraft,
-  assertValidLoanSubmission,
-  createLoanSnapshot,
-} from "@/utils/loan";
-import {
-  createContext,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { assertValidLoanSubmission, loanEntryToDraft } from "@/utils/loan";
+import type { LoanSchedulePreviewRow } from "@/utils/loanSchedulePreview";
+import type { LoanEntry, LoanSubmission } from "@/types/Loan";
 
-interface ScheduleUpdateResult {
-  rows: LoanSchedulePreviewRow[];
-  expensesAdded: number;
+export interface LoanSaveResult {
+  id: string;
+  reminders: ReminderAttempt[];
 }
-
 interface LoanPreviewValue {
   entries: LoanEntry[];
-  addLoan: (input: LoanSubmission) => string;
+  loading: boolean;
+  error: unknown;
+  pending: boolean;
+  refetch: () => void;
+  addLoan: (input: LoanSubmission) => Promise<LoanSaveResult>;
   updateLoan: (
     id: string,
     input: LoanSubmission,
     preserveReminders?: boolean,
-  ) => void;
-  deleteLoan: (id: string) => void;
-  changeReminder: (id: string, change: ReminderChange) => void;
-  schedulePreviews: Record<string, LoanSchedulePreviewRow[]>;
-  updateSchedulePreview: (
+    baseline?: LoanEntry,
+  ) => Promise<void>;
+  deleteLoan: (id: string) => Promise<void>;
+  changeReminder: (id: string, change: ReminderChange) => Promise<void>;
+  updateSchedule: (
     id: string,
-    rows: LoanSchedulePreviewRow[],
-  ) => ScheduleUpdateResult;
+    baseline: LoanSchedulePreviewRow[],
+    draft: LoanSchedulePreviewRow[],
+  ) => Promise<LoanEntry>;
 }
-
 export const LoanPreviewContext = createContext<LoanPreviewValue | undefined>(
   undefined,
 );
-
-// Demo mapping only. The API must eventually supply the actual Expense contract.
-function createScheduleExpenseDraft(
-  loan: LoanEntry,
-  row: LoanSchedulePreviewRow,
-  recordedDate: string,
-): ExpenseDraft {
-  const draft: ExpenseDraft = {
-    name: `${loan.loanName} - Demo installment`,
-    amount: String(row.amount),
-    date: recordedDate,
-    category: "Loan Payments",
-    event: "Regular",
-    paymentMethod: "Bank",
-    transactionId: `demo-loan:${loan.id}:${row.installmentId}`,
-    notes: `Demo schedule expense. Scheduled due date: ${row.dueDate}. This entry does not mark the installment as paid.`,
-  };
-
-  if (Object.keys(validateExpenseDraft(draft)).length) {
-    throw new Error("Unable to create an Expense from this demo installment.");
-  }
-
-  return draft;
-}
-
 export function LoanPreviewProvider({ children }: { children: ReactNode }) {
-  const { addPreviewExpense: addExpense } = useExpensePreview();
-  const [entries, setEntries] = useState<LoanEntry[]>([]);
-  const [schedulePreviews, setSchedulePreviews] = useState<
-    Record<string, LoanSchedulePreviewRow[]>
-  >({});
-  const nextId = useRef(1);
+  const { user, isLoading } = useAuth();
+  const account = user?.userId;
+  const owner = useRef(account);
+  owner.current = account;
 
-  // Synchronous snapshots protect against repeated calls before React re-renders.
-  const loansRef = useRef(entries);
-  const schedulesRef = useRef(schedulePreviews);
-  const expenseLinksRef = useRef<Record<string, Record<string, string>>>({});
-
-  const publishLoans = useCallback((next: LoanEntry[]) => {
-    loansRef.current = next;
-    setEntries(next);
-  }, []);
-
-  const changeReminder = useCallback(
-    (id: string, change: ReminderChange) => {
-      const current = loansRef.current;
-      const original = current.find((entry) => entry.id === id);
-      if (!original) throw new Error("This Loan is no longer available.");
-
-      const alert = applyReminderChange(original.alert, change);
-      publishLoans(
-        current.map((entry) => (entry.id === id ? { ...entry, alert } : entry)),
+  const client = useQueryClient();
+  const key = useMemo(() => ["loans", account, "collection"], [account]);
+  const query = useQuery({
+    queryKey: key,
+    enabled: !!account && !isLoading,
+    queryFn: ({ signal }) => getLoanCollection(account!, signal),
+  });
+  const alarms = useQuery({
+    queryKey: ["loanAlarms", account],
+    enabled: !!account && !isLoading,
+    queryFn: ({ signal }) => getCategoryAlarms("Loan", signal),
+  });
+  const entries = useMemo(
+    () =>
+      !account || isLoading
+        ? []
+        : (query.data || []).map((row) => ({
+            ...loanRecord(row),
+            alert: alarmSetup(
+              (alarms.data || []).filter(
+                (alarm) => alarm.notificationOf === row.loanId,
+              ),
+            ),
+          })),
+    [account, isLoading, query.data, alarms.data],
+  );
+  const current = useRef(entries);
+  current.current = entries;
+  const locked = useRef(false);
+  const mutation = useMutation({
+    mutationFn: (request: () => Promise<LoanRecord>) => request(),
+    retry: false,
+    gcTime: 0,
+    meta: { persist: false },
+  });
+  const active = () => !!account && owner.current === account;
+  const ensureActive = () => {
+    if (!active())
+      throw Error("Your account has changed. Please sign in again.");
+  };
+  const invalidate = (alarmsOnly = false) => {
+    if (!active()) return;
+    for (const prefix of alarmsOnly
+      ? ["loanAlarms"]
+      : ["loans", "loanAlarms", "expenses", "homeStats", "budgets"]) {
+      void client.invalidateQueries({ queryKey: [prefix, account] });
+    }
+  };
+  const write = async (request: () => Promise<LoanRecord>, deleted = false) => {
+    ensureActive();
+    try {
+      const record = await mutation.mutateAsync(request);
+      loanRecord(record);
+      ensureActive();
+      client.setQueryData<LoanRecord[]>(key, (previous) =>
+        previous
+          ? deleted
+            ? previous.filter((row) => row.loanId !== record.loanId)
+            : [
+                record,
+                ...previous.filter((row) => row.loanId !== record.loanId),
+              ]
+          : previous,
       );
-    },
-    [publishLoans],
-  );
-
-  const updateSchedulePreview = useCallback(
-    (id: string, rows: LoanSchedulePreviewRow[]): ScheduleUpdateResult => {
-      const loan = loansRef.current.find((entry) => entry.id === id);
-      if (!loan) throw new Error("This Loan is no longer available.");
-
-      const original = schedulesRef.current[id] ?? createLoanSchedulePreview();
-
-      // Merge only known fixture IDs. Submitted dates/amounts cannot replace them.
-      const committed = mergeLoanSchedulePreview(original, rows);
-      const recordedDate = toDateOnly(new Date());
-      const links = expenseLinksRef.current[id] ?? {};
-
-      // Prepare every draft before creating any Expenses.
-      const pending = committed
-        .filter(
-          (row) =>
-            row.isAvailableAtExpense &&
-            !original.find((saved) => saved.installmentId === row.installmentId)
-              ?.isAvailableAtExpense &&
-            !links[row.installmentId],
-        )
-        .map((row) => ({
-          installmentId: row.installmentId,
-          draft: createScheduleExpenseDraft(loan, row, recordedDate),
-        }));
-
-      expenseLinksRef.current[id] = links;
-      let expensesAdded = 0;
-
-      for (const item of pending) {
-        const expenseId = addExpense(item.draft, { kind: null });
-
-        // Record each successful insert immediately, so retry cannot duplicate it.
-        links[item.installmentId] = expenseId;
-        expensesAdded += 1;
+      if (deleted)
+        client.removeQueries({
+          queryKey: ["loans", account, "detail", record.loanId],
+          exact: true,
+        });
+      else
+        client.setQueryData(
+          ["loans", account, "detail", record.loanId],
+          record,
+        );
+      return record;
+    } finally {
+      invalidate();
+    }
+  };
+  const withLock = async <T,>(action: () => Promise<T>): Promise<T> => {
+    ensureActive();
+    if (locked.current)
+      throw Error("Please wait for the current Loan request.");
+    locked.current = true;
+    try {
+      return await action();
+    } finally {
+      locked.current = false;
+    }
+  };
+  // Manager updates alarm IDs directly, never recreates a Loan. Fetch history before applying optimistic-concurrency checks.
+  const changeReminder = (id: string, change: ReminderChange) =>
+    withLock(async () => {
+      const entry =
+        current.current.find((row) => row.id === id) ||
+        loanRecord(await getLoan(id));
+      ensureActive();
+      const records = (await getCategoryAlarms("Loan")).filter(
+        (row) => row.notificationOf === id,
+      );
+      ensureActive();
+      const before = alarmSetup(records);
+      const after = applyReminderChange(before, change);
+      const previous = before.custom?.rows || [];
+      const next = after.custom?.rows || [];
+      try {
+        for (const row of next) {
+          ensureActive();
+          const input = {
+            ...alarmInput(
+              row,
+              id,
+              entry.loanName,
+              user!.userTimeZone,
+              after.custom?.cardLastDigits,
+            ),
+            category: "Loan",
+          };
+          const old = previous.find((item) => item.id === row.id);
+          if (old) {
+            const oldInput = {
+              ...alarmInput(
+                old,
+                id,
+                entry.loanName,
+                user!.userTimeZone,
+                before.custom?.cardLastDigits,
+              ),
+              category: "Loan",
+            };
+            if (JSON.stringify(oldInput) !== JSON.stringify(input))
+              await updateAlarm(row.id, input);
+          } else {
+            const attempt: ReminderAttempt = { input, status: "missing" };
+            await sendReminder(attempt);
+            if (attempt.status !== "confirmed")
+              throw Error(
+                attempt.error ||
+                  "Reminder outcome is uncertain. Check Manage Reminder.",
+              );
+          }
+        }
+        for (const old of previous) {
+          ensureActive();
+          if (!next.some((row) => row.id === old.id)) await removeAlarm(old.id);
+        }
+      } finally {
+        invalidate(true);
       }
-
-      const next = { ...schedulesRef.current, [id]: committed };
-      schedulesRef.current = next;
-      setSchedulePreviews(next);
-
-      // These demo flags never alter principal, paidAmount or interest calculations.
-      return {
-        rows: committed.map((row) => ({ ...row })),
-        expensesAdded,
-      };
+    });
+  const value: LoanPreviewValue = {
+    entries,
+    loading: !!account && (query.isPending || alarms.isPending),
+    error: query.error || alarms.error,
+    pending: mutation.isPending,
+    refetch: () => {
+      void query.refetch();
+      void alarms.refetch();
     },
-    [addExpense],
-  );
-
-  const addLoan = useCallback(
-    (input: LoanSubmission) => {
-      assertValidLoanSubmission(input);
-      const id = `loan-preview-${nextId.current++}`;
-      const entry = createLoanSnapshot(id, input);
-      publishLoans([entry, ...loansRef.current]);
-      return id;
+    changeReminder,
+    addLoan: (input) =>
+      withLock(async () => {
+        assertValidLoanSubmission(input);
+        if (input.alert.kind !== null)
+          applyReminderChange(
+            { kind: null },
+            { type: "setup", expected: { kind: null }, setup: input.alert },
+          );
+        const record = await write(() => saveLoan(input));
+        const reminders: ReminderAttempt[] = (
+          input.alert.custom?.rows || []
+        ).map((row) => ({
+          input: {
+            ...alarmInput(
+              row,
+              record.loanId,
+              input.draft.loanName,
+              user!.userTimeZone,
+              input.alert.custom?.cardLastDigits,
+            ),
+            category: "Loan",
+          },
+          status: "missing",
+        }));
+        for (const attempt of reminders) {
+          if (!active()) break;
+          await sendReminder(attempt);
+        }
+        invalidate(true);
+        return { id: record.loanId, reminders };
+      }),
+    updateLoan: async (id, input, preserveReminders = true, baseline) => {
+      await withLock(async () => {
+        const original =
+          baseline ||
+          current.current.find((row) => row.id === id) ||
+          loanRecord(await getLoan(id));
+        assertValidLoanSubmission(
+          { ...input, alert: original.alert },
+          new Date(),
+          original,
+        );
+        await write(() => saveLoan(input, id, loanEntryToDraft(original)));
+      });
+      if (!preserveReminders) {
+        const before = current.current.find((row) => row.id === id)?.alert;
+        if (before)
+          await changeReminder(id, {
+            type: "setup",
+            expected: before,
+            setup: input.alert,
+          });
+      }
     },
-    [publishLoans],
-  );
-
-  const updateLoan = useCallback(
-    (id: string, input: LoanSubmission, preserveReminders = false) => {
-      const current = loansRef.current;
-      const original = current.find((entry) => entry.id === id);
-      if (!original) throw new Error("This Loan is no longer available.");
-
-      if (preserveReminders) input = { ...input, alert: original.alert };
-      const updated = applyLoanDraft(original, input);
-      publishLoans(current.map((entry) => (entry.id === id ? updated : entry)));
-    },
-    [publishLoans],
-  );
-
-  const deleteLoan = useCallback(
-    (id: string) => {
-      publishLoans(loansRef.current.filter((entry) => entry.id !== id));
-
-      const nextSchedules = { ...schedulesRef.current };
-      delete nextSchedules[id];
-      schedulesRef.current = nextSchedules;
-      setSchedulePreviews(nextSchedules);
-      delete expenseLinksRef.current[id];
-
-      // Separately recorded Expenses remain; deleting a Loan never deletes them.
-    },
-    [publishLoans],
-  );
-
-  const value = useMemo(
-    () => ({
-      entries,
-      addLoan,
-      updateLoan,
-      deleteLoan,
-      changeReminder,
-      schedulePreviews,
-      updateSchedulePreview,
-    }),
-    [
-      entries,
-      addLoan,
-      updateLoan,
-      deleteLoan,
-      changeReminder,
-      schedulePreviews,
-      updateSchedulePreview,
-    ],
-  );
-
+    updateSchedule: (id, baseline, draft) =>
+      withLock(async () => {
+        const publish = (record: LoanRecord) => {
+          ensureActive();
+          client.setQueryData(["loans", account, "detail", id], record);
+          client.setQueryData<LoanRecord[]>(key, (old) =>
+            old?.map((row) => (row.loanId === id ? record : row)),
+          );
+        };
+        const record = await write(() =>
+          commitLoanSchedule(id, baseline, draft, publish, active),
+        );
+        return loanRecord(record);
+      }),
+    deleteLoan: (id) =>
+      withLock(async () => {
+        await write(() => removeLoan(id), true);
+      }),
+  };
   return (
     <LoanPreviewContext.Provider value={value}>
       {children}

@@ -140,6 +140,16 @@ export function getLoanPaidPercent(entry: LoanEntry): number {
 
 export function getLoanNextPaymentAmount(entry: LoanEntry): number | null {
   if (isLoanCompleted(entry)) return 0;
+  // Real installment rows carry the final smaller remainder; never replace it with a fixed form installment.
+  if (entry.loanType === "instalment" && entry.paymentSchedule) {
+    const unpaid = entry.paymentSchedule
+      .filter((row) => !row.isPaid)
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    return (
+      (unpaid.find((row) => row.dueDate === entry.nextPaymentDate) || unpaid[0])
+        ?.amount ?? 0
+    );
+  }
   // Mirrors the office card, NOT an APR, compound-interest or amortization calculation.
   const amount =
     entry.loanType === "instalment"

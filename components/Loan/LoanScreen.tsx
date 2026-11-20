@@ -1,3 +1,4 @@
+import DataRegion from "@/components/ui/DataRegion";
 // Composes the shared history shell with Loan-specific progress cards and type groups.
 import LoanCard from "@/components/Loan/LoanCard";
 import LoanScheduleSheet from "@/components/Loan/LoanScheduleSheet";
@@ -24,9 +25,10 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 
+const onLogChange = () => {};
 export default function LoanScreen() {
   const router = useRouter();
-  const { entries, deleteLoan } = useLoanPreview();
+  const { entries, deleteLoan, loading, error, refetch } = useLoanPreview();
   const { showInfo } = useAlertDialog();
   const [today, setToday] = useState(() => toDateOnly(new Date()));
   const [collapsed, setCollapsed] = useState<LoanType[]>([]);
@@ -37,7 +39,7 @@ export default function LoanScreen() {
       setToday(toDateOnly(new Date()));
     }, []),
   );
-  // These statistics represent all session Loans, not a fabricated date-filtered API result.
+  // Website derived stats use all saved principals; existing Log filters do not redefine Overview.
   const stats = useMemo(
     () => buildLoanOverview(entries, today),
     [entries, today],
@@ -65,6 +67,13 @@ export default function LoanScreen() {
         pageTitle="Loan Track"
         logTitle="Bank Loan Log"
         entries={entries}
+        remote={{
+          filterLocally: true,
+          loading: loading && !entries.length,
+          error: !entries.length ? error : undefined,
+          retry: refetch,
+          onChange: onLogChange,
+        }}
         categoryOptions={LOAN_TYPE_OPTIONS}
         filterEntries={filterLoanEntries}
         groupEntries={groupEntries}
@@ -116,45 +125,51 @@ export default function LoanScreen() {
           <View className="gap-3">
             <TransactionOverviewHeader
               entity="Loan"
-              periodLabel="All session loans"
+              periodLabel="All saved loans"
               onReports={() => comingNext("Loan reports")}
               onDateRange={() => comingNext("Overview date selection")}
               onAdd={add}
             />
-            <View className="gap-2 rounded-xl bg-inputField p-2">
-              <TransactionMetricCards
-                metrics={[
-                  {
-                    label: "Total Loan",
-                    value: formatIncomeAmount(stats.totalLoan),
-                    background: "bg-productCountBackground",
-                    foreground: "text-productCountText",
-                  },
-                  {
-                    label: "Highest Loan",
-                    value: formatIncomeAmount(stats.highestLoan),
-                    background: "bg-productActiveBackground",
-                    foreground: "text-productActiveText",
-                  },
-                ]}
-              />
-              <View className="rounded-lg bg-white p-2">
-                <Text className="mb-2 font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
-                  Upcoming Installment
-                </Text>
-                {stats.upcoming ? (
-                  <LoanCard
-                    entry={stats.upcoming}
-                    upcoming
-                    onActions={(anchor) => {
-                      if (stats.upcoming) onActions(stats.upcoming, anchor);
-                    }}
-                  />
-                ) : (
-                  <TransactionEmptyState message="You don't have any upcoming loan payments." />
-                )}
+            <DataRegion
+              loading={loading && !entries.length}
+              error={!entries.length ? error : undefined}
+              retry={refetch}
+            >
+              <View className="gap-2 rounded-xl bg-inputField p-2">
+                <TransactionMetricCards
+                  metrics={[
+                    {
+                      label: "Total Loan",
+                      value: formatIncomeAmount(stats.totalLoan),
+                      background: "bg-productCountBackground",
+                      foreground: "text-productCountText",
+                    },
+                    {
+                      label: "Highest Loan",
+                      value: formatIncomeAmount(stats.highestLoan),
+                      background: "bg-productActiveBackground",
+                      foreground: "text-productActiveText",
+                    },
+                  ]}
+                />
+                <View className="rounded-lg bg-white p-2">
+                  <Text className="mb-2 font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
+                    Upcoming Installment
+                  </Text>
+                  {stats.upcoming ? (
+                    <LoanCard
+                      entry={stats.upcoming}
+                      upcoming
+                      onActions={(anchor) => {
+                        if (stats.upcoming) onActions(stats.upcoming, anchor);
+                      }}
+                    />
+                  ) : (
+                    <TransactionEmptyState message="You don't have any upcoming loan payments." />
+                  )}
+                </View>
               </View>
-            </View>
+            </DataRegion>
           </View>
         )}
         renderEntry={(entry, onActions) => (

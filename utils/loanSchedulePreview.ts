@@ -1,4 +1,4 @@
-// Demo schedule adapter only: the API will supply actual dates, amounts and statuses.
+// Shared row shape plus legacy test fixtures. Production reads real rows from loanService; it never generates these fixtures.
 export interface LoanSchedulePreviewRow {
   installmentId: string;
   dueDate: string;
@@ -25,8 +25,7 @@ export function createLoanSchedulePreview(): LoanSchedulePreviewRow[] {
   }));
 }
 
-// Keep dates/amounts authoritative to the fixture. Like the office API, saved flags
-// can only turn on; repeated Update calls are harmless and cannot duplicate records.
+// Pure fixture merge only. Production status writes are NOT idempotent; this helper does not protect backend writes.
 export function mergeLoanSchedulePreview(
   original: LoanSchedulePreviewRow[],
   changes: LoanSchedulePreviewRow[],

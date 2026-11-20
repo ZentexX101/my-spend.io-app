@@ -66,6 +66,7 @@ export default function LoanDetailsForm({
   onNext,
   variant = "add",
   submitLabel = "Next",
+  submitting = false,
   originalNextPaymentDate,
   children,
 }: {
@@ -76,6 +77,7 @@ export default function LoanDetailsForm({
   onNext: () => void;
   variant?: "add" | "edit";
   submitLabel?: string;
+  submitting?: boolean;
   originalNextPaymentDate?: string;
   children?: ReactNode;
 }) {
@@ -463,7 +465,11 @@ export default function LoanDetailsForm({
         className="bg-white px-5 pt-3"
         style={{ paddingBottom: Math.max(bottom, 24) }}
       >
-        <CommonButton buttonText={submitLabel} onPressFunc={next} />
+        <CommonButton
+          buttonText={submitLabel}
+          disabledCondition1={submitting}
+          onPressFunc={next}
+        />
       </View>
     </View>
   );
