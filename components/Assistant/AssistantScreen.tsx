@@ -1,4 +1,4 @@
-// Local Assistant design workspace. No agent request or financial write occurs here.
+// API-backed Assistant; drafts stay local and saved history remains authoritative.
 import Logo from "@/assets/icons/ai/logo.svg";
 import MenuIcon from "@/assets/icons/ai/menu.svg";
 import ResetIcon from "@/assets/icons/ai/reset.svg";
@@ -7,26 +7,22 @@ import ScalePressable from "@/components/ui/ScalePressable";
 import ScrollIndicator from "@/components/ui/ScrollIndicator";
 import AssistantComposer from "@/components/Assistant/AssistantComposer";
 import ChatHistory from "@/components/Assistant/ChatHistory";
-import AssistantMessageView from "@/components/Assistant/AssistantMessageView";
-import RecordPreviewModal from "@/components/Assistant/RecordPreviewModal";
-import PreviewExamples from "@/components/Assistant/PreviewExamples";
+import LiveMessageView from "@/components/Assistant/LiveMessageView";
+import { useAssistantData } from "@/hooks/useAssistantData";
 import {
-  chatReducer,
-  initialChatState,
-  createPreviewChat,
-  previewId,
-  exampleMessage,
-  type AssistantMessage,
-  type PreviewRecord,
-  type RecordMode,
-} from "@/utils/assistantPreview";
+  AI_PREFERENCES,
+  aiRecordTarget,
+  type AiMessage,
+  type AiObject,
+} from "@/utils/assistantData";
+import { type Href } from "expo-router";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { useIsFocused } from "@react-navigation/native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as ImagePicker from "expo-image-picker";
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Keyboard, StyleSheet, Text, View } from "react-native";
 import {
   KeyboardStickyView,
@@ -41,9 +37,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const LIST_POSITION = { disabled: true };
-const AnimatedMessages = Animated.createAnimatedComponent(
-  FlashList<AssistantMessage>,
-);
+const AnimatedMessages = Animated.createAnimatedComponent(FlashList<AiMessage>);
 
 export default function AssistantScreen() {
   const router = useRouter();
@@ -63,28 +57,21 @@ export default function AssistantScreen() {
   const insets = useSafeAreaInsets();
   const { showInfo } = useAlertDialog();
   const [ready, setReady] = useState(false);
-  const [state, dispatch] = useReducer(
-    chatReducer,
-    undefined,
-    initialChatState,
-  );
+  const ai = useAssistantData();
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [examplesOpen, setExamplesOpen] = useState(false);
-  const [recordModal, setRecordModal] = useState<{
-    messageId: string;
-    selectedId: string;
-    records: PreviewRecord[];
-    edit: boolean;
-  } | null>(null);
   const [voice, setVoice] = useState(false);
   const pickingImage = useRef(false);
   const mounted = useRef(true);
-  const chat = state.chats.find((item) => item.id === state.activeId)!;
-  const { draft, messages } = chat;
+  const chatId = ai.activeId;
+  const selectedChat = useRef("");
+  selectedChat.current = `${ai.account}:${chatId}`;
+  const draft = ai.draft;
+  const messages = ai.chat?.messages || [];
   useEffect(() => {
     mounted.current = true;
     const listener = AppState.addEventListener("change", (status) => {
-      if (status !== "active") setVoice(false);
+      // iOS permission prompts briefly become inactive; the recorder handles actual interruptions.
+      if (status === "background") setVoice(false);
     });
     return () => {
       mounted.current = false;
@@ -93,12 +80,9 @@ export default function AssistantScreen() {
   }, []);
   useEffect(() => {
     setVoice(false);
-  }, [chat.id, focused]);
-  const setDraft = useCallback(
-    (value: string) => dispatch({ type: "draft", value }),
-    [],
-  );
-  const list = useRef<FlashListRef<AssistantMessage>>(null);
+  }, [chatId, focused]);
+  const setDraft = ai.setDraft;
+  const list = useRef<FlashListRef<AiMessage>>(null);
   const nearBottom = useRef(true);
   const scrollOffset = useSharedValue(0);
   const nearBottomUI = useSharedValue(true);
@@ -121,86 +105,50 @@ export default function AssistantScreen() {
       runOnJS(updateNearBottom)(next);
     }
   });
-  const sending = useRef(false);
-  useEffect(() => {
-    sending.current = false;
-  }, [chat.id, messages.length]);
   const { height } = useReanimatedKeyboardAnimation();
-  const continuePreview = useCallback(
-    (id: string, mode: RecordMode) =>
-      dispatch({ type: "update-message", id, patch: { kind: "result", mode } }),
-    [],
-  );
   const openRecord = useCallback(
-    (id: string, record: PreviewRecord, edit: boolean) => {
-      const message = messages.find((item) => item.id === id);
-      if (message?.records?.length)
-        setRecordModal({
-          messageId: id,
-          selectedId: record.id,
-          records: message.records,
-          edit,
-        });
+    (record: AiObject, edit: boolean) => {
+      const target = aiRecordTarget(record);
+      if (target)
+        navigate(() =>
+          router.push({
+            pathname:
+              "/" +
+              (edit ? "edit-" : "") +
+              target.domain +
+              (edit ? "" : "-details"),
+            params: { id: target.id },
+          } as Href),
+        );
     },
-    [messages],
+    [navigate, router],
   );
-  const chooseCategory = useCallback(
-    (id: string, category: string) =>
-      dispatch({
-        type: "update-message",
-        id,
-        patch: {
-          records: [
-            {
-              id: "category-preview",
-              name: "Category selection",
-              amount: 0,
-              category,
-            },
-          ],
-        },
-      }),
-    [],
-  );
-  const previewFeedback = useCallback(
-    (id: string) =>
-      dispatch({
-        type: "update-message",
-        id,
-        patch: {
-          kind: undefined,
-          text: "Preview dismissed. Retry/agent requests will become available after API integration; no request was made.",
-        },
-      }),
-    [],
-  );
-  const viewAllExpenses = useCallback(
-    () => navigate(() => router.navigate("/expense")),
-    [router, navigate],
-  );
-  const renderMessage = useCallback(
-    ({ item }: { item: AssistantMessage }) => (
-      <AssistantMessageView
-        message={item}
-        onContinue={continuePreview}
-        onRecord={openRecord}
-        onChoose={chooseCategory}
-        onFeedback={previewFeedback}
-        onViewAll={viewAllExpenses}
-      />
-    ),
-    [
-      continuePreview,
-      openRecord,
-      chooseCategory,
-      previewFeedback,
-      viewAllExpenses,
-    ],
+  const renderMessage = ({ item }: { item: AiMessage }) => (
+    <LiveMessageView
+      message={item}
+      active={ai.choice?.id === item.id}
+      busy={ai.busy || !!ai.uncertain}
+      onChoice={(message, action, name) => {
+        void ai.send(message, action, name);
+      }}
+      onRecord={openRecord}
+      onViewAll={() => {
+        const routes: Record<string, Href> = {
+          "Smart Expense Tracking": "/expense",
+          "Smart Income Tracking": "/income",
+          "Smart Loan Tracking": "/loan",
+          "Subscription Tracking": "/subscription",
+          "Product Management": "/product",
+        };
+        const route = routes[ai.chat?.preference || ""];
+        if (route) navigate(() => router.push(route));
+      }}
+    />
   );
   const pickImage = async () => {
     if (pickingImage.current) return;
     pickingImage.current = true;
-    const chatId = chat.id;
+    const selectedId = selectedChat.current;
     Keyboard.dismiss();
     try {
       // SDK55 image-only system picker needs no broad media-library permission.
@@ -211,11 +159,12 @@ export default function AssistantScreen() {
       });
       if (mounted.current && !result.canceled && result.assets[0]) {
         const asset = result.assets[0];
-        dispatch({
-          type: "attachment",
-          chatId,
-          value: { uri: asset.uri, name: asset.fileName || "Selected image" },
-        });
+        if (selectedId === selectedChat.current)
+          ai.setAttachment({
+            uri: asset.uri,
+            name: asset.fileName || "receipt.jpg",
+            type: asset.mimeType || "image/jpeg",
+          });
       }
     } catch {
       if (mounted.current)
@@ -236,34 +185,13 @@ export default function AssistantScreen() {
     return () => cancelAnimationFrame(frame);
   }, []);
   const newChat = () => {
-    dispatch({ type: "new", chat: createPreviewChat() });
+    ai.select();
     nearBottom.current = true;
   };
-  const send = useCallback(() => {
-    const text = draft.trim();
-    if ((!text && !chat.attachment) || sending.current) return;
-    sending.current = true;
-    const time = Date.now();
-    dispatch({
-      type: "append",
-      messages: [
-        {
-          id: previewId(),
-          role: "user",
-          text: text || "Local image attachment",
-          time,
-          image: chat.attachment,
-        },
-        {
-          id: previewId(),
-          role: "assistant",
-          text: "Preview only: AI responses will be available after API integration. Your message has not been sent to a server.",
-          time,
-        },
-      ],
-    });
+  const send = () => {
     nearBottom.current = true;
-  }, [draft, chat.attachment]);
+    void ai.send();
+  };
   return (
     <View
       className="flex-1 bg-white"
@@ -286,7 +214,7 @@ export default function AssistantScreen() {
           )}
         </ScalePressable>
         <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
-          Local design preview
+          My Spend AI
         </Text>
         <ScalePressable
           accessibilityRole="button"
@@ -304,7 +232,7 @@ export default function AssistantScreen() {
         onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
       >
         <AnimatedMessages
-          key={chat.id}
+          key={chatId}
           ref={list}
           data={messages}
           keyExtractor={(item) => item.id}
@@ -349,48 +277,26 @@ export default function AssistantScreen() {
                   Hi 👋 I’m here to make money tracking simple. What do you want
                   to do?
                 </Text>
-                <ScalePressable
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: !!chat.preferenceSelected }}
-                  onPress={() => {
-                    if (chat.preferenceSelected || sending.current) return;
-                    sending.current = true;
-                    dispatch({ type: "preference" });
-                    dispatch({
-                      type: "append",
-                      preserveDraft: true,
-                      messages: [
-                        {
-                          id: previewId(),
-                          role: "user",
-                          text: "Smart Expense Tracking",
-                          time: Date.now(),
-                        },
-                        {
-                          id: previewId(),
-                          role: "assistant",
-                          text: "How can I help you with expense tracking today? In this local preview, you can try the design examples or compose a message. No AI service is connected yet.",
-                          time: Date.now(),
-                        },
-                      ],
-                    });
-                  }}
-                  className={`self-start rounded border px-3 py-2 ${chat.preferenceSelected ? "border-primaryGreen bg-lightPrimaryGreen" : "border-inputFieldBorder bg-white"}`}
-                >
-                  <Text className="font-PlusJakartaSans-Regular text-xs text-primaryBlack">
-                    Smart Expense Tracking
-                  </Text>
-                </ScalePressable>
+                {AI_PREFERENCES.map((preference) => (
+                  <ScalePressable
+                    key={preference}
+                    accessibilityRole="button"
+                    accessibilityState={{
+                      selected: ai.chat?.preference === preference,
+                      disabled: ai.busy,
+                    }}
+                    disabled={ai.busy}
+                    onPress={() => {
+                      void ai.manage("preference", chatId, preference);
+                    }}
+                    className={`self-start rounded border px-3 py-2 ${ai.chat?.preference === preference ? "border-primaryGreen bg-lightPrimaryGreen" : "border-inputFieldBorder bg-white"}`}
+                  >
+                    <Text className="font-PlusJakartaSans-Regular text-xs text-primaryBlack">
+                      {preference}
+                    </Text>
+                  </ScalePressable>
+                ))}
               </View>
-              <ScalePressable
-                accessibilityRole="button"
-                onPress={() => setExamplesOpen(true)}
-                className="min-h-11 justify-center self-start"
-              >
-                <Text className="font-PlusJakartaSans-Regular text-xs text-primaryGreen">
-                  Preview examples · no API
-                </Text>
-              </ScalePressable>
             </View>
           }
           renderItem={renderMessage}
@@ -419,7 +325,7 @@ export default function AssistantScreen() {
             </ScalePressable>
           </View>
         )}
-        {!ready && (
+        {(!ready || (ai.history.isPending && !!ai.account)) && (
           <View
             accessibilityRole="progressbar"
             accessibilityLabel="Preparing Assistant"
@@ -432,30 +338,66 @@ export default function AssistantScreen() {
           </View>
         )}
       </View>
+      {(ai.busy || ai.error || ai.history.error || ai.uncertain) && (
+        <View className="gap-2 px-5 py-2">
+          {ai.busy && (
+            <View accessibilityRole="progressbar" className="gap-2">
+              <Text className="text-xs text-primaryGray">
+                {ai.pendingText || "Loading..."}
+              </Text>
+              <View className="h-3 w-3/4 rounded bg-inputField" />
+            </View>
+          )}
+          {!!ai.error && (
+            <Text
+              accessibilityRole="alert"
+              className="text-xs text-validationError"
+            >
+              {ai.error}
+            </Text>
+          )}
+          {!!ai.history.error && (
+            <Text className="text-xs text-validationError">
+              Unable to load chat history.
+            </Text>
+          )}
+          {!ai.busy && (
+            <ScalePressable
+              onPress={() => {
+                void ai.verify();
+              }}
+              className="min-h-11 justify-center"
+            >
+              <Text className="text-xs text-primaryGreen">Check history</Text>
+            </ScalePressable>
+          )}
+        </View>
+      )}
+      <Text className="px-5 pb-2 text-[10px] text-primaryGray">
+        {Math.max(0, 3 - ai.usage)} of 3 daily AI chats remaining
+      </Text>
       <Animated.View style={keyboardSpace} />
       <KeyboardStickyView offset={{ closed: 0, opened: 72 + insets.bottom }}>
         <AssistantComposer
-          key={chat.id}
+          key={`${ai.account}:${chatId}`}
           value={draft}
           onChange={setDraft}
           onSend={send}
           onAttach={pickImage}
-          attachment={chat.attachment}
-          onRemoveImage={() =>
-            dispatch({ type: "attachment", chatId: chat.id })
-          }
+          disabled={ai.busy || !!ai.uncertain}
+          attachment={ai.attachment}
+          onRemoveImage={() => ai.setAttachment(undefined)}
           voice={voice && focused}
           onVoice={() => {
             Keyboard.dismiss();
             setVoice(true);
           }}
           onCancelVoice={() => setVoice(false)}
-          onVoiceSend={() =>
-            showInfo(
-              "This is a visual preview. Microphone recording and transcription are not connected; no audio was captured.",
-              "Voice preview",
-            )
-          }
+          onTranscribed={(text) => {
+            setDraft(text);
+            setVoice(false);
+          }}
+          guard={ai.guard}
         />
       </KeyboardStickyView>
       <HomeBottomNavigation
@@ -465,50 +407,22 @@ export default function AssistantScreen() {
       />
       {historyOpen && (
         <ChatHistory
-          chats={state.chats}
-          activeId={state.activeId}
+          chats={ai.chats}
+          activeId={chatId}
           onClose={() => setHistoryOpen(false)}
           onNew={newChat}
           onSelect={(id) => {
             nearBottom.current = true;
-            dispatch({ type: "select", id });
+            ai.select(id);
           }}
-          onRename={(id, name) => dispatch({ type: "rename", id, name })}
-          onDelete={(id) =>
-            dispatch({ type: "delete", id, fallback: createPreviewChat() })
-          }
-        />
-      )}
-      {examplesOpen && (
-        <PreviewExamples
-          onClose={() => setExamplesOpen(false)}
-          onSelect={(kind) => {
-            nearBottom.current = true;
-            dispatch({
-              type: "append",
-              messages: [exampleMessage(kind)],
-              preserveDraft: true,
-            });
+          onRename={(id, name) => {
+            setHistoryOpen(false);
+            void ai.manage("rename", id, name);
           }}
-        />
-      )}
-      {recordModal && (
-        <RecordPreviewModal
-          records={recordModal.records}
-          selectedId={recordModal.selectedId}
-          edit={recordModal.edit}
-          onClose={() => setRecordModal(null)}
-          onSave={(record) =>
-            dispatch({
-              type: "update-message",
-              id: recordModal.messageId,
-              patch: {
-                records: recordModal.records.map((item) =>
-                  item.id === record.id ? record : item,
-                ),
-              },
-            })
-          }
+          onDelete={(id) => {
+            setHistoryOpen(false);
+            void ai.manage("delete", id);
+          }}
         />
       )}
     </View>

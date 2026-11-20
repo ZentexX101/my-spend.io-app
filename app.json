@@ -46,10 +46,19 @@
         {
           "photosPermission": "Allow Spend Tracker to select invoice and product images.",
           "cameraPermission": false,
-          "microphonePermission": false
+          "microphonePermission": "Allow My Spend to record voice messages for transcription."
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow My Spend to record voice messages for transcription.",
+          "recordAudioAndroid": true,
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

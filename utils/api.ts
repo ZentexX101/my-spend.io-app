@@ -4,6 +4,15 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import axios, { InternalAxiosRequestConfig } from "axios";
 import * as SecureStore from "expo-secure-store";
 import { notifySessionExpired } from "./authEvent";
+import { trustedApiRequest } from "./aiTransport";
+
+declare module "axios" {
+  interface AxiosRequestConfig {
+    skipSessionAuth?: boolean;
+    noAuthReplay?: boolean;
+    sessionGuard?: () => void;
+  }
+}
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -42,11 +51,26 @@ type RetryableRequestConfig = InternalAxiosRequestConfig & {
 
 // Add token only to protected API calls.
 api.interceptors.request.use(async (config) => {
+  if (
+    !trustedApiRequest(
+      config.url || "",
+      config.baseURL,
+      API_BASE_URL,
+      process.env.EXPO_PUBLIC_AGENT_URL,
+    )
+  )
+    throw new Error("Untrusted API destination.");
+  config.sessionGuard?.();
+  if (config.skipSessionAuth) {
+    config.headers.delete("Authorization");
+    return config;
+  }
   if (isPublicAuthRequest(config.url)) {
     return config;
   }
 
   const token = await SecureStore.getItemAsync("token");
+  config.sessionGuard?.();
 
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -67,6 +91,8 @@ api.interceptors.response.use(
       error.response?.status !== 401 ||
       !originalRequest ||
       !isProtectedRequest ||
+      originalRequest.skipSessionAuth ||
+      originalRequest.noAuthReplay ||
       originalRequest._retry
     ) {
       return Promise.reject(error);

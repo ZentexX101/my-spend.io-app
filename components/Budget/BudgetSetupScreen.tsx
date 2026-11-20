@@ -1,4 +1,7 @@
 import { useAuth } from "@/providers/AuthContexProvider";
+import BudgetAiBuilder from "./BudgetAiBuilder";
+import { getDefaultChoices, getCatalog } from "@/api/apis/catalogService";
+import type { AiObject } from "@/utils/assistantData";
 import { usePreventRemove } from "@react-navigation/native";
 import { useBudgetMonth } from "@/hooks/useBudgetData";
 import { budgetDraft } from "@/api/apis/budgetService";
@@ -27,11 +30,31 @@ import { useAlertDialog } from "@/hooks/useAlertDialog";
 function BudgetSetupForm({
   month,
   originalRecord,
+  startAi = false,
 }: {
   month: string;
   originalRecord: import("@/api/apis/budgetService").BudgetRecord | null;
+  startAi?: boolean;
 }) {
   const router = useRouter();
+  const { user } = useAuth();
+  const account = user?.userId;
+  const accountRef = useRef(account);
+  accountRef.current = account;
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const guardAi = () => {
+    if (!account || accountRef.current !== account || !alive.current)
+      throw Error("Your account has changed.");
+  };
+  const [aiContext, setAiContext] = useState<AiObject>();
+  const [preparingAi, setPreparingAi] = useState(false);
+  const aiLock = useRef(false);
   const { save, busy } = useBudget();
   const categories = useCatalogOptions("Expense", EXPENSE_CATEGORY_OPTIONS);
   const { lock } = useCatalog();
@@ -71,7 +94,7 @@ function BudgetSetupForm({
     error: incomeError,
   } = useIncomePreview();
   const { showError, showInfo, showConfirm } = useAlertDialog();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(startAi ? 1 : 0);
   const [income, setIncome] = useState(original ? String(original.income) : "");
   const [amounts, setAmounts] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -202,6 +225,89 @@ function BudgetSetupForm({
       showError((e as Error).message);
     }
   };
+  const openAi = async () => {
+    if (aiLock.current) return;
+    aiLock.current = true;
+    setPreparingAi(true);
+    try {
+      guardAi();
+      if (expenseLoading || incomeLoading || expenseError || incomeError)
+        throw Error(
+          "Load Income and Expense history before starting AI Budget.",
+        );
+      const expected = parseMoney(income);
+      const [defaults, custom] = await Promise.all([
+        getDefaultChoices("Expense"),
+        getCatalog(),
+      ]);
+      guardAi();
+      const canonical = [
+        ...defaults.map((c) => ({ id: c.subCategoryId, name: c.name })),
+        ...custom.filter((c) => c.type === "Expense"),
+      ];
+      const averages = options.map((row) => ({
+        id: row.id,
+        amount: budgetHistoryAverage(
+          entries.filter((e) => e.category.name === row.name),
+          month,
+        ),
+      }));
+      const suggested = budgetSuggestions(averages, expected);
+      setAiContext({
+        userId: account,
+        month,
+        monthLabel: new Date(`${month}-01T12:00:00`).toLocaleDateString(
+          undefined,
+          { month: "long", year: "numeric" },
+        ),
+        currencyCode: user?.currency || "BDT",
+        currencySymbol:
+          new Intl.NumberFormat("en", {
+            style: "currency",
+            currency: user?.currency || "BDT",
+            currencyDisplay: "narrowSymbol",
+          })
+            .formatToParts(0)
+            .find((part) => part.type === "currency")?.value ||
+          user?.currency ||
+          "BDT",
+        expectedIncome: expected,
+        expectedIncomeSuggestion: friendlyBudgetAmount(
+          budgetHistoryAverage(incomes, month),
+        ),
+        categories: options.map((row) => {
+          const match = canonical.find(
+            (c) =>
+              c.name.trim().toLowerCase() === row.name.trim().toLowerCase(),
+          );
+          if (!match) throw Error(`Category unavailable: ${row.name}`);
+          return {
+            categoryId: match.id,
+            localId: row.id,
+            categoryName: row.name,
+            recentAverage: averages.find((c) => c.id === row.id)?.amount || 0,
+            suggestedAmount: Number(suggested[row.id] || 0),
+            currentPlannedAmount: Number(amounts[row.id] || 0),
+          };
+        }),
+      });
+    } catch (failure) {
+      if (alive.current && accountRef.current === account)
+        showError((failure as Error).message);
+    } finally {
+      aiLock.current = false;
+      if (alive.current) setPreparingAi(false);
+    }
+  };
+  const openedAi = useRef(false);
+  useEffect(() => {
+    if (startAi && !openedAi.current && !expenseLoading && !incomeLoading) {
+      openedAi.current = true;
+      void openAi();
+    }
+    // Auto-entry is once per frozen setup form, not once per answer/draft rerender.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startAi, expenseLoading, incomeLoading]);
   return (
     <FeaturePage
       title={`${original ? "Edit" : "Create"} Budget · ${month}`}
@@ -296,13 +402,36 @@ function BudgetSetupForm({
           />
           <CommonButton
             variant="secondary"
-            buttonText="AI suggestions (API pending)"
-            onPressFunc={() =>
-              showInfo(
-                "The Budget AI service will be connected in checkpoint 7O.",
-              )
+            buttonText={
+              preparingAi ? "Preparing AI Budget..." : "AI Budget Builder"
             }
+            condition={preparingAi}
+            onPressFunc={() => {
+              void openAi();
+            }}
           />
+          {aiContext && (
+            <BudgetAiBuilder
+              key={`${account}:${month}`}
+              context={aiContext}
+              guard={guardAi}
+              onClose={() => setAiContext(undefined)}
+              onApply={(plan) => {
+                guardAi();
+                setIncome(plan.income);
+                setAmounts((current) =>
+                  fitBudgetAmounts(
+                    { ...current, ...plan.amounts },
+                    Number(plan.income),
+                  ),
+                );
+                setAiContext(undefined);
+                showInfo(
+                  "AI suggestions applied to the draft. Review and Save to update your Budget.",
+                );
+              }}
+            />
+          )}
           {options.map((row) => (
             <FeatureField
               key={row.id}
@@ -364,7 +493,10 @@ function BudgetSetupForm({
 
 // Wait for the exact month before initializing a private form; refetch never replaces a dirty draft.
 export default function BudgetSetupScreen() {
-  const { month: input } = useLocalSearchParams<{ month?: string }>();
+  const { month: input, assistant } = useLocalSearchParams<{
+    month?: string;
+    assistant?: string;
+  }>();
   let month = monthKey();
   try {
     if (input) {
@@ -393,6 +525,7 @@ export default function BudgetSetupScreen() {
       key={user?.userId + ":" + month}
       month={month}
       originalRecord={query.data}
+      startAi={assistant === "1"}
     />
   );
 }

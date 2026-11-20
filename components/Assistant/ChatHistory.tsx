@@ -1,4 +1,4 @@
-// A lightweight modal drawer over local preview history, with isolated rename/delete.
+// Saved history; account-scoped API hook owns confirmed mutations.
 import NewIcon from "@/assets/icons/ai/new-chat.svg";
 import MoreIcon from "@/assets/icons/ai/more.svg";
 import RenameIcon from "@/assets/icons/ai/rename.svg";
@@ -7,7 +7,7 @@ import CommonButton from "@/components/CommonButton";
 import ScalePressable from "@/components/ui/ScalePressable";
 import ScrollIndicator from "@/components/ui/ScrollIndicator";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
-import type { PreviewChat } from "@/utils/assistantPreview";
+import type { AiChat } from "@/utils/assistantData";
 import { FlashList } from "@shopify/flash-list";
 import { useState } from "react";
 import {
@@ -27,9 +27,7 @@ import Animated, {
   useReducedMotion,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-const AnimatedHistoryList = Animated.createAnimatedComponent(
-  FlashList<PreviewChat>,
-);
+const AnimatedHistoryList = Animated.createAnimatedComponent(FlashList<AiChat>);
 
 export default function ChatHistory({
   chats,
@@ -40,7 +38,7 @@ export default function ChatHistory({
   onRename,
   onDelete,
 }: {
-  chats: PreviewChat[];
+  chats: AiChat[];
   activeId: string;
   onClose: () => void;
   onSelect: (id: string) => void;
@@ -93,7 +91,7 @@ export default function ChatHistory({
         >
           <KeyboardAvoidingView behavior="padding" className="flex-1 p-3">
             <View className="flex-row items-center justify-between">
-              <Text className="text-xs text-primaryGray">Preview history</Text>
+              <Text className="text-xs text-primaryGray">Chat history</Text>
               <ScalePressable
                 accessibilityRole="button"
                 accessibilityLabel="Close history"
@@ -185,7 +183,7 @@ export default function ChatHistory({
                             setMenu(null);
                             showAlert({
                               title: "Delete chat?",
-                              message: `Delete “${item.name}” from local preview history? Financial records will not change.`,
+                              message: `Delete “${item.name}” from saved chat history? Financial records will not change.`,
                               type: "warning",
                               showCancel: true,
                               confirmText: "Delete",
@@ -259,7 +257,7 @@ export default function ChatHistory({
               />
             </View>
             <Text className="mt-3 text-[10px] text-primaryGray">
-              Local only · resets when this screen closes
+              Saved to your account
             </Text>
           </KeyboardAvoidingView>
         </Animated.View>

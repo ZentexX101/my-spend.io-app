@@ -3,8 +3,8 @@ import PlusIcon from "@/assets/icons/ai/plus.svg";
 import MicIcon from "@/assets/icons/ai/mic.svg";
 import SendIcon from "@/assets/icons/ai/send.svg";
 import AttachIcon from "@/assets/icons/ai/attach.svg";
-import VoicePreview from "@/components/Assistant/VoicePreview";
-import type { PreviewImage } from "@/utils/assistantPreview";
+import VoiceInput from "@/components/Assistant/VoiceInput";
+import type { AiImage } from "@/utils/assistantData";
 import { Image } from "expo-image";
 import ScalePressable from "@/components/ui/ScalePressable";
 import { memo, useState } from "react";
@@ -20,22 +20,26 @@ export default memo(function AssistantComposer({
   onRemoveImage,
   voice,
   onCancelVoice,
-  onVoiceSend,
+  onTranscribed,
+  guard,
+  disabled = false,
 }: {
   value: string;
   onChange: (text: string) => void;
   onSend: () => void;
   onAttach: () => void;
   onVoice: () => void;
-  attachment?: PreviewImage;
+  attachment?: AiImage;
   onRemoveImage: () => void;
   voice: boolean;
   onCancelVoice: () => void;
-  onVoiceSend: () => void;
+  onTranscribed: (text: string) => void;
+  guard: () => void;
+  disabled?: boolean;
 }) {
   const [height, setHeight] = useState(42);
   const [menuOpen, setMenuOpen] = useState(false);
-  const canSend = !!value.trim() || !!attachment;
+  const canSend = !disabled && (!!value.trim() || !!attachment);
   return (
     <View className="mx-5 mb-8 rounded-lg bg-subtleSurface p-1.5">
       {menuOpen && (
@@ -46,6 +50,7 @@ export default memo(function AssistantComposer({
               setMenuOpen(false);
               onAttach();
             }}
+            disabled={disabled}
             className="min-h-11 flex-row items-center gap-2 px-2"
           >
             <AttachIcon color="#545454" />
@@ -73,12 +78,13 @@ export default memo(function AssistantComposer({
               numberOfLines={2}
               className="flex-1 text-[10px] text-primaryGray"
             >
-              {attachment.name} · local only
+              {attachment.name}
             </Text>
             <ScalePressable
               accessibilityRole="button"
               accessibilityLabel="Remove selected image"
               onPress={onRemoveImage}
+              disabled={disabled}
               className="h-11 w-11 items-center justify-center"
             >
               <Text className="text-xl text-primaryGray">×</Text>
@@ -86,11 +92,16 @@ export default memo(function AssistantComposer({
           </View>
         )}
         {voice ? (
-          <VoicePreview onCancel={onCancelVoice} onSend={onVoiceSend} />
+          <VoiceInput
+            onCancel={onCancelVoice}
+            onTranscribed={onTranscribed}
+            guard={guard}
+          />
         ) : (
           <>
             <TextInput
               accessibilityLabel="Message Assistant"
+              editable={!disabled}
               value={value}
               onChangeText={onChange}
               multiline
@@ -114,6 +125,7 @@ export default memo(function AssistantComposer({
                 accessibilityRole="button"
                 accessibilityLabel="Attachment options"
                 accessibilityState={{ expanded: menuOpen }}
+                disabled={disabled}
                 onPress={() => setMenuOpen(!menuOpen)}
                 className="h-11 w-11 items-center justify-center"
               >
@@ -125,6 +137,7 @@ export default memo(function AssistantComposer({
                 <ScalePressable
                   accessibilityRole="button"
                   accessibilityLabel="Voice input"
+                  disabled={disabled}
                   onPress={onVoice}
                   className="h-11 w-11 items-center justify-center"
                 >

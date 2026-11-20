@@ -50,7 +50,7 @@ export default function BudgetScreen() {
     { write, busy } = useBudget(),
     { user } = useAuth(),
     navigate = useFeatureNavigation(),
-    { showConfirm, showError, showInfo } = useAlertDialog();
+    { showConfirm, showError } = useAlertDialog();
   const [operation, setOperation] = useState<Operation | null>(null),
     budget = detail.data,
     summary = query.data;
@@ -205,9 +205,10 @@ export default function BudgetScreen() {
               variant="secondary"
               buttonText="AI Budget Builder"
               onPressFunc={() =>
-                showInfo(
-                  "AI Budget Builder will be connected in checkpoint 7O.",
-                )
+                navigate({
+                  pathname: "/budget-setup",
+                  params: { month, assistant: "1" },
+                })
               }
             />
           </View>
