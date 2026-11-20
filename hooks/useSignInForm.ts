@@ -7,6 +7,7 @@ import { isValidEmail } from "@/utils/validators/emailValidator";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { useAlertDialog } from "./useAlertDialog";
+import { sessionRoute } from "@/utils/sessionRoute";
 
 export const useSignInForm = () => {
   const { plan_name, billing_cycle } = useLocalSearchParams<{
@@ -22,7 +23,7 @@ export const useSignInForm = () => {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [isResending, setIsResending] = useState<boolean>(false);
-  const { showError, showSuccess } = useAlertDialog();
+  const { showError } = useAlertDialog();
 
   //sign in handle function
   const handleSignIn = async () => {
@@ -46,12 +47,7 @@ export const useSignInForm = () => {
         // Check if user needs onboarding (missing phone or currency)
         const userData =
           result.data?.data?.user || result.data?.user || result.data?.data;
-        const needsOnBoarding = !userData?.phone || !userData?.currency;
-        if (needsOnBoarding) {
-          router.replace("/onboarding");
-        } else {
-          router.replace("/(tabs)/home");
-        }
+        router.replace(sessionRoute(userData));
       } else if (result.requiresVerification) {
         setUnverifiedEmail(email);
       } else {

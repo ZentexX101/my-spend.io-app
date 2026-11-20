@@ -61,6 +61,9 @@ interface AuthContextType {
   setUser: React.Dispatch<React.SetStateAction<User | null>>;
   setUserToken: React.Dispatch<React.SetStateAction<string | null>>;
   updateUser: (updatedUser: User) => Promise<void>;
+  completeOnboardingProfile: (updatedUser: User) => Promise<void>;
+  onboardingHandoff: boolean;
+  finishOnboardingHandoff: () => void;
 }
 
 interface AuthContextProviderProps {
@@ -93,6 +96,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
   const [userToken, setUserToken] = useState<string | null>(null);
+  const [handoffAccount, setHandoffAccount] = useState<string | null>(null);
   const googleSignInPending = useRef(false);
   const sessionVersion = useRef(0);
   const sessionUser = useRef<User | null>(null);
@@ -120,6 +124,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       refreshToken?: string | null,
     ) => {
       sessionVersion.current += 1;
+      setHandoffAccount(null);
       sessionUser.current = nextUser;
       sessionJwt.current = jwt;
       clearPasswordReset();
@@ -411,6 +416,7 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       setUser(null);
       setUserToken(null);
       setIsAuthenticated(false);
+      setHandoffAccount(null);
       await profileWrites.current.catch(() => {});
       const results = await Promise.allSettled([
         clearAccountQueryCache(),
@@ -427,36 +433,52 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
     [],
   );
   // Persist returned profiles before displaying Save success; reject/reconcile late writes from another session.
-  const updateUser = useCallback((updatedUser: User): Promise<void> => {
-    const version = sessionVersion.current;
-    const operation = profileWrites.current
-      .catch(() => {})
-      .then(async () => {
-        if (
-          version !== sessionVersion.current ||
-          sessionUser.current?.userId !== updatedUser.userId
-        )
-          throw Error("Your account has changed.");
-        const merged = { ...sessionUser.current, ...updatedUser };
-        await AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(merged));
-        if (
-          version !== sessionVersion.current ||
-          sessionUser.current?.userId !== updatedUser.userId
-        ) {
-          if (sessionUser.current)
-            await AsyncStorage.setItem(
-              STORAGE_KEYS.user,
-              JSON.stringify(sessionUser.current),
-            );
-          else await AsyncStorage.removeItem(STORAGE_KEYS.user);
-          throw Error("Your account has changed.");
-        }
-        sessionUser.current = merged;
-        setUser(merged);
-      });
-    profileWrites.current = operation;
-    return operation;
-  }, []);
+  const persistProfile = useCallback(
+    (updatedUser: User, onboarding = false): Promise<void> => {
+      const version = sessionVersion.current;
+      const operation = profileWrites.current
+        .catch(() => {})
+        .then(async () => {
+          if (
+            version !== sessionVersion.current ||
+            sessionUser.current?.userId !== updatedUser.userId
+          )
+            throw Error("Your account has changed.");
+          const merged = { ...sessionUser.current, ...updatedUser };
+          await AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(merged));
+          if (
+            version !== sessionVersion.current ||
+            sessionUser.current?.userId !== updatedUser.userId
+          ) {
+            if (sessionUser.current)
+              await AsyncStorage.setItem(
+                STORAGE_KEYS.user,
+                JSON.stringify(sessionUser.current),
+              );
+            else await AsyncStorage.removeItem(STORAGE_KEYS.user);
+            throw Error("Your account has changed.");
+          }
+          sessionUser.current = merged;
+          if (onboarding) setHandoffAccount(merged.userId);
+          setUser(merged);
+        });
+      profileWrites.current = operation;
+      return operation;
+    },
+    [],
+  );
+  const updateUser = useCallback(
+    (updatedUser: User) => persistProfile(updatedUser),
+    [persistProfile],
+  );
+  const completeOnboardingProfile = useCallback(
+    (updatedUser: User) => persistProfile(updatedUser, true),
+    [persistProfile],
+  );
+  const finishOnboardingHandoff = useCallback(
+    () => setHandoffAccount(null),
+    [],
+  );
 
   const value: AuthContextType = useMemo(
     () => ({
@@ -473,6 +495,9 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       setUser,
       setUserToken,
       updateUser,
+      completeOnboardingProfile,
+      onboardingHandoff: !!user && handoffAccount === user.userId,
+      finishOnboardingHandoff,
     }),
     [
       isAuthenticated,
@@ -486,6 +511,9 @@ export const AuthContextProvider: React.FC<AuthContextProviderProps> = ({
       checkAuthState,
       setSession,
       updateUser,
+      completeOnboardingProfile,
+      handoffAccount,
+      finishOnboardingHandoff,
     ],
   );
 

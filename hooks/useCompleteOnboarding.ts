@@ -5,6 +5,7 @@ import { COUNTRIES } from "@/utils/constants/country";
 import { getErrorMessage } from "@/utils/errrorHandler";
 import { useMutation } from "@tanstack/react-query";
 import { useAlertDialog } from "./useAlertDialog";
+import { onboardingComplete } from "@/utils/sessionRoute";
 
 interface UseCompleteOnboardingOptions {
   onCompleted?: () => void;
@@ -13,7 +14,7 @@ interface UseCompleteOnboardingOptions {
 export const useCompleteOnboarding = (
   options: UseCompleteOnboardingOptions = {},
 ) => {
-  const { user, updateUser } = useAuth();
+  const { user, completeOnboardingProfile } = useAuth();
   const { showError } = useAlertDialog();
 
   return useMutation({
@@ -56,10 +57,13 @@ export const useCompleteOnboarding = (
 
     onSuccess: async (updatedUser) => {
       // Updates React state and AsyncStorage without changing the auth token.
-      await updateUser(updatedUser);
+      if (!onboardingComplete(updatedUser))
+        throw Error(
+          "Your profile is incomplete. Check mobile number, country and currency before continuing.",
+        );
+      await completeOnboardingProfile(updatedUser);
 
       options.onCompleted?.();
-
     },
 
     onError: (error: unknown) => {

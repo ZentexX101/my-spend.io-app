@@ -2,6 +2,7 @@ import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useAuth } from "@/providers/AuthContexProvider";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
+import { sessionRoute } from "@/utils/sessionRoute";
 import {
   ActivityIndicator,
   Image,
@@ -15,7 +16,7 @@ interface SocialLoginsProps {
   billingCycle?: string;
 }
 
-const SocialLogins = ({ planName, billingCycle }: SocialLoginsProps) => {
+const SocialLogins = (_props: SocialLoginsProps) => {
   const { signInWithGoogle } = useAuth();
   const { showError } = useAlertDialog();
   const router = useRouter();
@@ -30,20 +31,7 @@ const SocialLogins = ({ planName, billingCycle }: SocialLoginsProps) => {
       const result = await signInWithGoogle();
 
       if (result.success) {
-        const userData = result.data;
-        // Payment/trial routing is deferred; ordinary existing/new account flow applies.
-        // 3. If user already existed → home
-        if (userData?.alreadyExists === true) {
-          router.replace("/(tabs)/home");
-          return;
-        }
-
-        // 4. New user → onboarding
-
-        router.replace({
-          pathname: "/onboarding",
-          params: { plan_name: planName, billing_cycle: billingCycle },
-        });
+        router.replace(sessionRoute(result.data?.user));
       } else if (!result.cancelled) {
         showError(result.message || "An error occurred", "Login Failed");
       }

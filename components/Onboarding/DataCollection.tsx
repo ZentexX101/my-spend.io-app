@@ -23,7 +23,10 @@ interface DataCollectionProps {
 }
 
 type FormErrors = Partial<
-  Record<"firstName" | "lastName" | "country" | "currency", string>
+  Record<
+    "firstName" | "lastName" | "mobileNumber" | "country" | "currency",
+    string
+  >
 >;
 
 const countryOptions: PickerOption[] = COUNTRIES.map((country) => ({
@@ -141,6 +144,9 @@ const DataCollection = ({ isSubmitting, onContinue }: DataCollectionProps) => {
     if (!currency) {
       newErrors.currency = "Please select a currency.";
     }
+    if (!mobileNumber.trim())
+      newErrors.mobileNumber =
+        "Mobile number is required to complete your profile.";
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -211,6 +217,7 @@ const DataCollection = ({ isSubmitting, onContinue }: DataCollectionProps) => {
           placeholder="Enter your mobile number"
           keyboardType="phone-pad"
           onChangeText={setMobileNumber}
+          errorMessage={errors.mobileNumber}
         />
 
         <View className="flex-row gap-3">

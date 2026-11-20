@@ -1,11 +1,11 @@
-import { checkUserVerification, getUserProfile } from "@/api/apis/userService";
+import { checkUserVerification } from "@/api/apis/userService";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useAuth } from "@/providers/AuthContexProvider";
-import { User } from "@/types/User";
+import { sessionRoute } from "@/utils/sessionRoute";
 import { getErrorMessage } from "@/utils/errrorHandler";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -17,7 +17,6 @@ const VerifyEmailScreen = () => {
     billing_cycle: string;
   }>();
   const { setSession } = useAuth();
-  const [polling, setPolling] = useState(true);
   const { showError } = useAlertDialog();
   useEffect(() => {
     if (!email) {
@@ -42,27 +41,9 @@ const VerifyEmailScreen = () => {
         if (interval) {
           clearInterval(interval);
         }
-        setPolling(false);
 
         await setSession(result.user, result.token, result.refreshToken);
-        const validPlans = ["tierOne", "tierTwo", "tierThree"];
-        if (plan_name && validPlans.includes(plan_name)) {
-          router.replace({
-            pathname: "/instant-checkout",
-            params: {
-              plan_name,
-              billing_cycle: billing_cycle || "monthly",
-            },
-          });
-        } else {
-          router.replace({
-            pathname: "/onboarding",
-            params: {
-              plan_name: plan_name || "",
-              billing_cycle: billing_cycle || "monthly",
-            },
-          });
-        }
+        router.replace(sessionRoute(result.user));
       } catch (error) {
         console.log(
           "Verification check failed:",
