@@ -1,10 +1,13 @@
+import { usePreventRemove } from "@react-navigation/native";
+import { getErrorMessage } from "@/utils/errrorHandler";
 // Subscription financial edits never replace reminders saved through the shared manager.
 import CommonButton from "@/components/CommonButton";
 import IncomeIconButton from "@/components/Income/IncomeIconButton";
 import AlertManagerField from "@/components/Transactions/AlertManagerField";
 import { useEmbeddedAlertManager } from "@/hooks/useEmbeddedAlertManager";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/providers/AuthContexProvider";
 import { Keyboard, Pressable, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -28,12 +31,31 @@ export default function EditSubscriptionSheet({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const account = user?.userId;
+  const owner = useRef(account);
+  owner.current = account;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const active = () => mounted.current && owner.current === account;
   const { updateSubscription, changeReminder } = useSubscriptionPreview();
   const { showError } = useAlertDialog();
   const [draft, setDraft] = useState(() => subscriptionEntryToDraft(entry));
   const [errors, setErrors] = useState<SubscriptionFormErrors>({});
   const [attempt, setAttempt] = useState(0);
   const saved = useRef(false);
+  const [saving, setSaving] = useState(false);
+  usePreventRemove(saving, () => {});
+  const [completed, setCompleted] = useState(false);
+  // Navigate after the pending guard is released by this commit, not inside the stale saving render.
+  useEffect(() => {
+    if (completed) onClose();
+  }, [completed, onClose]);
   const alertManager = useEmbeddedAlertManager({
     source: "subscription",
     title: entry.serviceName,
@@ -51,13 +73,16 @@ export default function EditSubscriptionSheet({
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
   const close = () => {
+    if (saved.current) return;
     Keyboard.dismiss();
     onClose();
   };
-  const save = () => {
+  const save = async () => {
     if (saved.current) return;
     const next = validateSubscriptionDraft(draft, toDateOnly(new Date()), {
       allowPastBilling: draft.nextBillingDate === entry.nextBillingDate,
+      existingCycle: entry.billingFrequency,
+      existingEndDate: entry.endDate,
     });
     setErrors(next);
     if (Object.keys(next).length) {
@@ -66,14 +91,17 @@ export default function EditSubscriptionSheet({
     }
     try {
       saved.current = true;
-      updateSubscription(entry.id, { draft, alert: entry.alert }, true);
-      close();
+      setSaving(true);
+      await updateSubscription(entry.id, { draft, alert: entry.alert }, true);
+      if (!active()) return;
+      setSaving(false);
+      setCompleted(true);
     } catch (error) {
+      if (!active()) return;
       saved.current = false;
+      setSaving(false);
       showError(
-        error instanceof Error
-          ? error.message
-          : "Please retry. Your edits have been kept.",
+        getErrorMessage(error, "Please retry. Your edits have been kept."),
         "Unable to save Subscription",
       );
     }
@@ -137,7 +165,8 @@ export default function EditSubscriptionSheet({
             >
               <CommonButton
                 size="compact"
-                buttonText="Save Changes"
+                buttonText={saving ? "Saving..." : "Save Changes"}
+                disabledCondition1={saving}
                 onPressFunc={save}
               />
             </View>

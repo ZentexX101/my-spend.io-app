@@ -175,3 +175,12 @@ test("leap/year boundaries use valid date windows", () => {
   assert.equal(filter(data, "7", "2024-03-07").length, 0);
   assert.equal(summary(data, "2024-02-30").total, 0);
 });
+
+test("eight form cycles have defined report colors while original cycle ordering/colors stay stable",()=>{
+ const options=load("utils/constants/subscription.ts").BILLING_FREQUENCY_OPTIONS;
+ const data=options.map((option,index)=>entry(String(index),{billingFrequency:option.id}));
+ const rows=cycles(data,"7",today);
+ assert.equal(rows.length,8);assert.equal(new Set(rows.map(row=>row.color)).size,8);
+ assert.deepEqual(rows.slice(0,4).map(row=>row.id),["weekly","monthly","quarterly","yearly"]);
+ assert.equal(rows.find(row=>row.id==="monthly").color,"#FFC637");
+});

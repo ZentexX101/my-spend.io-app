@@ -41,14 +41,33 @@ export function buildSubscriptionReportSummary(
     autoRenewal: valid.filter((e) => e.isAutoRenewal).length,
   };
 }
-const COLORS = ["#EA8750", "#FFC637", "#FF63B2", "#8756FF"];
+// Keep accepted report order/colors stable when the form adds the other website billing cycles.
+const ORIGINAL_CYCLES = ["weekly", "monthly", "quarterly", "yearly"];
+const REPORT_FREQUENCIES = [
+  ...ORIGINAL_CYCLES.map(
+    (id) => BILLING_FREQUENCY_OPTIONS.find((option) => option.id === id)!,
+  ),
+  ...BILLING_FREQUENCY_OPTIONS.filter(
+    (option) => !ORIGINAL_CYCLES.includes(option.id),
+  ),
+];
+const COLORS = [
+  "#EA8750",
+  "#FFC637",
+  "#FF63B2",
+  "#8756FF",
+  "#38BDF8",
+  "#34D399",
+  "#F87171",
+  "#A78BFA",
+];
 export function buildSubscriptionReportCycles(
   entries: SubscriptionEntry[],
   range: ReportRange,
   today: string,
 ) {
   const filtered = filterSubscriptionReportEntries(entries, range, today);
-  return BILLING_FREQUENCY_OPTIONS.map((frequency, index) => {
+  return REPORT_FREQUENCIES.map((frequency, index) => {
     const amount = filtered.filter(
       (e) => e.billingFrequency === frequency.id,
     ).length;

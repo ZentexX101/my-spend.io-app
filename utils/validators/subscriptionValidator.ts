@@ -9,7 +9,11 @@ import { parseDateOnly, toDateOnly } from "@/utils/date";
 export function validateSubscriptionDraft(
   draft: SubscriptionDraft,
   today = toDateOnly(new Date()),
-  options: { allowPastBilling?: boolean } = {},
+  options: {
+    allowPastBilling?: boolean;
+    existingCycle?: string;
+    existingEndDate?: string;
+  } = {},
 ): SubscriptionFormErrors {
   const errors: SubscriptionFormErrors = {};
   const amountText = draft.amount.trim();
@@ -19,6 +23,7 @@ export function validateSubscriptionDraft(
   if (!draft.category.trim())
     errors.category = "Please select a subscription category.";
   if (
+    draft.billingFrequency !== options.existingCycle &&
     !BILLING_FREQUENCY_OPTIONS.some(
       (option) => option.id === draft.billingFrequency,
     )
@@ -49,13 +54,15 @@ export function validateSubscriptionDraft(
     errors.nextBillingDate = "Next billing cannot be before the start.";
   }
 
-  // Blank means no end date; never silently invent an expiry.
+  // Blank is resolved by the backend. Preserve an unchanged returned fallback even when it precedes the start.
   if (draft.endDate.trim()) {
     if (!end) {
       errors.endDate = "Please select a valid end date.";
-    } else if (next && draft.endDate < draft.nextBillingDate) {
-      errors.endDate = "End date cannot be before next billing.";
-    } else if (start && draft.endDate < draft.startDate) {
+    } else if (
+      start &&
+      draft.endDate < draft.startDate &&
+      draft.endDate !== options.existingEndDate
+    ) {
       errors.endDate = "End date cannot be before the start.";
     }
   }

@@ -8,13 +8,13 @@ import HomeBalanceSummary from "@/components/Home/HomeBalanceSummary";
 import HomeFeatureGrid from "@/components/Home/HomeFeatureGrid";
 import CommonButton from "@/components/CommonButton";
 import HomeHeader from "@/components/Home/HomeHeader";
-import { HomeSubscriptionTracking } from "@/components/Home/HomeSubscriptionTracking";
+import HomeSubscriptionTrackingSection from "@/components/Home/HomeSubscriptionTrackingSection";
 import { HomeUpcomingAlert } from "@/components/Home/HomeUpcomingAlert";
 import { HomePromoBanner } from "@/components/Home/HomePromoBanner";
 import HomeRecentExpenses from "@/components/Home/HomeRecentExpenses";
 import { useAuth } from "@/providers/AuthContexProvider";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
-import type { HomeFeature, HomeSubscription } from "@/types/Home";
+import type { HomeFeature } from "@/types/Home";
 import { HOME_FEATURES, HOME_PREVIEW } from "@/utils/constants/home";
 import {
   loadIncomeReportModule,
@@ -110,10 +110,6 @@ const HomeDashboard = () => {
     showComingSoon(feature.label);
   };
 
-  const handleSubscriptionPress = (subscription: HomeSubscription) => {
-    showComingSoon(subscription.name);
-  };
-
   return (
     <View className="flex-1 bg-white">
       <ScrollView
@@ -177,11 +173,7 @@ const HomeDashboard = () => {
         <View className="gap-4 px-4 pt-5">
           <HomeUpcomingAlert />
 
-          <HomeSubscriptionTracking
-            subscriptions={HOME_PREVIEW.subscriptions}
-            onSubscriptionPress={handleSubscriptionPress}
-            onSeeAll={() => showComingSoon("Subscriptions")}
-          />
+          <HomeSubscriptionTrackingSection />
           <HomePromoBanner
             promo={HOME_PREVIEW.promo}
             onPress={() => showComingSoon("Promotion")}

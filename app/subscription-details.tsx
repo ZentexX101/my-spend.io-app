@@ -1,23 +1,30 @@
-// Resolves a session record by ID and exports the shared summary as PNG.
+import DataRegion from "@/components/ui/DataRegion";
+import { useSavedSubscription } from "@/hooks/useSubscriptionData";
+// Resolves a server record by ID and exports the shared summary as PNG.
 import CommonButton from "@/components/CommonButton";
 import SubscriptionSummary from "@/components/Subscription/SubscriptionSummary";
 import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
 import TransactionSummaryPage from "@/components/Transactions/TransactionSummaryPage";
-import { useSubscriptionPreview } from "@/hooks/useSubscriptionPreview";
 import { subscriptionEntryToDraft } from "@/utils/subscription";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 export default function SubscriptionDetailsRoute() {
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
-  const { entries } = useSubscriptionPreview();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const entry = entries.find(
-    (item) => item.id === (Array.isArray(id) ? id[0] : id),
+  const { entry, loading, error, refetch } = useSavedSubscription(
+    Array.isArray(id) ? id[0] : id,
   );
   const back = () =>
     router.canGoBack() ? router.back() : router.replace("/subscription");
+  if (loading || error)
+    return (
+      <View className="flex-1 bg-white p-5" style={{ paddingTop: insets.top }}>
+        <CommonButton buttonText="Back to Subscriptions" onPressFunc={back} />
+        <DataRegion loading={loading} error={error} retry={refetch} />
+      </View>
+    );
   if (!entry)
     return (
       <View

@@ -1,4 +1,4 @@
-// Pure session adapters; no automatic renewals, backend calls or notification delivery.
+// Pure Subscription draft/Overview adapters; no automatic charges or notification delivery.
 import type { IncomeLogFilters } from "@/types/Income";
 import type {
   SubscriptionEntry,
@@ -38,6 +38,8 @@ export function assertValidSubscription(
     Object.keys(
       validateSubscriptionDraft(input.draft, toDateOnly(now), {
         allowPastBilling: unchangedBilling,
+        existingCycle: original?.billingFrequency,
+        existingEndDate: original?.endDate,
       }),
     ).length
   ) {
@@ -150,15 +152,16 @@ export function buildSubscriptionOverview(
   entries: SubscriptionEntry[],
   start: string,
   end: string,
+  today = toDateOnly(new Date()),
 ) {
   const period = entries.filter(
-    (entry) => entry.startDate >= start && entry.startDate <= end,
+    (entry) =>
+      (!start || entry.startDate >= start) && (!end || entry.startDate <= end),
   );
   return {
     total: period.length,
-    alertsEnabled: period.filter(
-      (entry) => getSubscriptionChannels(entry).length > 0,
-    ).length,
+    alertsEnabled: period.filter((entry) => entry.nextBillingDate >= today)
+      .length,
   };
 }
 
@@ -178,4 +181,19 @@ export function getSubscriptionRenewals(entries: SubscriptionEntry[]) {
       },
     ];
   });
+}
+
+export function getUpcomingSubscriptions(
+  entries: SubscriptionEntry[],
+  today = toDateOnly(new Date()),
+) {
+  return entries
+    .filter(
+      (e) => !!parseDateOnly(e.nextBillingDate) && e.nextBillingDate >= today,
+    )
+    .sort(
+      (a, b) =>
+        a.nextBillingDate.localeCompare(b.nextBillingDate) ||
+        a.id.localeCompare(b.id),
+    );
 }

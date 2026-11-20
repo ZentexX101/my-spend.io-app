@@ -35,11 +35,14 @@ export default function SubscriptionSummary({
       value:
         BILLING_FREQUENCY_OPTIONS.find(
           (item) => item.id === draft.billingFrequency,
-        )?.name ?? "—",
+        )?.name ?? draft.billingFrequency,
     },
     { label: "Start Date:", value: formatDate(draft.startDate) },
     { label: "Next Billing Date:", value: formatDate(draft.nextBillingDate) },
-    { label: "End Date:", value: formatDate(draft.endDate) },
+    {
+      label: "End Date:",
+      value: draft.endDate ? formatDate(draft.endDate) : "Calculated on save",
+    },
     { label: "Payment Method:", value: draft.paymentMethod || "—" },
     ...(draft.paymentMethod === "Credit Card"
       ? [

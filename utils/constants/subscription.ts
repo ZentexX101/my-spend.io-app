@@ -27,10 +27,14 @@ export const BILLING_FREQUENCY_OPTIONS: {
   id: BillingFrequency;
   name: string;
 }[] = [
-  { id: "weekly", name: "Weekly" },
   { id: "monthly", name: "Monthly" },
+  { id: "weekly", name: "Weekly" },
+  { id: "biweekly", name: "Biweekly" },
+  { id: "bimonthly", name: "Bimonthly" },
   { id: "quarterly", name: "Quarterly" },
+  { id: "semiannually", name: "Semiannually" },
   { id: "yearly", name: "Yearly" },
+  { id: "biennially", name: "Biennially" },
 ];
 
 export const SUBSCRIPTION_CATEGORY_OPTIONS: SubscriptionCategoryOption[] = [

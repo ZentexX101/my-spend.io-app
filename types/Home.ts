@@ -32,10 +32,11 @@ export interface HomeUpcomingAlert {
 }
 
 export interface HomeSubscription {
+  category?: import("@/types/Subscription").SubscriptionCategoryOption;
   id: string;
   name: string;
   nextPaymentDate: string;
-  icon: ComponentType<SvgProps>;
+  icon?: ComponentType<SvgProps>;
   iconBackground: string;
 }
 

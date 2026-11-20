@@ -1809,8 +1809,9 @@ test("Subscription counts use their own period and renewals remain explicitly da
       [entry, noAlert, outside],
       "2026-11-01",
       "2026-11-30",
+      "2026-11-10",
     ),
-    { total: 2, alertsEnabled: 1 },
+    { total: 2, alertsEnabled: 2 },
   );
   assert.deepEqual(subscriptionHelpers.getSubscriptionChannels(entry), [
     "Email",
@@ -1936,7 +1937,8 @@ test("Subscription validates date order, future starts and optional expiry/card 
     validate({ startDate: "2027-01-01", nextBillingDate: "2027-02-01" }),
     {},
   );
-  assert.ok(validate({ endDate: "2026-11-30" }).endDate);
+  // Backend End Date may precede nextPaymentDate; explicit values still cannot precede startDate.
+  assert.equal(validate({ endDate: "2026-11-30" }).endDate, undefined);
   assert.ok(validate({ endDate: "2026-02-30" }).endDate);
   assert.deepEqual(validate({ endDate: "2026-12-10" }), {});
   assert.deepEqual(

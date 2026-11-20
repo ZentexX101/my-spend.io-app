@@ -94,6 +94,8 @@ export default function AddTransactionModal() {
     useState<AlertDeliveryKind | null>(null);
   const submittedSubscriptionId = useRef<string | null>(null);
   const [subscriptionSubmitted, setSubscriptionSubmitted] = useState(false);
+  const [subscriptionSaving, setSubscriptionSaving] = useState(false);
+  const subscriptionOutcomeUnknown = useRef(false);
   const [subscriptionReviewKind, setSubscriptionReviewKind] =
     useState<AlertDeliveryKind | null>(null);
 
@@ -403,7 +405,12 @@ export default function AddTransactionModal() {
     });
   };
 
-  const handleSubscriptionSubmit = () => {
+  const handleSubscriptionSubmit = async () => {
+    if (expenseSavingRef.current) return;
+    if (subscriptionOutcomeUnknown.current) {
+      openSubscriptions();
+      return;
+    }
     if (submittedSubscriptionId.current) {
       openSubscriptions();
       return;
@@ -432,7 +439,9 @@ export default function AddTransactionModal() {
       return;
     }
     try {
-      submittedSubscriptionId.current = addSubscription({
+      expenseSavingRef.current = true;
+      setSubscriptionSaving(true);
+      const result = await addSubscription({
         draft: subscriptionDraft,
         alert: buildAddReminderSetup(
           subscriptionReviewKind,
@@ -440,30 +449,47 @@ export default function AddTransactionModal() {
           subscriptionFlow.emailAlerts.draft,
         ),
       });
+      if (!mounted.current || activeAccount.current !== account) return;
+      submittedSubscriptionId.current = result.id;
+      setSubscriptionSubmitted(true);
+      if (result.reminders.length)
+        showExpenseResult(result.reminders, false, undefined, "subscription");
+      else
+        showAlert({
+          type: "success",
+          presentation: "animated-success",
+          title: "Subscription Added Successfully",
+          message: "Your subscription has been saved successfully.",
+          confirmText: "View Subscriptions",
+          onConfirm: openSubscriptions,
+        });
     } catch (error) {
+      if (!mounted.current || activeAccount.current !== account) return;
+      const status = (error as { response?: { status?: number } }).response
+        ?.status;
+      subscriptionOutcomeUnknown.current = !status || status >= 500;
       showAlert({
-        type: "error",
-        title: "Unable to save Subscription",
+        type: subscriptionOutcomeUnknown.current ? "warning" : "error",
+        title: subscriptionOutcomeUnknown.current
+          ? "Check Subscription save status"
+          : "Unable to save Subscription",
         message:
-          error instanceof Error
-            ? error.message
-            : "Please retry. Your entered values have been kept.",
+          getErrorMessage(error, "Subscription could not be confirmed.") +
+          (subscriptionOutcomeUnknown.current
+            ? " Check Subscriptions before submitting again; it may already have been saved."
+            : " Your entries have been kept."),
+        ...(subscriptionOutcomeUnknown.current
+          ? { confirmText: "View Subscriptions", onConfirm: openSubscriptions }
+          : {}),
       });
-      return;
+    } finally {
+      expenseSavingRef.current = false;
+      if (mounted.current) setSubscriptionSaving(false);
     }
-    setSubscriptionSubmitted(true);
-    showAlert({
-      type: "success",
-      presentation: "animated-success",
-      title: "Subscription Added Successfully",
-      message:
-        "Preview only — saved for this session. No reminder has been scheduled or sent.",
-      confirmText: "View Subscriptions",
-      onConfirm: openSubscriptions,
-    });
   };
 
   const openExpenseForm = () => {
+    if (expenseSavingRef.current) return;
     Keyboard.dismiss();
     setSelectedType("expense");
     setExpenseStep("details");
@@ -509,12 +535,27 @@ export default function AddTransactionModal() {
     attempts: ReminderAttempt[],
     busy = false,
     failure?: string,
-    product = false,
+    entity: "expense" | "product" | "subscription" = "expense",
   ) => {
     if (!mounted.current || activeAccount.current !== account) return;
-    const noun = product ? "Product" : "Expense";
-    const plural = product ? "Products" : "Expenses";
-    const open = product ? openProducts : openExpenses;
+    const noun =
+      entity === "subscription"
+        ? "Subscription"
+        : entity === "product"
+          ? "Product"
+          : "Expense";
+    const plural =
+      entity === "subscription"
+        ? "Subscriptions"
+        : entity === "product"
+          ? "Products"
+          : "Expenses";
+    const open =
+      entity === "subscription"
+        ? openSubscriptions
+        : entity === "product"
+          ? openProducts
+          : openExpenses;
     const complete = attempts.every((row) => row.status === "confirmed");
     showAlert({
       type: complete ? "success" : "warning",
@@ -541,24 +582,21 @@ export default function AddTransactionModal() {
         : () => {
             if (expenseSavingRef.current) return;
             expenseSavingRef.current = true;
-            showExpenseResult(attempts, true, undefined, product);
+            showExpenseResult(attempts, true, undefined, entity);
             void retryReminders(
               attempts,
               () => mounted.current && activeAccount.current === account,
-              product ? "product" : "expense",
+              entity,
             )
               .then(() => {
                 void client.invalidateQueries({
-                  queryKey: [
-                    product ? "productAlarms" : "expenseAlarms",
-                    account,
-                  ],
+                  queryKey: [entity + "Alarms", account],
                 });
                 showExpenseResult(
                   attempts,
                   false,
                   attempts.find((row) => row.status !== "confirmed")?.error,
-                  product,
+                  entity,
                 );
               })
               .catch((error) =>
@@ -566,7 +604,7 @@ export default function AddTransactionModal() {
                   attempts,
                   false,
                   getErrorMessage(error, "Unable to check reminders."),
-                  product,
+                  entity,
                 ),
               )
               .finally(() => {
@@ -669,7 +707,7 @@ export default function AddTransactionModal() {
       submittedProductId.current = result.id;
       setProductSubmitted(true);
       if (result.reminders.length)
-        showExpenseResult(result.reminders, false, undefined, true);
+        showExpenseResult(result.reminders, false, undefined, "product");
       else
         showAlert({
           type: "success",
@@ -815,6 +853,7 @@ export default function AddTransactionModal() {
                 ),
               }}
               submitted={subscriptionSubmitted}
+              submitting={subscriptionSaving}
               onBack={returnToForm}
               onSubmit={handleSubscriptionSubmit}
               onHome={goHome}

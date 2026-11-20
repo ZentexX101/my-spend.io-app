@@ -1,6 +1,15 @@
 // Defines Subscription form data separately from future backend payloads.
 import type { AlertDeliveryKind, CustomAlertDraft } from "@/types/Alert";
-export type BillingFrequency = "weekly" | "monthly" | "quarterly" | "yearly";
+export type BillingFrequency =
+  | "weekly"
+  | "monthly"
+  | "biweekly"
+  | "bimonthly"
+  | "quarterly"
+  | "semiannually"
+  | "yearly"
+  | "biennially"
+  | (string & {});
 export type SubscriptionSheetStep =
   | "details"
   | "alert-selection"

@@ -1,4 +1,7 @@
-import { useCatalogOptions, useCatalogDraftLock } from "@/providers/CatalogProvider";
+import {
+  useCatalogOptions,
+  useCatalogDraftLock,
+} from "@/providers/CatalogProvider";
 // Subscription-only fields inside the shared keyboard-safe sheet and horizontal pager.
 import GroupedOptionPicker from "@/components/Transactions/GroupedOptionPicker";
 import PaymentMethodPicker from "@/components/Transactions/PaymentMethodPicker";
@@ -88,16 +91,22 @@ export default function SubscriptionDetailsForm({
   variant?: "add" | "edit";
   children?: ReactNode;
 }) {
-  const SUBSCRIPTION_CATEGORY_OPTIONS = useCatalogOptions("Subscription", DEFAULT_SUBSCRIPTION_CATEGORY_OPTIONS);
+  const SUBSCRIPTION_CATEGORY_OPTIONS = useCatalogOptions(
+    "Subscription",
+    DEFAULT_SUBSCRIPTION_CATEGORY_OPTIONS,
+  );
   useCatalogDraftLock("Subscription", draft.category);
-  const PAYMENT_METHOD_OPTIONS = useCatalogOptions("Transaction", DEFAULT_PAYMENT_METHOD_OPTIONS);
+  const PAYMENT_METHOD_OPTIONS = useCatalogOptions(
+    "Transaction",
+    DEFAULT_PAYMENT_METHOD_OPTIONS,
+  );
   useCatalogDraftLock("Transaction", draft.paymentMethod);
-const CATEGORY_SECTIONS = groupTransactionOptions(
-  SUBSCRIPTION_CATEGORY_OPTIONS,
-  MOST_USED_SUBSCRIPTION_CATEGORY_NAMES,
-  "Most Used Categories",
-  "All Categories",
-);
+  const CATEGORY_SECTIONS = groupTransactionOptions(
+    SUBSCRIPTION_CATEGORY_OPTIONS,
+    MOST_USED_SUBSCRIPTION_CATEGORY_NAMES,
+    "Most Used Categories",
+    "All Categories",
+  );
   const isEditing = variant === "edit";
   const inputs = useRef<Partial<Record<Field, TextInput | null>>>({});
   const scrollRef = useRef<ScrollView>(null);
@@ -303,10 +312,7 @@ const CATEGORY_SECTIONS = groupTransactionOptions(
     parseDateOnly(draft.startDate) && draft.startDate > today
       ? draft.startDate
       : today;
-  const endMinimum =
-    parseDateOnly(draft.nextBillingDate) && draft.nextBillingDate > nextMinimum
-      ? draft.nextBillingDate
-      : nextMinimum;
+  const endMinimum = parseDateOnly(draft.startDate) ? draft.startDate : today;
 
   return (
     <View
@@ -351,7 +357,7 @@ const CATEGORY_SECTIONS = groupTransactionOptions(
           value={
             BILLING_FREQUENCY_OPTIONS.find(
               (option) => option.id === draft.billingFrequency,
-            )?.name ?? ""
+            )?.name ?? draft.billingFrequency
           }
           placeholder="Select frequency"
           errorMessage={errors.billingFrequency}
@@ -433,7 +439,7 @@ const CATEGORY_SECTIONS = groupTransactionOptions(
           selectedName={
             BILLING_FREQUENCY_OPTIONS.find(
               (option) => option.id === draft.billingFrequency,
-            )?.name ?? ""
+            )?.name ?? draft.billingFrequency
           }
           anchor={picker.anchor}
           viewportHeight={viewportHeight}
