@@ -1,3 +1,4 @@
+import NotificationSync from "@/components/Notification/NotificationSync";
 import { ShoppingNotesProvider } from "@/providers/ShoppingNotesProvider";
 import { BudgetProvider } from "@/providers/BudgetProvider";
 import { CatalogProvider } from "@/providers/CatalogProvider";
@@ -47,6 +48,7 @@ export default function RootLayout() {
     <KeyboardProvider preload={false}>
       <QueryProvider>
         <AuthContextProvider>
+          <NotificationSync/>
           <AlertDialogProvider>
             <CatalogProvider>
             <IncomePreviewProvider>

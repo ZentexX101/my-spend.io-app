@@ -1,3 +1,4 @@
+import RecentNotifications from "@/components/Notification/RecentNotifications";
 // Figma 234:5693/5799: session reminder statistics, grouped rows and honest empty state.
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import IncomePageHeader from "@/components/Income/IncomePageHeader";
@@ -266,6 +267,7 @@ export default function NotificationScreen() {
         }}
         ListHeaderComponent={
           <View className="gap-5 pb-3">
+            <RecentNotifications/>
             <View className="gap-3">
               <TransactionOverviewHeader
                 entity="Notification"
