@@ -53,6 +53,7 @@ export function IncomePreviewProvider({ children }: { children: ReactNode }) {
       client.setQueryData(["incomes",account,"detail",record.incomeId],input.remove?null:record);
       void client.invalidateQueries({queryKey:["incomes",account]});
       void client.invalidateQueries({queryKey:["homeStats",account]});
+      void client.invalidateQueries({queryKey:["reports",account]});
       return mapped.id;
     } finally { pending.current=false; }
   },[user,mutation,client,key,INCOME_SOURCE_OPTIONS]);

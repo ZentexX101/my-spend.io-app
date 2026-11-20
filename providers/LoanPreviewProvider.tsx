@@ -103,8 +103,16 @@ export function LoanPreviewProvider({ children }: { children: ReactNode }) {
   const invalidate = (alarmsOnly = false) => {
     if (!active()) return;
     for (const prefix of alarmsOnly
-      ? ["loanAlarms"]
-      : ["loans", "loanAlarms", "expenses", "homeStats", "budgets"]) {
+      ? ["loanAlarms", "latestAlarm"]
+      : [
+          "loans",
+          "loanAlarms",
+          "expenses",
+          "homeStats",
+          "budgets",
+          "reports",
+          "latestAlarm",
+        ]) {
       void client.invalidateQueries({ queryKey: [prefix, account] });
     }
   };

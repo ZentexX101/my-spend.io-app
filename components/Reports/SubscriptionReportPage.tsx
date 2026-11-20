@@ -1,19 +1,18 @@
-// Local Subscription reports prepare all sections beneath one body skeleton.
-import ReportCountBreakdown from "@/components/Reports/ReportCountBreakdown";
-import SubscriptionReportList from "@/components/Reports/SubscriptionReportList";
-import ReportSkeleton from "@/components/Reports/ReportSkeleton";
-import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
-import { useSubscriptionPreview } from "@/hooks/useSubscriptionPreview";
-import { toDateOnly } from "@/utils/date";
-import { formatIncomeAmount } from "@/utils/income";
+// Dedicated server reports with independent ranges and region-only loading; chart internals stay presentational.
+import RemoteReport from "./RemoteReport";
 import {
-  buildSubscriptionReportSummary,
-  buildSubscriptionReportCycles,
-  buildSubscriptionReportLists,
-} from "@/utils/subscriptionReports";
+  periods,
+  subscriptions,
+  summary as parseSummary,
+} from "@/api/apis/reportService";
+import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
+import { useReportMoney } from "@/hooks/useReportMoney";
 import type { ReportRange } from "@/utils/reports";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AppState, ScrollView, Text, View } from "react-native";
+import { useLayoutEffect, useState } from "react";
+import { ScrollView, Text, View } from "react-native";
+
+import ReportCountBreakdown from "./ReportCountBreakdown";
+import SubscriptionReportList from "./SubscriptionReportList";
 export default function SubscriptionReportPage({
   active,
   onReady,
@@ -21,148 +20,147 @@ export default function SubscriptionReportPage({
   active: boolean;
   onReady?: () => void;
 }) {
-  const { entries } = useSubscriptionPreview();
-  const [today, setToday] = useState(() => toDateOnly(new Date()));
-  const [cycleRange, setCycleRange] = useState<ReportRange>("7");
-  const [expensiveRange, setExpensiveRange] = useState<ReportRange>("7");
-  const [prepared, setPrepared] = useState(false);
-  const chartReady = useRef(false);
-  const onDonutReady = useCallback(() => {
-    chartReady.current = true;
-    if (active) setPrepared(true);
-  }, [active]);
-  const interactive = active && prepared;
+  const formatIncomeAmount = useReportMoney();
+
+  const [range, setRange] = useState<ReportRange>("7"),
+    [expensive, setExpensive] = useState<ReportRange>("7");
   useLayoutEffect(() => {
-    if (prepared) onReady?.();
-  }, [prepared, onReady]);
-
-  useEffect(() => {
-    if (!active) return;
-    const refresh = () => setToday(toDateOnly(new Date()));
-    refresh();
-    const timer = setInterval(refresh, 60000);
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") refresh();
-    });
-    return () => {
-      clearInterval(timer);
-      subscription.remove();
-    };
-  }, [active]);
-
-  useEffect(() => {
-    if (active && chartReady.current) setPrepared(true);
-  }, [active]);
-
-  const summary = useMemo(
-    () => buildSubscriptionReportSummary(entries, today),
-    [entries, today],
-  );
-  const cycles = useMemo(
-    () => buildSubscriptionReportCycles(entries, cycleRange, today),
-    [entries, cycleRange, today],
-  );
-  const lists = useMemo(
-    () => buildSubscriptionReportLists(entries, expensiveRange, today),
-    [entries, expensiveRange, today],
-  );
-  const count = (value: number) => (summary.total ? String(value) : "N/A");
-  const sections = [
-    <View key="summary" className="gap-2 rounded-lg bg-inputField p-2">
-      <TransactionMetricCards
-        badgeRadius="default"
-        metrics={[
-          {
-            label: "Active Subscriptions",
-            value: count(summary.active),
-            background: "bg-lightPrimaryGreen",
-            foreground: "text-primaryGreen",
-          },
-          {
-            label: "Total Subscriptions",
-            value: count(summary.total),
-            background: "bg-incomeAverageBackground",
-            foreground: "text-incomeAverageText",
-          },
-        ]}
-      />
-      <TransactionMetricCards
-        badgeRadius="default"
-        metrics={[
-          {
-            label: "Recorded Amount",
-            value: summary.total ? formatIncomeAmount(summary.recorded) : "N/A",
-            background: "bg-destructiveLight",
-            foreground: "text-validationError",
-          },
-          {
-            label: "Auto renewable",
-            value: count(summary.autoRenewal),
-            background: "bg-incomeAverageBackground",
-            foreground: "text-incomeAverageText",
-          },
-        ]}
-      />
-      <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
-        Summary includes all tracked subscriptions. Active means started and not
-        ended. Recorded amount sums saved billing amounts across cycles; it is
-        not payment history.
-      </Text>
-    </View>,
-    <SubscriptionReportList
-      key="upcoming"
-      kind="upcoming"
-      entries={lists.upcoming}
-      active={interactive}
-    />,
-    <View key="cycles" className="gap-2">
-      <ReportCountBreakdown
-        title="Payment Cycle"
-        itemLabel="subscriptions"
-        groupLabel="Payment cycles"
-        rows={cycles}
-        range={cycleRange}
-        onChange={setCycleRange}
-        active={interactive}
-        preparing={!prepared}
-        onReady={onDonutReady}
-      />
-      <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
-        Counts subscriptions by billing cycle. Period uses subscription start
-        date.
-      </Text>
-    </View>,
-    <SubscriptionReportList
-      key="expensive"
-      kind="expensive"
-      entries={lists.expensive}
-      active={interactive}
-      range={expensiveRange}
-      onRangeChange={setExpensiveRange}
-    />,
-  ];
+    onReady?.();
+  }, [onReady]);
   return (
-    <View className="flex-1">
-      <ScrollView
-        className="flex-1"
-        style={{ opacity: prepared ? 1 : 0 }}
-        pointerEvents={prepared ? "auto" : "none"}
-        accessibilityElementsHidden={!prepared}
-        importantForAccessibility={prepared ? "auto" : "no-hide-descendants"}
-        scrollEnabled={prepared}
-        removeClippedSubviews={false}
-        nestedScrollEnabled
-        directionalLockEnabled
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 16 }}
+    <ScrollView
+      className="flex-1"
+      nestedScrollEnabled
+      directionalLockEnabled
+      removeClippedSubviews={false}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 16 }}
+    >
+      <RemoteReport
+        path="/meta-for-subscription/subscription-summary"
+        parse={(v) =>
+          parseSummary(v, [
+            "activeSubscriptions",
+            "totalSubscriptions",
+            "totalPaidAmount",
+            "totalAutoRenewalPaidAmount",
+          ])
+        }
+        active={active}
       >
-        {sections}
-      </ScrollView>
-      {!prepared && (
-        <View className="absolute inset-0 bg-white">
-          <ReportSkeleton active={active} />
-        </View>
-      )}
-    </View>
+        {(s) => (
+          <View className="gap-2 rounded-lg bg-inputField p-2">
+            <TransactionMetricCards
+              metrics={[
+                {
+                  label: "Active Subscriptions",
+                  value: String(s.activeSubscriptions),
+                  background: "bg-lightPrimaryGreen",
+                  foreground: "text-primaryGreen",
+                },
+                {
+                  label: "Total Subscriptions",
+                  value: String(s.totalSubscriptions),
+                  background: "bg-incomeAverageBackground",
+                  foreground: "text-incomeAverageText",
+                },
+              ]}
+            />
+            <TransactionMetricCards
+              metrics={[
+                {
+                  label: "Recorded Amount",
+                  value: formatIncomeAmount(s.totalPaidAmount),
+                  background: "bg-destructiveLight",
+                  foreground: "text-validationError",
+                },
+                {
+                  label: "Auto-renewal Amount",
+                  value: formatIncomeAmount(s.totalAutoRenewalPaidAmount),
+                  background: "bg-incomeAverageBackground",
+                  foreground: "text-incomeAverageText",
+                },
+              ]}
+            />
+          </View>
+        )}
+      </RemoteReport>
+      <Text className="text-xs text-primaryGray">
+        Amounts sum saved fees; they are not payment history.
+      </Text>
+      <RemoteReport
+        path="/meta-for-subscription/upcoming-subscription"
+        parse={subscriptions}
+        active={active}
+      >
+        {(entries) => (
+          <SubscriptionReportList
+            entries={entries}
+            active={active}
+            kind="upcoming"
+          />
+        )}
+      </RemoteReport>
+      <RemoteReport
+        filter={{
+          title: "Payment Cycle",
+          value: range,
+          onChange: setRange,
+          kind: "chart",
+        }}
+        path="/meta-for-subscription/subscription-pie-chart"
+        params={{ days: range }}
+        parse={periods}
+        active={active}
+        height={340}
+      >
+        {(sections) => (
+          <>
+            {sections.map((section) => (
+              <ReportCountBreakdown
+                key={section.label}
+                title={
+                  section.label
+                    ? "Payment Cycle - " + section.label
+                    : "Payment Cycle"
+                }
+                itemLabel="saved fees"
+                groupLabel="Payment cycles"
+                rangeKind="chart"
+                monetary
+                rows={section.rows}
+                range={range}
+                active={active}
+                preparing={false}
+                onChange={setRange}
+                onReady={() => {}}
+              />
+            ))}
+          </>
+        )}
+      </RemoteReport>
+      <RemoteReport
+        filter={{
+          title: "Most Expensive Subscriptions",
+          value: expensive,
+          onChange: setExpensive,
+          kind: "chart",
+        }}
+        path="/meta-for-subscription/top-expensive-subscriptions"
+        params={{ days: expensive }}
+        parse={subscriptions}
+        active={active}
+      >
+        {(entries) => (
+          <SubscriptionReportList
+            entries={entries}
+            active={active}
+            kind="expensive"
+            range={expensive}
+            onRangeChange={setExpensive}
+          />
+        )}
+      </RemoteReport>
+    </ScrollView>
   );
 }

@@ -4,8 +4,18 @@ import type { IncomeEntry } from "@/types/Income";
 import type { IncomeSourceOption } from "@/types/Transaction";
 import { parseDateOnly, toDateOnly } from "@/utils/date";
 
-export type ReportRange = "7" | "15" | "30" | "365" | "lifetime";
-export type ChartReportRange = Exclude<ReportRange, "lifetime">;
+export type ReportRange =
+  | "7"
+  | "15"
+  | "30"
+  | "365"
+  | "lifetime"
+  | "thisMonth"
+  | "lastMonth"
+  | "thisYear"
+  | "lastYear"
+  | "thisMonthVsLastMonth";
+export type ChartReportRange = Exclude<ReportRange, "thisMonthVsLastMonth">;
 
 export const REPORT_RANGES: {
   value: ReportRange;
@@ -13,9 +23,12 @@ export const REPORT_RANGES: {
 }[] = [
   { value: "7", label: "Last 7 days" },
   { value: "15", label: "Last 15 days" },
-  { value: "30", label: "Last 30 days" },
-  { value: "365", label: "Last 1 year" },
+  { value: "thisMonth", label: "This Month" },
+  { value: "lastMonth", label: "Last Month" },
+  { value: "thisYear", label: "This Year" },
+  { value: "lastYear", label: "Last Year" },
   { value: "lifetime", label: "Lifetime" },
+  { value: "thisMonthVsLastMonth", label: "This Month vs Last Month" },
 ];
 
 // Named chart colours follow the Income Figma design.

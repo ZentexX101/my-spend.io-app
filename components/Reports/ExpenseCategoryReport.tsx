@@ -8,7 +8,7 @@ import {
   EXPENSE_REPORT_COLORS,
   type ExpenseReportGroup,
 } from "@/utils/expenseReports";
-import { formatIncomeAmount } from "@/utils/income";
+import { useReportMoney } from "@/hooks/useReportMoney";
 import type { ReportRange } from "@/utils/reports";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Text, View, useWindowDimensions } from "react-native";
@@ -24,8 +24,14 @@ function CategoryBody({
   onReady?: () => void;
   preparing: boolean;
 }) {
+  const formatIncomeAmount = useReportMoney();
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (selectedId && !rows.some((row) => row.id === selectedId))
+      setSelectedId(null);
+  }, [rows, selectedId]);
   const [width, setWidth] = useState(0);
   const [canvasLaidOut, setCanvasLaidOut] = useState(false);
   const [ready, setReady] = useState(false);
@@ -257,7 +263,6 @@ export default function ExpenseCategoryReport({
   onReady?: () => void;
   preparing?: boolean;
 }) {
-  const signature = rows.map((row) => `${row.id}:${row.amount}`).join("|");
   return (
     <View className="gap-5 rounded-2xl border border-inputFieldBorder bg-white px-3 py-4">
       <View className="flex-row flex-wrap items-center justify-between gap-2">
@@ -268,6 +273,7 @@ export default function ExpenseCategoryReport({
           Expense by Category ({rows.length})
         </Text>
         <ReportRangeField
+          kind="expensePie"
           title="Expense category chart period"
           value={range}
           active={active}
@@ -275,7 +281,7 @@ export default function ExpenseCategoryReport({
         />
       </View>
       <CategoryBody
-        key={`${range}:${signature}`}
+        key={range}
         rows={rows}
         active={active}
         onReady={onReady}

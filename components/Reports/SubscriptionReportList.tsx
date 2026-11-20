@@ -3,9 +3,9 @@ import ReportRangeField from "@/components/Reports/ReportRangeField";
 import SubscriptionCategoryIcon from "@/components/Transactions/SubscriptionCategoryIcon";
 import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
 import ScalePressable from "@/components/ui/ScalePressable";
-import type { SubscriptionEntry } from "@/types/Subscription";
+import type { SubscriptionReportRow } from "@/types/RemoteReport";
 import { BILLING_FREQUENCY_OPTIONS } from "@/utils/constants/subscription";
-import { formatIncomeAmount } from "@/utils/income";
+import { useReportMoney } from "@/hooks/useReportMoney";
 import { formatProductReportDate } from "@/utils/productReports";
 import type { ReportRange } from "@/utils/reports";
 import { useEffect, useState } from "react";
@@ -18,19 +18,21 @@ export default function SubscriptionReportList({
   range,
   onRangeChange,
 }: {
-  entries: SubscriptionEntry[];
+  entries: SubscriptionReportRow[];
   active: boolean;
   kind: "upcoming" | "expensive";
   range?: ReportRange;
   onRangeChange?: (value: ReportRange) => void;
 }) {
+  const formatIncomeAmount = useReportMoney();
+
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!active) setOpen(false);
   }, [active]);
   const title =
     kind === "upcoming" ? "Upcoming payments" : "Most Expensive Subscriptions";
-  const renderRow = (entry: SubscriptionEntry) => (
+  const renderRow = (entry: SubscriptionReportRow) => (
     <View
       key={entry.id}
       className="min-h-[72px] flex-row items-center gap-2 rounded-lg border border-inputFieldBorder bg-white p-2"
@@ -83,6 +85,7 @@ export default function SubscriptionReportList({
         </Text>
         {range && onRangeChange && (
           <ReportRangeField
+            kind="chart"
             title={title + " period"}
             value={range}
             active={active}
@@ -92,8 +95,8 @@ export default function SubscriptionReportList({
       </View>
       <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
         {kind === "upcoming"
-          ? "Saved billing dates from today onward, within the subscription end date."
-          : "Ranked by saved billing amount, not monthly equivalent. Period uses start date."}
+          ? "Server-selected subscriptions ordered by next billing date."
+          : "Ranked by saved billing amount, not monthly equivalent. Period uses next payment date."}
       </Text>
       {entries.length ? (
         <View className="gap-3">{entries.slice(0, 3).map(renderRow)}</View>

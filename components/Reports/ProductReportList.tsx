@@ -3,8 +3,8 @@ import ReportRangeField from "@/components/Reports/ReportRangeField";
 import ProductCategoryIcon from "@/components/Transactions/ProductCategoryIcon";
 import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
 import ScalePressable from "@/components/ui/ScalePressable";
-import type { ProductEntry } from "@/types/Product";
-import { formatIncomeAmount } from "@/utils/income";
+import type { ProductReportRow } from "@/types/RemoteReport";
+import { useReportMoney } from "@/hooks/useReportMoney";
 import {
   formatProductReportDate,
   formatProductWarranty,
@@ -23,12 +23,14 @@ export default function ProductReportList({
   onRangeChange,
 }: {
   kind: "soon" | "oldest" | "longest";
-  entries: ProductEntry[];
+  entries: ProductReportRow[];
   today: string;
   active: boolean;
   range?: ReportRange;
   onRangeChange?: (range: ReportRange) => void;
 }) {
+  const formatIncomeAmount = useReportMoney();
+
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!active) setOpen(false);
@@ -40,7 +42,7 @@ export default function ProductReportList({
         ? "Oldest Products"
         : "Products with Longest Warranty";
   const limit = kind === "soon" ? 2 : 3;
-  const renderRow = (entry: ProductEntry) => {
+  const renderRow = (entry: ProductReportRow) => {
     const days = productReportDays(today, entry.warrantyEndDate) ?? 0;
     return (
       <View
@@ -124,8 +126,8 @@ export default function ProductReportList({
           <TransactionEmptyState
             message={
               kind === "soon"
-                ? "No warranties expire in the next 30 days"
-                : "No products in this period"
+                ? "No warranties are due to expire soon"
+                : "No products available"
             }
           />
         </View>

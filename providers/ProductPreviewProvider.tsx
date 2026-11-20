@@ -101,6 +101,7 @@ export function ProductPreviewProvider({ children }: { children: ReactNode }) {
       "expenses",
       "homeStats",
       "reports",
+      "latestAlarm",
       "budgets",
       "catalog",
     ]) {

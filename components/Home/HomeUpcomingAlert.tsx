@@ -2,45 +2,18 @@
 import UpcomingAlertSection from "@/components/Transactions/UpcomingAlertSection";
 import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
 import ScalePressable from "@/components/ui/ScalePressable";
-import { useNotificationPreview } from "@/hooks/useNotificationPreview";
+import { useLatestAlarm } from "@/hooks/useLatestAlarm";
 import {
-  getNextNotification,
   NOTIFICATION_DETAIL_ROUTES,
   NOTIFICATION_GROUPS,
 } from "@/utils/notification";
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
-import { AppState, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Text, View } from "react-native";
 
 export const HomeUpcomingAlert = () => {
-  const { entries } = useNotificationPreview();
+  const query = useLatestAlarm();
+  const nearest = query.data;
   const router = useRouter();
-  const [now, setNow] = useState(() => Date.now());
-  useFocusEffect(
-    useCallback(() => {
-      let timer: ReturnType<typeof setInterval> | undefined;
-      const stop = () => {
-        if (timer !== undefined) {
-          clearInterval(timer);
-          timer = undefined;
-        }
-      };
-      const start = () => {
-        stop();
-        setNow(Date.now());
-        timer = setInterval(() => setNow(Date.now()), 30_000);
-      };
-      if (AppState.currentState === "active") start();
-      const listener = AppState.addEventListener("change", (state) =>
-        state === "active" ? start() : stop(),
-      );
-      return () => {
-        stop();
-        listener.remove();
-      };
-    }, []),
-  );
-  const nearest = getNextNotification(entries, now);
   return (
     <View className="gap-2">
       <View className="flex-row items-center justify-between">
@@ -58,7 +31,23 @@ export const HomeUpcomingAlert = () => {
           </Text>
         </ScalePressable>
       </View>
-      {nearest ? (
+      {query.isError && (
+        <ScalePressable
+          accessibilityRole="button"
+          onPress={() => void query.refetch()}
+          className="min-h-11 justify-center"
+        >
+          <Text className="text-xs text-validationError">
+            Could not refresh upcoming alert. Tap to retry.
+          </Text>
+        </ScalePressable>
+      )}
+      {query.data === undefined && !query.isError ? (
+        <View
+          accessibilityLabel="Loading upcoming alert"
+          className="h-20 rounded-lg bg-inputField"
+        />
+      ) : nearest ? (
         <ScalePressable
           accessibilityRole="button"
           accessibilityLabel={`Open ${nearest.title} details`}
@@ -87,9 +76,9 @@ export const HomeUpcomingAlert = () => {
             ]}
           />
         </ScalePressable>
-      ) : (
+      ) : query.data === null ? (
         <TransactionEmptyState message="You don't have any upcoming reminders." />
-      )}
+      ) : null}
     </View>
   );
 };

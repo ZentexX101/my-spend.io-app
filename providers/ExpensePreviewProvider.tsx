@@ -116,7 +116,9 @@ export function ExpensePreviewProvider({ children }: { children: ReactNode }) {
   const invalidate = () => {
     void client.invalidateQueries({ queryKey: ["expenses", account] });
     void client.invalidateQueries({ queryKey: ["homeStats", account] });
+    void client.invalidateQueries({ queryKey: ["reports", account] });
     void client.invalidateQueries({ queryKey: ["expenseAlarms", account] });
+    void client.invalidateQueries({ queryKey: ["latestAlarm", account] });
   };
   const write = async (
     request: () => Promise<ExpenseRecord>,
@@ -223,6 +225,7 @@ export function ExpensePreviewProvider({ children }: { children: ReactNode }) {
       }
     } finally {
       void client.invalidateQueries({ queryKey: ["expenseAlarms", account] });
+    void client.invalidateQueries({ queryKey: ["latestAlarm", account] });
     }
   };
   const value: ExpensePreviewValue = {

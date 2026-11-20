@@ -15,7 +15,7 @@ import HomeRecentExpenses from "@/components/Home/HomeRecentExpenses";
 import { useAuth } from "@/providers/AuthContexProvider";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import type { HomeFeature } from "@/types/Home";
-import { HOME_FEATURES, HOME_PREVIEW } from "@/utils/constants/home";
+import { HOME_FEATURES } from "@/utils/constants/home";
 import {
   loadIncomeReportModule,
   loadExpenseReportModule,
@@ -174,10 +174,7 @@ const HomeDashboard = () => {
           <HomeUpcomingAlert />
 
           <HomeSubscriptionTrackingSection />
-          <HomePromoBanner
-            promo={HOME_PREVIEW.promo}
-            onPress={() => showComingSoon("Promotion")}
-          />
+          <HomePromoBanner />
           <HomeRecentExpenses />
           <HomePlanningSummary />
         </View>

@@ -1,4 +1,6 @@
+import { useReportMoney } from "@/hooks/useReportMoney";
 import ReportCategoryDonut from "@/components/Reports/ReportCategoryDonut";
+import ExpenseChartSkeleton from "@/components/Reports/ExpenseChartSkeleton";
 import ReportListModal from "@/components/Reports/ReportListModal";
 import ReportRangeField from "@/components/Reports/ReportRangeField";
 import ScalePressable from "@/components/ui/ScalePressable";
@@ -16,6 +18,8 @@ interface Props {
     color: string;
   }[];
   title?: string;
+  rangeKind?: "category" | "chart";
+  monetary?: boolean;
   itemLabel?: string;
   groupLabel?: string;
   range: ReportRange;
@@ -32,12 +36,21 @@ function CategoryBody({
   onReady,
   itemLabel,
   groupLabel,
+  monetary,
 }: Pick<Props, "rows" | "active" | "preparing" | "onReady"> & {
   itemLabel: string;
   groupLabel: string;
+  monetary?: boolean;
 }) {
+  const formatIncomeAmount = useReportMoney();
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [canvasReady, setCanvasReady] = useState(false);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (selectedId && !rows.some((row) => row.id === selectedId))
+      setSelectedId(null);
+  }, [rows, selectedId]);
   const [width, setWidth] = useState(0);
   const { fontScale } = useWindowDimensions();
   const preferredRadius = 94.5 * Math.max(1, Math.min(fontScale, 1.4));
@@ -54,7 +67,7 @@ function CategoryBody({
       key={row.id}
       disabled={!active}
       accessibilityRole="button"
-      accessibilityLabel={`${row.name}: ${row.amount} ${itemLabel}, ${row.percent.toFixed(1)} percent`}
+      accessibilityLabel={`${row.name}: ${monetary ? formatIncomeAmount(row.amount) : row.amount} ${itemLabel}, ${row.percent.toFixed(1)} percent`}
       accessibilityState={{ selected: selectedId === row.id }}
       onPress={() => {
         select(row.id);
@@ -93,6 +106,11 @@ function CategoryBody({
         className="items-center justify-center"
         style={{ height: preferredRadius * 2 + 24 }}
       >
+        {!canvasReady && (
+          <View pointerEvents="none" style={{ position: "absolute", inset: 0 }}>
+            <ExpenseChartSkeleton kind="donut" />
+          </View>
+        )}
         {width > 40 && (
           <ReportCategoryDonut
             rows={rows}
@@ -102,7 +120,10 @@ function CategoryBody({
             preparing={preparing}
             selectedId={selectedId}
             onSelect={select}
-            onReady={onReady}
+            onReady={() => {
+              setCanvasReady(true);
+              onReady();
+            }}
           >
             <View
               pointerEvents="none"
@@ -130,7 +151,11 @@ function CategoryBody({
                   {selected?.name ?? `Total ${itemLabel}`}
                 </Text>
                 <Text className="text-center font-PlusJakartaSans-SemiBold text-3xl text-primaryBlack">
-                  {rows.length ? (selected?.amount ?? total) : "N/A"}
+                  {rows.length
+                    ? monetary
+                      ? formatIncomeAmount(selected?.amount ?? total)
+                      : (selected?.amount ?? total)
+                    : "N/A"}
                 </Text>
                 {selected && (
                   <Text className="font-PlusJakartaSans-Regular text-xs text-primaryGray">
@@ -220,11 +245,12 @@ export default function ReportCountBreakdown({
   preparing,
   onChange,
   onReady,
+  rangeKind = "category",
+  monetary = false,
   title = "Products Categories",
   itemLabel = "products",
   groupLabel = "Categories",
 }: Props) {
-  const signature = rows.map((row) => `${row.id}:${row.amount}`).join("|");
   return (
     <View className="gap-5 rounded-2xl border border-inputFieldBorder bg-white px-3 py-4">
       <View className="flex-row flex-wrap items-center justify-between gap-2">
@@ -235,6 +261,7 @@ export default function ReportCountBreakdown({
           {title}
         </Text>
         <ReportRangeField
+          kind={rangeKind}
           title={`${title} period`}
           value={range}
           active={active}
@@ -242,9 +269,10 @@ export default function ReportCountBreakdown({
         />
       </View>
       <CategoryBody
+        monetary={monetary}
         itemLabel={itemLabel}
         groupLabel={groupLabel}
-        key={`${range}:${signature}`}
+        key={range}
         rows={rows}
         active={active}
         preparing={preparing}

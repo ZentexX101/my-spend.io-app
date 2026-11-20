@@ -1,20 +1,21 @@
-// Product views derive from the shared session store; the body prepares under a cover.
-import ProductCategoryReport from "@/components/Reports/ProductCategoryReport";
-import ProductReportList from "@/components/Reports/ProductReportList";
-import ReportSkeleton from "@/components/Reports/ReportSkeleton";
 import ProductCategoryIcon from "@/components/Transactions/ProductCategoryIcon";
-import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
-import { useProductPreview } from "@/hooks/useProductPreview";
-import { toDateOnly } from "@/utils/date";
+import { PRODUCT_CATEGORY_OPTIONS } from "@/utils/constants/product";
+// Dedicated server reports with independent ranges and region-only loading; chart internals stay presentational.
+import RemoteReport from "./RemoteReport";
 import {
-  buildProductReportCategories,
-  buildProductReportLists,
-  buildProductReportSummary,
-} from "@/utils/productReports";
-import type { ReportRange } from "@/utils/reports";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AppState, ScrollView, Text, View } from "react-native";
+  periods,
+  products,
+  summary as parseSummary,
+} from "@/api/apis/reportService";
+import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
 
+import { toDateOnly } from "@/utils/date";
+import type { ReportRange } from "@/utils/reports";
+import { useLayoutEffect, useState } from "react";
+import { ScrollView, Text, View } from "react-native";
+
+import ReportCountBreakdown from "./ReportCountBreakdown";
+import ProductReportList from "./ProductReportList";
 export default function ProductReportPage({
   active,
   onReady,
@@ -22,147 +23,132 @@ export default function ProductReportPage({
   active: boolean;
   onReady?: () => void;
 }) {
-  const { entries } = useProductPreview();
-  const [today, setToday] = useState(() => toDateOnly(new Date()));
-  const [categoryRange, setCategoryRange] = useState<ReportRange>("7");
-  const [oldestRange, setOldestRange] = useState<ReportRange>("7");
-  const [longestRange, setLongestRange] = useState<ReportRange>("7");
-  const [prepared, setPrepared] = useState(false);
-  const chartReady = useRef(false);
-  const onDonutReady = useCallback(() => {
-    chartReady.current = true;
-    if (active) setPrepared(true);
-  }, [active]);
-  const interactive = active && prepared;
+  const [range, setRange] = useState<ReportRange>("7");
   useLayoutEffect(() => {
-    if (prepared) onReady?.();
-  }, [prepared, onReady]);
-
-  useEffect(() => {
-    if (!active) return;
-    const refresh = () => setToday(toDateOnly(new Date()));
-    refresh();
-    const timer = setInterval(refresh, 60000);
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") refresh();
-    });
-    return () => {
-      clearInterval(timer);
-      subscription.remove();
-    };
-  }, [active]);
-
-  useEffect(() => {
-    if (active && chartReady.current) setPrepared(true);
-  }, [active]);
-
-  const summary = useMemo(
-    () => buildProductReportSummary(entries, today),
-    [entries, today],
-  );
-  const categories = useMemo(
-    () => buildProductReportCategories(entries, categoryRange, today),
-    [entries, categoryRange, today],
-  );
-  const lists = useMemo(
-    () => buildProductReportLists(entries, today, oldestRange, longestRange),
-    [entries, today, oldestRange, longestRange],
-  );
-  const sections = [
-    <View key="summary" className="gap-2 rounded-lg bg-inputField p-2">
-      <TransactionMetricCards
-        badgeRadius="default"
-        metrics={[
-          {
-            label: "Total Product Track",
-            value: summary.total ? String(summary.total) : "N/A",
-            background: "bg-lightPrimaryGreen",
-            foreground: "text-primaryGreen",
-          },
-          {
-            label: "Total Products Categories",
-            value: summary.categories ? String(summary.categories) : "N/A",
-            background: "bg-destructiveLight",
-            foreground: "text-validationError",
-          },
-        ]}
-      />
-      <View className="gap-3 rounded-lg border border-inputFieldBorder bg-white p-2">
-        <View className="self-start rounded bg-incomeAverageBackground px-2 py-1">
-          <Text className="font-PlusJakartaSans-medium-500 text-[10px] text-incomeAverageText">
-            Most Tracked Category
-          </Text>
-        </View>
-        <View className="min-h-6 flex-row items-center gap-2">
-          {summary.topCategory && (
-            <ProductCategoryIcon category={summary.topCategory} />
-          )}
-          <Text className="min-w-0 flex-1 font-PlusJakartaSans-SemiBold text-base text-primaryBlack">
-            {summary.topCategory?.name ?? "N/A"}
-          </Text>
-        </View>
-      </View>
-      <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
-        Summary includes all tracked products. Periods use warranty start dates.
-      </Text>
-    </View>,
-    <ProductCategoryReport
-      key="categories"
-      rows={categories}
-      range={categoryRange}
-      active={interactive}
-      preparing={!prepared}
-      onChange={setCategoryRange}
-      onReady={onDonutReady}
-    />,
-    <ProductReportList
-      key="soon"
-      kind="soon"
-      entries={lists.soon}
-      today={today}
-      active={interactive}
-    />,
-    <ProductReportList
-      key="oldest"
-      kind="oldest"
-      entries={lists.oldest}
-      today={today}
-      active={interactive}
-      range={oldestRange}
-      onRangeChange={setOldestRange}
-    />,
-    <ProductReportList
-      key="longest"
-      kind="longest"
-      entries={lists.longest}
-      today={today}
-      active={interactive}
-      range={longestRange}
-      onRangeChange={setLongestRange}
-    />,
-  ];
+    onReady?.();
+  }, [onReady]);
   return (
-    <View className="flex-1">
-      <ScrollView
-        className="flex-1"
-        style={{ opacity: prepared ? 1 : 0 }}
-        pointerEvents={prepared ? "auto" : "none"}
-        accessibilityElementsHidden={!prepared}
-        importantForAccessibility={prepared ? "auto" : "no-hide-descendants"}
-        scrollEnabled={prepared}
-        removeClippedSubviews={false}
-        nestedScrollEnabled
-        directionalLockEnabled
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 16 }}
+    <ScrollView
+      className="flex-1"
+      nestedScrollEnabled
+      directionalLockEnabled
+      removeClippedSubviews={false}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 16 }}
+    >
+      <RemoteReport
+        path="/meta-for-products/products-summary"
+        active={active}
+        parse={(v) => {
+          const d = v as Record<string, unknown>;
+          const s = parseSummary(v, ["totalProducts", "totalCategories"]);
+          if (typeof d.topCategoryName !== "string")
+            throw Error("Invalid top category.");
+          return {
+            totalProducts: s.totalProducts,
+            totalCategories: s.totalCategories,
+            topCategoryName: d.topCategoryName,
+          };
+        }}
       >
-        {sections}
-      </ScrollView>
-      {!prepared && (
-        <View className="absolute inset-0 bg-white">
-          <ReportSkeleton active={active} />
-        </View>
-      )}
-    </View>
+        {(s) => (
+          <View className="gap-2 rounded-lg bg-inputField p-2">
+            <TransactionMetricCards
+              metrics={[
+                {
+                  label: "Total Product Track",
+                  value: String(s.totalProducts),
+                  background: "bg-lightPrimaryGreen",
+                  foreground: "text-primaryGreen",
+                },
+                {
+                  label: "Total Products Categories",
+                  value: String(s.totalCategories),
+                  background: "bg-destructiveLight",
+                  foreground: "text-validationError",
+                },
+              ]}
+            />
+            <View className="gap-3 rounded-lg border border-inputFieldBorder bg-white p-2">
+              <View className="self-start rounded bg-incomeAverageBackground px-2 py-1">
+                <Text className="font-PlusJakartaSans-medium-500 text-[10px] text-incomeAverageText">
+                  Most Tracked Category
+                </Text>
+              </View>
+              <View className="min-h-6 flex-row items-center gap-2">
+                {s.totalProducts > 0 && (
+                  <ProductCategoryIcon
+                    category={
+                      PRODUCT_CATEGORY_OPTIONS.find(
+                        (c) => c.name === s.topCategoryName,
+                      ) || { id: s.topCategoryName, name: s.topCategoryName }
+                    }
+                  />
+                )}
+                <Text className="min-w-0 flex-1 font-PlusJakartaSans-SemiBold text-base text-primaryBlack">
+                  {s.topCategoryName}
+                </Text>
+              </View>
+            </View>
+          </View>
+        )}
+      </RemoteReport>
+      <RemoteReport
+        filter={{
+          title: "Products Categories",
+          value: range,
+          onChange: setRange,
+        }}
+        path="/meta-for-products/category-chart"
+        params={{ days: range }}
+        parse={periods}
+        active={active}
+        height={340}
+      >
+        {(sections) => (
+          <>
+            {sections.map((section) => (
+              <ReportCountBreakdown
+                key={section.label}
+                title={
+                  section.label
+                    ? "Products Categories - " + section.label
+                    : "Products Categories"
+                }
+                rows={section.rows}
+                range={range}
+                active={active}
+                preparing={false}
+                onChange={setRange}
+                onReady={() => {}}
+              />
+            ))}
+          </>
+        )}
+      </RemoteReport>
+      {(
+        [
+          ["soon", "expired-soon-products"],
+          ["oldest", "oldest-products"],
+          ["longest", "longest-warranty-products"],
+        ] as const
+      ).map(([kind, endpoint]) => (
+        <RemoteReport
+          key={kind}
+          path={"/meta-for-products/" + endpoint}
+          parse={products}
+          active={active}
+        >
+          {(entries) => (
+            <ProductReportList
+              kind={kind}
+              entries={entries}
+              active={active}
+              today={toDateOnly(new Date())}
+            />
+          )}
+        </RemoteReport>
+      ))}
+    </ScrollView>
   );
 }

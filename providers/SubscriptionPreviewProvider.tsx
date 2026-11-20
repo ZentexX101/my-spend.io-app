@@ -111,8 +111,15 @@ export function SubscriptionPreviewProvider({
   const invalidate = (alarmsOnly = false) => {
     if (!active()) return;
     for (const prefix of alarmsOnly
-      ? ["subscriptionAlarms"]
-      : ["subscriptions", "subscriptionAlarms", "homeStats", "catalog"]) {
+      ? ["subscriptionAlarms", "latestAlarm"]
+      : [
+          "subscriptions",
+          "subscriptionAlarms",
+          "homeStats",
+          "catalog",
+          "reports",
+          "latestAlarm",
+        ]) {
       void client.invalidateQueries({ queryKey: [prefix, account] });
     }
   };

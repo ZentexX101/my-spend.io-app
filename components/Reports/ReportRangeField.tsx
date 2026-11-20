@@ -13,12 +13,14 @@ export default function ReportRangeField({
   value,
   active,
   allowLifetime = true,
+  kind = "category",
   onChange,
 }: {
   title: string;
   value: ReportRange;
   active: boolean;
   allowLifetime?: boolean;
+  kind?: "category" | "chart" | "expensePie";
   onChange: (value: ReportRange) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -32,7 +34,11 @@ export default function ReportRangeField({
   }, [active, close]);
 
   const options = REPORT_RANGES.filter(
-    (option) => allowLifetime || option.value !== "lifetime",
+    (option) =>
+      (allowLifetime || option.value !== "lifetime") &&
+      (kind !== "chart" || option.value !== "thisMonthVsLastMonth") &&
+      (kind !== "expensePie" ||
+        !["7", "15", "thisMonthVsLastMonth"].includes(option.value)),
   );
   const label =
     REPORT_RANGES.find((option) => option.value === value)?.label ?? "";

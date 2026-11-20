@@ -7,12 +7,14 @@ import ExpenseCategoryIcon from "@/components/Transactions/ExpenseCategoryIcon";
 import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
 import ScalePressable from "@/components/ui/ScalePressable";
 import type { ExpenseReportGroup } from "@/utils/expenseReports";
-import { formatIncomeAmount } from "@/utils/income";
+import { useReportMoney } from "@/hooks/useReportMoney";
 import type { ReportRange } from "@/utils/reports";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 
 function RankingRow({ row, rank }: { row: ExpenseReportGroup; rank: number }) {
+  const formatIncomeAmount = useReportMoney();
+
   const change = row.change;
   const increased =
     change === "New" || (typeof change === "number" && change > 0);
@@ -140,7 +142,9 @@ export default function ExpenseReportRankings({
       {open && active && (
         <ReportListModal
           title={
-            kind === "category" ? "All Expense Categories" : "All Expense Events"
+            kind === "category"
+              ? "All Expense Categories"
+              : "All Expense Events"
           }
           visible={open && active}
           onClose={() => setOpen(false)}

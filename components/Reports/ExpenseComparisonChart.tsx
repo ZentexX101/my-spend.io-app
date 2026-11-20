@@ -1,4 +1,4 @@
-// Compares two local Expense periods with the accepted date-tap/scroll/reveal UX.
+// One server Expense series retains the accepted date-tap, scroll and reveal UX.
 import ReportChartTooltip from "@/components/Reports/ReportChartTooltip";
 import ExpenseChartSkeleton from "@/components/Reports/ExpenseChartSkeleton";
 import ReportRangeField from "@/components/Reports/ReportRangeField";
@@ -7,7 +7,7 @@ import {
   EXPENSE_REPORT_COLORS as COLORS,
   type ExpenseComparisonPoint,
 } from "@/utils/expenseReports";
-import { formatIncomeAmount } from "@/utils/income";
+import { useReportMoney } from "@/hooks/useReportMoney";
 import { type ChartReportRange, type IncomeReportPoint } from "@/utils/reports";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -28,13 +28,11 @@ import Animated, {
 } from "react-native-reanimated";
 import { LineChart } from "react-native-gifted-charts/dist/LineChart";
 
+type ExpenseTrendPoint = Pick<ExpenseComparisonPoint, "label" | "current">;
+
 const PLOT_HEIGHT = 240;
 const AXIS_WIDTH = 44;
 const REVEAL_DURATION = 1200;
-const compact = new Intl.NumberFormat("en-US", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
 
 function PointMarker({ color }: { color: string }) {
   return (
@@ -55,6 +53,8 @@ function PeriodDetails({
   point: IncomeReportPoint;
   color: string;
 }) {
+  const formatIncomeAmount = useReportMoney();
+
   const shown = point.breakdown.slice(0, 3);
   const rest = point.breakdown
     .slice(3)
@@ -111,7 +111,7 @@ function ComparisonCanvas({
   onReady,
   preparing,
 }: {
-  points: ExpenseComparisonPoint[];
+  points: ExpenseTrendPoint[];
   hasData: boolean;
   active: boolean;
   width: number;
@@ -121,6 +121,8 @@ function ComparisonCanvas({
   onReady?: () => void;
   preparing: boolean;
 }) {
+  const formatIncomeAmount = useReportMoney();
+
   const hasPlayed = useRef(false);
   const [canvasLaidOut, setCanvasLaidOut] = useState(false);
   const [ready, setReady] = useState(false);
@@ -150,10 +152,7 @@ function ComparisonCanvas({
     !fitToWidth &&
     edgeSpacing * 2 + Math.max(0, points.length - 1) * spacing > chartWidth + 1;
   const visibleIndex = active ? selectedIndex : null;
-  const largest = Math.max(
-    0,
-    ...points.flatMap((point) => [point.current.value, point.previous.value]),
-  );
+  const largest = Math.max(0, ...points.map((point) => point.current.value));
   const maxValue = largest > 0 ? Math.ceil((largest * 1.1) / 5) * 5 : 100;
   const data = useMemo(
     () =>
@@ -165,7 +164,7 @@ function ComparisonCanvas({
           <ScalePressable
             disabled={!active}
             accessibilityRole="button"
-            accessibilityLabel={`${point.current.dateLabel}: ${formatIncomeAmount(point.current.value)}; ${point.previous.dateLabel}: ${formatIncomeAmount(point.previous.value)}`}
+            accessibilityLabel={`${point.current.dateLabel}: ${formatIncomeAmount(point.current.value)}`}
             accessibilityHint="Tap to show or hide comparison details."
             accessibilityState={{
               selected: visibleIndex === index,
@@ -197,16 +196,15 @@ function ComparisonCanvas({
           </ScalePressable>
         ),
       })),
-    [points, visibleIndex, active, spacing, labelHeight, fitToWidth],
-  );
-  const previousData = useMemo(
-    () =>
-      points.map((point, index) => ({
-        value: point.previous.value,
-        hideDataPoint: visibleIndex !== index,
-        customDataPoint: () => <PointMarker color={COLORS.previousPeriod} />,
-      })),
-    [points, visibleIndex],
+    [
+      points,
+      visibleIndex,
+      active,
+      spacing,
+      labelHeight,
+      fitToWidth,
+      formatIncomeAmount,
+    ],
   );
 
   useEffect(() => {
@@ -255,10 +253,7 @@ function ComparisonCanvas({
     (visibleIndex ?? 0) * spacing -
     scrollOffset.current;
   const y = selected
-    ? 10 +
-      PLOT_HEIGHT -
-      (Math.max(selected.current.value, selected.previous.value) / maxValue) *
-        PLOT_HEIGHT
+    ? 10 + PLOT_HEIGHT - (selected.current.value / maxValue) * PLOT_HEIGHT
     : 0;
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = event.nativeEvent.contentOffset.x;
@@ -295,7 +290,6 @@ function ComparisonCanvas({
         >
           <LineChart
             data={data}
-            data2={previousData}
             width={chartWidth}
             height={PLOT_HEIGHT}
             spacing={spacing}
@@ -314,11 +308,8 @@ function ComparisonCanvas({
             isAnimated={false}
             animateOnDataChange={false}
             color1={hasData ? COLORS.currentPeriod : "transparent"}
-            color2={hasData ? COLORS.previousPeriod : "transparent"}
             startFillColor1={COLORS.currentPeriod}
-            startFillColor2={COLORS.previousPeriod}
             endFillColor1="white"
-            endFillColor2="white"
             startOpacity={hasData ? 0.2 : 0}
             endOpacity={0}
             thickness={2.5}
@@ -340,7 +331,7 @@ function ComparisonCanvas({
               fontFamily: "PlusJakartaSans-Regular",
               fontSize: 9,
             }}
-            formatYLabel={(label) => `$${compact.format(Number(label))}`}
+            formatYLabel={(label) => formatIncomeAmount(Number(label), true)}
           />
           {hasData && !reduceMotion && (
             <View
@@ -375,16 +366,11 @@ function ComparisonCanvas({
               y={y}
               canvasWidth={width}
               maximumWidth={200}
-              description={`${selected.current.dateLabel}, ${formatIncomeAmount(selected.current.value)}. Compared with ${selected.previous.dateLabel}, ${formatIncomeAmount(selected.previous.value)}.`}
+              description={`${selected.current.dateLabel}, ${formatIncomeAmount(selected.current.value)}`}
             >
               <PeriodDetails
                 point={selected.current}
                 color={COLORS.currentPeriod}
-              />
-              <View className="border-t border-inputFieldBorder" />
-              <PeriodDetails
-                point={selected.previous}
-                color={COLORS.previousPeriod}
               />
             </ReportChartTooltip>
           )}
@@ -417,7 +403,7 @@ export default function ExpenseComparisonChart({
   onReady,
   preparing = false,
 }: {
-  points: ExpenseComparisonPoint[];
+  points: ExpenseTrendPoint[];
   hasData: boolean;
   active: boolean;
   range: ChartReportRange;
@@ -434,10 +420,7 @@ export default function ExpenseComparisonChart({
     first && last
       ? `Current: ${first.current.dateLabel} to ${last.current.dateLabel}`
       : "Current period";
-  const previousLabel =
-    first && last
-      ? `Previous: ${first.previous.dateLabel} to ${last.previous.dateLabel}`
-      : "Previous period";
+
   return (
     <View className="gap-4 rounded-2xl border border-inputFieldBorder bg-white px-3 py-4">
       <View className="flex-row flex-wrap items-center justify-between gap-2">
@@ -448,24 +431,20 @@ export default function ExpenseComparisonChart({
           Expense Overview
         </Text>
         <ReportRangeField
-          title="Expense comparison period"
+          kind="chart"
+          title="Expense overview period"
           value={range}
           active={active}
-          allowLifetime={false}
           onChange={(value) => {
-            if (value !== "lifetime") onRangeChange(value);
+            if (value !== "thisMonthVsLastMonth") onRangeChange(value);
           }}
         />
       </View>
       <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
-        Compare the selected period with the preceding {range} days. Tap a date
-        to see both amounts.
+        Tap a date to see its saved Expense amount.
       </Text>
       <View className="gap-2">
-        {[
-          { label: currentLabel, color: COLORS.currentPeriod },
-          { label: previousLabel, color: COLORS.previousPeriod },
-        ].map((item) => (
+        {[{ label: currentLabel, color: COLORS.currentPeriod }].map((item) => (
           <View key={item.label} className="flex-row items-center gap-1">
             <View
               className="h-2 w-2 rounded-full"
@@ -496,7 +475,7 @@ export default function ExpenseComparisonChart({
             active={active}
             width={width}
             fontScale={fontScale}
-            monthly={range === "365"}
+            monthly={["thisYear", "lastYear", "lifetime"].includes(range)}
             fitToWidth={range === "7"}
             onReady={onReady}
             preparing={preparing}
@@ -507,7 +486,7 @@ export default function ExpenseComparisonChart({
       </View>
       {!hasData && (
         <Text className="text-center font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
-          No expenses in either period.
+          No expenses in this period.
         </Text>
       )}
     </View>

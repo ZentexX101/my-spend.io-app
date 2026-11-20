@@ -1,7 +1,7 @@
 // Selects Income chart details through date buttons instead of long-press gestures.
 import ScalePressable from "@/components/ui/ScalePressable";
 import ReportChartTooltip from "@/components/Reports/ReportChartTooltip";
-import { formatIncomeAmount } from "@/utils/income";
+import { useReportMoney } from "@/hooks/useReportMoney";
 import { REPORT_COLORS, type IncomeReportPoint } from "@/utils/reports";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -43,11 +43,6 @@ const SOURCE_DOTS: Record<string, string> = {
   "Freelance / Gig": "#B919C8",
   "Business Income": "#0083FE",
 };
-
-const compactFormatter = new Intl.NumberFormat("en-US", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
 
 interface ChartProps {
   points: IncomeReportPoint[];
@@ -93,6 +88,8 @@ function BreakdownRow({
   amount: number;
   color: string;
 }) {
+  const formatIncomeAmount = useReportMoney();
+
   return (
     <View className="min-h-6 flex-row items-center gap-1 py-1">
       <View
@@ -119,6 +116,8 @@ function BreakdownRow({
 }
 
 function IncomePointerLabel({ point }: { point: IncomeReportPoint }) {
+  const formatIncomeAmount = useReportMoney();
+
   const shown = point.breakdown.slice(0, 3);
   const other = point.breakdown
     .slice(3)
@@ -183,6 +182,8 @@ function SelectedIncomeTooltip({
   y: number;
   canvasWidth: number;
 }) {
+  const formatIncomeAmount = useReportMoney();
+
   const description = [
     point.dateLabel,
     ...point.breakdown.map(
@@ -219,6 +220,8 @@ function ChartCanvas({
   monthly: boolean;
   fitToWidth: boolean;
 }) {
+  const formatIncomeAmount = useReportMoney();
+
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [atLatest, setAtLatest] = useState(true);
   const atLatestRef = useRef(true);
@@ -317,7 +320,15 @@ function ChartCanvas({
           ),
         };
       }),
-    [points, visibleIndex, active, spacing, labelHeight, fitToWidth],
+    [
+      points,
+      visibleIndex,
+      active,
+      spacing,
+      labelHeight,
+      fitToWidth,
+      formatIncomeAmount,
+    ],
   );
 
   const selectedPoint =
@@ -461,7 +472,7 @@ function ChartCanvas({
             fontFamily: "PlusJakartaSans-Regular",
             fontSize: 9,
           }}
-          formatYLabel={(label) => `$${compactFormatter.format(Number(label))}`}
+          formatYLabel={(label) => formatIncomeAmount(Number(label), true)}
         />
 
         {hasData && !reduceMotion && (
@@ -555,7 +566,7 @@ export default function IncomeReportChart({
           active={active}
           width={width}
           fontScale={fontScale}
-          monthly={range === "365"}
+          monthly={["thisYear", "lastYear", "lifetime"].includes(range)}
           fitToWidth={range === "7"}
         />
       ) : (

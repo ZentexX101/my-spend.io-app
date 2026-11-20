@@ -1,3 +1,4 @@
+import ReportExport from "./ReportExport";
 // Keeps report pages mounted and clipped; prepares destinations before swipe settle.
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import IncomePageHeader from "@/components/Income/IncomePageHeader";
@@ -140,7 +141,8 @@ export default function ReportsScreen() {
       !prepared ||
       !isFocused ||
       REPORT_TABS[selectedIndex]?.value === "expense"
-    ) return;
+    )
+      return;
     const next = [selectedIndex + 1, selectedIndex - 1].find(
       (index) =>
         index >= 0 &&
@@ -225,19 +227,15 @@ export default function ReportsScreen() {
   };
 
   const goBack = () => {
-
     if (router.canGoBack()) {
       router.back();
     } else {
       router.replace("/(tabs)/home");
     }
-
   };
 
   const goHome = () => {
-
     router.dismissTo("/(tabs)/home");
-
   };
 
   return (
@@ -249,6 +247,7 @@ export default function ReportsScreen() {
 
       <IncomePageHeader title="Report" titleSize="base" onBack={goBack} />
 
+      <ReportExport active={isFocused} />
       <ReportTabs
         selectedIndex={selectedIndex}
         progress={progress}

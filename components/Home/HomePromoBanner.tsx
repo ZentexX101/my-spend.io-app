@@ -1,66 +1,153 @@
-// Renders a Home promotional banner from temporary preview data or a future API image.
-import MoneyLeftIllustration from "@/assets/icons/home/home-promo-money-left.svg";
-import MoneyRightIllustration from "@/assets/icons/home/home-promo-money-right.svg";
-import type { HomePromo } from "@/types/Home";
-import { Image, Pressable, Text, View } from "react-native";
-
-interface HomePromoBannerProps {
-  promo: HomePromo;
-  onPress: () => void;
-}
-
-export const HomePromoBanner = ({ promo, onPress }: HomePromoBannerProps) => {
-  if (promo.imageUrl) {
+// Mobile server promotion images have no campaign links; autoplay runs only while focused/foreground.
+import { getPromos } from "@/api/apis/homeContentService";
+import { useAppActive } from "@/hooks/useAppActive";
+import { useIsFocused } from "@react-navigation/native";
+import { useQuery } from "@tanstack/react-query";
+import ScalePressable from "@/components/ui/ScalePressable";
+import { Image } from "expo-image";
+import { useEffect, useRef, useState } from "react";
+import { ScrollView, Text, View } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
+export const HomePromoBanner = () => {
+  const focused = useIsFocused(),
+    active = useAppActive(),
+    reduced = useReducedMotion();
+  const query = useQuery({
+    queryKey: ["promos", "mobile"],
+    queryFn: ({ signal }) => getPromos(signal),
+    enabled: focused && active,
+    staleTime: 300000,
+    retry: 1,
+  });
+  const slides = query.data || [];
+  const [width, setWidth] = useState(0),
+    [index, setIndex] = useState(0),
+    [touching, setTouching] = useState(false),
+    [failed, setFailed] = useState<Record<string, boolean>>({});
+  const ref = useRef<ScrollView>(null),
+    position = useRef(0);
+  const signature = slides.map((s) => s.id).join("|");
+  useEffect(() => {
+    setIndex(0);
+    position.current = 0;
+    ref.current?.scrollTo({ x: 0, animated: false });
+  }, [signature, width]);
+  useEffect(() => {
+    if (
+      !focused ||
+      !active ||
+      reduced ||
+      touching ||
+      slides.length < 2 ||
+      !width
+    )
+      return;
+    const timer = setInterval(() => {
+      const next = (position.current + 1) % slides.length;
+      position.current = next;
+      setIndex(next);
+      ref.current?.scrollTo({ x: next * width, animated: true });
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [focused, active, reduced, touching, slides.length, width]);
+  if (!query.data && !query.isError)
     return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Open promotion"
-        className="h-[86px] overflow-hidden rounded-lg"
-        onPress={onPress}
-      >
-        <Image
-          source={{ uri: promo.imageUrl }}
-          className="h-full w-full"
-          resizeMode="cover"
-        />
-      </Pressable>
+      <View
+        accessibilityLabel="Loading promotion"
+        className="h-[86px] rounded-lg bg-inputField"
+      />
     );
-  }
-
+  if (query.isError && !query.data)
+    return (
+      <ScalePressable
+        accessibilityRole="button"
+        onPress={() => void query.refetch()}
+        className="min-h-11 justify-center"
+      >
+        <Text className="text-xs text-primaryGray">
+          Could not load promotions. Tap to retry.
+        </Text>
+      </ScalePressable>
+    );
+  if (!slides.length) return null;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Open promotion"
-      className="min-h-[86px] justify-center overflow-hidden rounded-lg bg-primaryGreen px-4 py-3"
-      onPress={onPress}
+    <View
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      className="overflow-hidden rounded-lg"
     >
-      <View
-        pointerEvents="none"
-        className="absolute"
-        style={{
-          left: -45,
-          top: -38,
-          transform: [{ rotate: "-15deg" }],
+      {query.isError && (
+        <ScalePressable
+          accessibilityRole="button"
+          onPress={() => void query.refetch()}
+          className="min-h-11 justify-center"
+        >
+          <Text className="text-xs text-primaryGray">
+            Could not refresh promotions. Tap to retry.
+          </Text>
+        </ScalePressable>
+      )}
+      <ScrollView
+        ref={ref}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        scrollEnabled={slides.length > 1}
+        onTouchStart={() => setTouching(true)}
+        onTouchEnd={() => setTouching(false)}
+        onTouchCancel={() => setTouching(false)}
+        onScrollBeginDrag={() => setTouching(true)}
+        onMomentumScrollEnd={(e) => {
+          setTouching(false);
+          const next = Math.min(
+            slides.length - 1,
+            Math.max(
+              0,
+              Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width)),
+            ),
+          );
+          position.current = next;
+          setIndex(next);
         }}
       >
-        <MoneyLeftIllustration />
-      </View>
-
-      <View
-        pointerEvents="none"
-        className="absolute"
-        style={{
-          right: -54,
-          top: -56,
-          transform: [{ rotate: "-15deg" }],
-        }}
-      >
-        <MoneyRightIllustration />
-      </View>
-
-      <Text className="z-10 max-w-[58%] font-PlusJakartaSans-SemiBold text-sm leading-5 text-white">
-        {promo.title}
-      </Text>
-    </Pressable>
+        {slides.map((slide, i) => (
+          <View
+            key={slide.id}
+            style={{ width: Math.max(1, width), height: 86 }}
+          >
+            {failed[slide.id] ? (
+              <ScalePressable
+                accessibilityRole="button"
+                onPress={() =>
+                  setFailed((current) => ({ ...current, [slide.id]: false }))
+                }
+                className="h-full justify-center bg-inputField px-3"
+              >
+                <Text className="text-xs text-primaryGray">
+                  Image unavailable. Tap to retry.
+                </Text>
+              </ScalePressable>
+            ) : (
+              <Image
+                source={{ uri: slide.url }}
+                accessibilityLabel={"Promotion " + (i + 1)}
+                style={{ width: "100%", height: "100%" }}
+                contentFit="contain"
+                onError={() =>
+                  setFailed((current) => ({ ...current, [slide.id]: true }))
+                }
+              />
+            )}
+          </View>
+        ))}
+      </ScrollView>
+      {slides.length > 1 && (
+        <Text
+          accessibilityLiveRegion="polite"
+          className="text-center text-[10px] text-primaryGray"
+        >
+          {index + 1} / {slides.length}
+        </Text>
+      )}
+    </View>
   );
 };

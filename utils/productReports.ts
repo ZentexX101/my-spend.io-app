@@ -167,7 +167,9 @@ export function formatProductReportDate(value: string): string {
   );
 }
 
-export function formatProductWarranty(entry: ProductEntry): string {
+export function formatProductWarranty(
+  entry: Pick<ProductEntry, "warrantyStartDate" | "warrantyEndDate">,
+): string {
   const start = parseDateOnly(entry.warrantyStartDate);
   const end = parseDateOnly(entry.warrantyEndDate);
   const days = productReportDays(

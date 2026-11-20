@@ -1,25 +1,19 @@
-// Coordinates independent Expense report ranges from live session providers.
-import ExpenseCategoryReport from "@/components/Reports/ExpenseCategoryReport";
-import ExpenseComparisonChart from "@/components/Reports/ExpenseComparisonChart";
-import ExpenseReportRankings from "@/components/Reports/ExpenseReportRankings";
-import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
-import { useExpensePreview } from "@/hooks/useExpensePreview";
-import { useIncomePreview } from "@/hooks/useIncomePreview";
-import { toDateOnly } from "@/utils/date";
+// Dedicated server reports with independent ranges and region-only loading; chart internals stay presentational.
+import RemoteReport from "./RemoteReport";
 import {
-  buildExpenseReportGroups,
-  buildExpenseComparison,
-  buildExpenseReportSummary,
-} from "@/utils/expenseReports";
-import { formatIncomeAmount } from "@/utils/income";
-import type { ChartReportRange, ReportRange } from "@/utils/reports";
-import { useFocusEffect } from "expo-router";
-import { useCallback, useLayoutEffect, useMemo, useState } from "react";
+  groups,
+  summary as parseSummary,
+  trend,
+} from "@/api/apis/reportService";
+import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
+import { useReportMoney } from "@/hooks/useReportMoney";
+import type { ReportRange, ChartReportRange } from "@/utils/reports";
+import { useLayoutEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 
-const moneyOrEmpty = (value: number | null) =>
-  value === null ? "N/A" : formatIncomeAmount(value);
-
+import ExpenseCategoryReport from "./ExpenseCategoryReport";
+import ExpenseReportRankings from "./ExpenseReportRankings";
+import ExpenseComparisonChart from "./ExpenseComparisonChart";
 export default function ExpenseReportPage({
   active,
   onReady,
@@ -27,129 +21,165 @@ export default function ExpenseReportPage({
   active: boolean;
   onReady?: () => void;
 }) {
-  const { entries } = useExpensePreview();
-  const { entries: incomes } = useIncomePreview();
-  const [today, setToday] = useState(() => toDateOnly(new Date()));
-  const [categoryRange, setCategoryRange] = useState<ReportRange>("7");
-  const [topRange, setTopRange] = useState<ReportRange>("7");
-  const [eventRange, setEventRange] = useState<ReportRange>("7");
-  const [comparisonRange, setComparisonRange] =
-    useState<ChartReportRange>("30");
-  // Pager navigation depends on the shell commit, never either chart's layout.
+  const formatIncomeAmount = useReportMoney();
+
+  const [categoryRange, setCategoryRange] = useState<ReportRange>("lifetime"),
+    [topRange, setTopRange] = useState<ReportRange>("7"),
+    [eventRange, setEventRange] = useState<ReportRange>("7"),
+    [chartRange, setChartRange] = useState<ChartReportRange>("7");
   useLayoutEffect(() => {
     onReady?.();
   }, [onReady]);
-  useFocusEffect(
-    useCallback(() => {
-      setToday(toDateOnly(new Date()));
-    }, []),
-  );
-  const summary = useMemo(
-    () => buildExpenseReportSummary(entries, incomes, today),
-    [entries, incomes, today],
-  );
-  const categories = useMemo(
-    () => buildExpenseReportGroups(entries, categoryRange, today, "category"),
-    [entries, categoryRange, today],
-  );
-  const topCategories = useMemo(
-    // Independent controls still produce independent results when ranges differ.
-    () => topRange === categoryRange ? categories : buildExpenseReportGroups(entries, topRange, today, "category"),
-    [entries, topRange, categoryRange, categories, today],
-  );
-  const events = useMemo(
-    () => buildExpenseReportGroups(entries, eventRange, today, "event"),
-    [entries, eventRange, today],
-  );
-  const comparison = useMemo(
-    () => buildExpenseComparison(entries, comparisonRange, today),
-    [entries, comparisonRange, today],
-  );
-  // Non-chart content is usable while each chart prepares inside its own region.
-  const sections = [
-    <View
-      key="summary"
-      className="gap-2 rounded-lg bg-inputField p-2"
-    >
-      <TransactionMetricCards
-        badgeRadius="default"
-        metrics={[
-          {
-            label: "Income",
-            value: moneyOrEmpty(summary.income),
-            background: "bg-lightPrimaryGreen",
-            foreground: "text-primaryGreen",
-          },
-          {
-            label: "Expense",
-            value: moneyOrEmpty(summary.expense),
-            background: "bg-destructiveLight",
-            foreground: "text-validationError",
-          },
-        ]}
-      />
-      <TransactionMetricCards
-        badgeRadius="default"
-        metrics={[
-          {
-            label: "Avg. Daily Expenses",
-            value: moneyOrEmpty(summary.daily),
-            background: "bg-alertCallBackground",
-            foreground: "text-alertCallText",
-          },
-          {
-            label: "Avg. Monthly Expense",
-            value: moneyOrEmpty(summary.monthly),
-            background: "bg-incomeAverageBackground",
-            foreground: "text-incomeAverageText",
-          },
-        ]}
-      />
-    </View>,
-    <ExpenseCategoryReport
-      key="categories"
-      rows={categories}
-      range={categoryRange}
-      active={active}
-      onRangeChange={setCategoryRange}
-    />,
-    <ExpenseReportRankings
-      key="top-categories"
-      kind="category"
-      rows={topCategories}
-      range={topRange}
-      active={active}
-      onRangeChange={setTopRange}
-    />,
-    <ExpenseReportRankings
-      key="events"
-      kind="event"
-      rows={events}
-      range={eventRange}
-      active={active}
-      onRangeChange={setEventRange}
-    />,
-    <ExpenseComparisonChart
-      key="comparison"
-      points={comparison.points}
-      hasData={comparison.hasData}
-      range={comparisonRange}
-      active={active}
-      onRangeChange={setComparisonRange}
-    />,
-  ];
   return (
-    <View className="flex-1">
-      <ScrollView
-        className="flex-1"
-        removeClippedSubviews={false}
-        nestedScrollEnabled
-        directionalLockEnabled
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 16 }}
+    <ScrollView
+      className="flex-1"
+      nestedScrollEnabled
+      directionalLockEnabled
+      removeClippedSubviews={false}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 16 }}
+    >
+      <RemoteReport
+        path="/meta-for-expense/summary"
+        parse={(v) =>
+          parseSummary(v, [
+            "totalIncome",
+            "totalExpense",
+            "averageDailyExpenses",
+            "averageMonthlyExpenses",
+          ])
+        }
+        active={active}
       >
-        {sections}
-      </ScrollView>
-    </View>
+        {(s) => (
+          <View className="gap-2 rounded-lg bg-inputField p-2">
+            <TransactionMetricCards
+              metrics={[
+                {
+                  label: "Income",
+                  value: formatIncomeAmount(s.totalIncome),
+                  background: "bg-lightPrimaryGreen",
+                  foreground: "text-primaryGreen",
+                },
+                {
+                  label: "Expense",
+                  value: formatIncomeAmount(s.totalExpense),
+                  background: "bg-destructiveLight",
+                  foreground: "text-validationError",
+                },
+              ]}
+            />
+            <TransactionMetricCards
+              metrics={[
+                {
+                  label: "Avg. Daily Expenses",
+                  value: formatIncomeAmount(s.averageDailyExpenses),
+                  background: "bg-alertCallBackground",
+                  foreground: "text-alertCallText",
+                },
+                {
+                  label: "Avg. Monthly Expense",
+                  value: formatIncomeAmount(s.averageMonthlyExpenses),
+                  background: "bg-incomeAverageBackground",
+                  foreground: "text-incomeAverageText",
+                },
+              ]}
+            />
+          </View>
+        )}
+      </RemoteReport>
+      <RemoteReport
+        filter={{
+          title: "Expense by Category",
+          value: categoryRange,
+          onChange: setCategoryRange,
+          kind: "expensePie",
+        }}
+        path="/meta-for-expense/category-chart"
+        params={{ days: categoryRange }}
+        parse={(v) => groups(v, true)}
+        active={active}
+        height={340}
+      >
+        {(rows) => (
+          <ExpenseCategoryReport
+            rows={rows}
+            range={categoryRange}
+            active={active}
+            onRangeChange={setCategoryRange}
+          />
+        )}
+      </RemoteReport>
+      <RemoteReport
+        filter={{
+          title: "Top 3 Expense Category",
+          value: topRange,
+          onChange: setTopRange,
+        }}
+        path="/meta-for-expense/top-categories"
+        params={{ days: topRange }}
+        parse={groups}
+        active={active}
+      >
+        {(rows) => (
+          <ExpenseReportRankings
+            kind="category"
+            rows={rows}
+            range={topRange}
+            active={active}
+            onRangeChange={setTopRange}
+          />
+        )}
+      </RemoteReport>
+      <RemoteReport
+        filter={{
+          title: "Most Expensive Events",
+          value: eventRange,
+          onChange: setEventRange,
+        }}
+        path="/meta-for-expense/top-events"
+        params={{ days: eventRange }}
+        parse={groups}
+        active={active}
+      >
+        {(rows) => (
+          <ExpenseReportRankings
+            kind="event"
+            rows={rows}
+            range={eventRange}
+            active={active}
+            onRangeChange={setEventRange}
+          />
+        )}
+      </RemoteReport>
+      <RemoteReport
+        filter={{
+          title: "Expense Overview",
+          value: chartRange,
+          onChange: (value) => {
+            if (value !== "thisMonthVsLastMonth") setChartRange(value);
+          },
+          kind: "chart",
+        }}
+        path="/meta-for-expense/expense-trend"
+        params={{ range: chartRange }}
+        parse={trend}
+        active={active}
+        height={360}
+      >
+        {(rows) => (
+          <ExpenseComparisonChart
+            points={rows.map((current) => ({
+              label: current.label,
+              current,
+            }))}
+            hasData={rows.some((r) => r.value > 0)}
+            range={chartRange}
+            active={active}
+            onRangeChange={setChartRange}
+          />
+        )}
+      </RemoteReport>
+    </ScrollView>
   );
 }
