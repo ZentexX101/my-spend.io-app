@@ -14,7 +14,7 @@ const validator=load('utils/validators/subscriptionValidator.ts',name=>name.ends
 const helpers=load('utils/subscription.ts',name=>name.endsWith('/date')?date:name.endsWith('subscriptionValidator')?validator:name.endsWith('/subscription')?constants:{});
 const record={subscriptionId:'SUB1',platformName:'Internet',subscriptionFee:123.45,paymentCycle:'monthly',category:'Digital Services',paymentMethod:'Cash',startDate:'2026-11-20T00:00:00.000Z',nextPaymentDate:'2099-01-31T00:00:00.000Z',endDate:'2099-01-30T00:00:00.000Z'};
 const input={draft:{serviceName:'Internet',amount:'123.45',category:'Digital Services',billingFrequency:'monthly',startDate:'2026-11-20',nextBillingDate:'2099-01-31',endDate:'',paymentMethod:'Cash',cardLastDigits:'',isAutoRenewal:false},alert:{kind:null}};
-function service(api={}) {return load('api/apis/subscriptionService.ts',name=>name.endsWith('/api')?{default:api}:name.endsWith('/date')?date:{unpack});}
+function service(api={},extra={}) {return load('api/apis/subscriptionService.ts',name=>name.endsWith('/api')?{default:api}:name.endsWith('/date')?date:{unpack},extra);}
 
 test('eight selectable cycles; legacy server cycle and fallback dates survive unchanged Edit without accepting new invalid input',()=>{
  assert.deepEqual(Array.from(constants.BILLING_FREQUENCY_OPTIONS,c=>c.id),['monthly','weekly','biweekly','bimonthly','quarterly','semiannually','yearly','biennially']);
@@ -104,4 +104,17 @@ test('reminder failure is independent from loaded Subscription collection and ea
  store.refetchReminders();assert.deepEqual(h.calls.at(-1),['refetch','subscriptionAlarms']);
  const collectionError=Error('collection unavailable'),broken=providerHarness({collectionError}).render();
  assert.equal(broken.dataError,collectionError);assert.equal(broken.remindersError,undefined);
+});
+
+test('development diagnostics identify the failing boundary without exposing account, response body or credentials',async()=>{
+ const logs=[];const output={warn:(...args)=>logs.push(args),info:(...args)=>logs.push(args)};
+ const error=Object.assign(Error('PRIVATE_SERVER_MESSAGE'),{code:'ERR_BAD_RESPONSE',response:{status:500,data:{token:'PRIVATE_TOKEN'}},config:{headers:{Authorization:'PRIVATE_TOKEN'}}});
+ const s=service({get:async()=>{throw error;}},{__DEV__:true,console:output});
+ await assert.rejects(s.getSubscriptions('PRIVATE_ACCOUNT'));
+ const text=JSON.stringify(logs);assert.ok(text.includes('request'));assert.ok(text.includes('500'));
+ for(const secret of ['PRIVATE_ACCOUNT','PRIVATE_TOKEN','PRIVATE_SERVER_MESSAGE'])assert.equal(text.includes(secret),false);
+ logs.length=0;
+ const invalid=service({get:async()=>({status:200,data:{success:true,data:{subscription:[{...record,startDate:'bad'}],subscriptionWithoutLimit:[],totalSubscriptions:1}}})},{__DEV__:true,console:output});
+ await assert.rejects(invalid.getSubscriptions('PRIVATE_ACCOUNT'),/startDate/);
+ assert.ok(JSON.stringify(logs).includes('record validation'));assert.ok(JSON.stringify(logs).includes('startDate'));
 });

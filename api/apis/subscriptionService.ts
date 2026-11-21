@@ -36,18 +36,24 @@ export interface SubscriptionCollection {
   totalSubscriptions: number;
 }
 function validateRecord(row: SubscriptionRecord) {
-  if (
-    !row?.subscriptionId ||
-    !row.platformName ||
-    !row.paymentCycle ||
-    !Number.isFinite(row.subscriptionFee) ||
-    !parseDateOnly(row.startDate?.slice(0, 10)) ||
-    (row.category != null && typeof row.category !== "string") ||
-    (!!row.nextPaymentDate &&
-      !parseDateOnly(row.nextPaymentDate.slice(0, 10))) ||
-    (!!row.endDate && !parseDateOnly(row.endDate.slice(0, 10)))
-  )
-    throw Error("Invalid Subscription response.");
+  const validDate = (value: unknown) =>
+    typeof value === "string" && !!parseDateOnly(value.slice(0, 10));
+  const checks: [string, boolean][] = [
+    ["subscriptionId", !!row?.subscriptionId],
+    ["platformName", !!row?.platformName],
+    ["paymentCycle", !!row?.paymentCycle],
+    ["subscriptionFee", Number.isFinite(row?.subscriptionFee)],
+    ["startDate", validDate(row?.startDate)],
+    ["category", row?.category == null || typeof row.category === "string"],
+    [
+      "nextPaymentDate",
+      !row?.nextPaymentDate || validDate(row.nextPaymentDate),
+    ],
+    ["endDate", !row?.endDate || validDate(row.endDate)],
+  ];
+  const invalid = checks.filter(([, valid]) => !valid).map(([field]) => field);
+  if (invalid.length)
+    throw Error("Invalid Subscription response: " + invalid.join(", ") + ".");
   // Optional read fields may be absent in older records; never fabricate a renewal date.
   return {
     ...row,
@@ -83,23 +89,66 @@ export async function getSubscriptions(
   params: SubscriptionParams = {},
   signal?: AbortSignal,
 ) {
-  const data = unpack<SubscriptionCollection>(
-    (
-      await api.get(
-        "/subscription/single-user-subscriptions/" +
-          encodeURIComponent(account),
-        { params: { page: 1, limit: 20, ...params }, signal },
-      )
-    ).data,
-  );
-  if (
-    !Array.isArray(data?.subscription) ||
-    !Array.isArray(data.subscriptionWithoutLimit) ||
-    !Number.isFinite(data.totalSubscriptions)
-  )
-    throw Error("Invalid Subscription list.");
-  data.subscription = data.subscription.map(validateRecord);
-  return data;
+  let stage = "request";
+  let shape: Record<string, unknown> = {};
+  try {
+    const response = await api.get(
+      "/subscription/single-user-subscriptions/" + encodeURIComponent(account),
+      { params: { page: 1, limit: 20, ...params }, signal },
+    );
+    stage = "envelope";
+    const data = unpack<SubscriptionCollection>(response.data);
+    shape = {
+      listIsArray: Array.isArray(data?.subscription),
+      fullListIsArray: Array.isArray(data?.subscriptionWithoutLimit),
+      totalType: typeof data?.totalSubscriptions,
+    };
+    stage = "list shape";
+    if (
+      !Array.isArray(data?.subscription) ||
+      !Array.isArray(data.subscriptionWithoutLimit) ||
+      !Number.isFinite(data.totalSubscriptions)
+    )
+      throw Error("Invalid Subscription list.");
+    stage = "record validation";
+    data.subscription = data.subscription.map(validateRecord);
+    if (typeof __DEV__ !== "undefined" && __DEV__) {
+      console.info(
+        "[Subscription diagnostic]",
+        JSON.stringify({
+          stage: "read success",
+          status: response.status,
+          page: params.page || 1,
+          rows: data.subscription.length,
+          total: data.totalSubscriptions,
+        }),
+      );
+    }
+    return data;
+  } catch (error) {
+    // Only boundary/status metadata: never serialize the response, request config, account or token.
+    if (typeof __DEV__ !== "undefined" && __DEV__) {
+      const failure = error as {
+        code?: string;
+        response?: { status?: number };
+        message?: string;
+      };
+      if (failure?.code !== "ERR_CANCELED")
+        console.warn(
+          "[Subscription diagnostic]",
+          JSON.stringify({
+            stage,
+            status: failure?.response?.status,
+            code: failure?.code,
+            ...shape,
+            validation: failure?.message?.startsWith("Invalid Subscription")
+              ? failure.message
+              : undefined,
+          }),
+        );
+    }
+    throw error;
+  }
 }
 // subscriptionWithoutLimit is also paginated: Overview/Home need the complete counted collection, independent of Log filters.
 export async function getSubscriptionCollection(
