@@ -24,7 +24,7 @@ import EditIcon from "@/assets/icons/income/income-edit-field.svg";
 export default function CatalogScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ type?: string }>();
-  const { custom, save, remove, loading, error: loadError, refetch } = useCatalog();
+  const { custom, save, remove, loading, pending: catalogBusy, error: loadError, refetch } = useCatalog();
   const { showInfo, showError, showAlert } = useAlertDialog();
   const [type, setType] = useState<CatalogType>("Income");
   const [all, setAll] = useState(false);
@@ -52,7 +52,7 @@ export default function CatalogScreen() {
     }
   };
   return (
-    <FeaturePage title="Categories">
+    <FeaturePage title="Categories" refreshScopes={[["catalog", "custom"]]} refreshEnabled={!edit && !menu && !catalogBusy}>
 
       <ScrollView
         horizontal

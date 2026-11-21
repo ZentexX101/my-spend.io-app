@@ -1,8 +1,7 @@
 // Shared lightweight feature shell: existing native route motion, insets and footer geometry.
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type ReactElement } from "react";
+import { Text, View, type RefreshControlProps } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
-import { useCallback } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   KeyboardAwareScrollView,
@@ -15,6 +14,8 @@ import Animated, {
 import IncomePageHeader from "@/components/Income/IncomePageHeader";
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import ScrollIndicator from "@/components/ui/ScrollIndicator";
+import useScreenRefresh from "@/hooks/useScreenRefresh";
+import type { QueryKey } from "@tanstack/react-query";
 
 const KeyboardScroll = Animated.createAnimatedComponent(
   KeyboardAwareScrollView,
@@ -25,12 +26,17 @@ export default function FeaturePage({
   children,
   action,
   scroll = true,
+  refreshScopes = [],
+  refreshEnabled = true,
 }: {
   title: string;
   children: ReactNode;
   action?: ReactNode;
   scroll?: boolean;
+  refreshScopes?: QueryKey[];
+  refreshEnabled?: boolean;
 }) {
+  const refresh = useScreenRefresh(refreshScopes, refreshEnabled);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const leaving = useRef(false);
@@ -69,7 +75,8 @@ export default function FeaturePage({
         }
       />
       <View className="flex-1" style={{ paddingBottom: 80 + insets.bottom }}>
-        {scroll ? <FeatureScroll>{children}</FeatureScroll> : children}
+        {refreshScopes.length > 0 && refresh.feedback}
+        {scroll ? <FeatureScroll refreshControl={refresh.control}>{children}</FeatureScroll> : children}
         {!ready && (
           <View
             pointerEvents="none"
@@ -96,7 +103,7 @@ export default function FeaturePage({
     </View>
   );
 }
-export function FeatureScroll({ children }: { children: ReactNode }) {
+export function FeatureScroll({ children, refreshControl }: { children: ReactNode; refreshControl?: ReactElement<RefreshControlProps> }) {
   const offset = useSharedValue(0);
   const [height, setHeight] = useState(0);
   const [content, setContent] = useState(0);
@@ -106,6 +113,8 @@ export function FeatureScroll({ children }: { children: ReactNode }) {
   return (
     <View className="flex-1">
       <KeyboardScroll
+        refreshControl={refreshControl}
+        alwaysBounceVertical={refreshControl ? true : undefined}
         bottomOffset={100}
         onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
         onContentSizeChange={(_, value) => setContent(value)}

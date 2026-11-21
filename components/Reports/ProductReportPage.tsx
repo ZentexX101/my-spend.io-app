@@ -1,3 +1,4 @@
+import useScreenRefresh from "@/hooks/useScreenRefresh";
 import ProductCategoryIcon from "@/components/Transactions/ProductCategoryIcon";
 import { PRODUCT_CATEGORY_OPTIONS } from "@/utils/constants/product";
 // Dedicated server reports with independent ranges and region-only loading; chart internals stay presentational.
@@ -17,9 +18,12 @@ import { ScrollView, Text, View } from "react-native";
 import ReportCountBreakdown from "./ReportCountBreakdown";
 import ProductReportList from "./ProductReportList";
 export default function ProductReportPage({ active }: { active: boolean }) {
+  const refresh = useScreenRefresh([{ queryKey: ["reports"], exact: false }], active);
   const [range, setRange] = useState<ReportRange>("7");
   return (
     <ScrollView
+      refreshControl={refresh.control}
+      alwaysBounceVertical
       className="flex-1"
       nestedScrollEnabled
       directionalLockEnabled
@@ -27,6 +31,7 @@ export default function ProductReportPage({ active }: { active: boolean }) {
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 16 }}
     >
+      {refresh.feedback}
       <RemoteReport
         path="/meta-for-products/products-summary"
         active={active}

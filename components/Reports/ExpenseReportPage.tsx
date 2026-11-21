@@ -1,3 +1,4 @@
+import useScreenRefresh from "@/hooks/useScreenRefresh";
 // Dedicated server reports with independent ranges and region-only loading; chart internals stay presentational.
 import RemoteReport from "./RemoteReport";
 import {
@@ -16,6 +17,7 @@ import ExpenseReportRankings from "./ExpenseReportRankings";
 import ExpenseComparisonChart from "./ExpenseComparisonChart";
 export default function ExpenseReportPage({ active }: { active: boolean }) {
   const formatIncomeAmount = useReportMoney();
+  const refresh = useScreenRefresh([{ queryKey: ["reports"], exact: false }], active);
 
   const [categoryRange, setCategoryRange] = useState<ReportRange>("lifetime"),
     [topRange, setTopRange] = useState<ReportRange>("7"),
@@ -23,6 +25,8 @@ export default function ExpenseReportPage({ active }: { active: boolean }) {
     [chartRange, setChartRange] = useState<ChartReportRange>("7");
   return (
     <ScrollView
+      refreshControl={refresh.control}
+      alwaysBounceVertical
       className="flex-1"
       nestedScrollEnabled
       directionalLockEnabled
@@ -30,6 +34,7 @@ export default function ExpenseReportPage({ active }: { active: boolean }) {
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 16 }}
     >
+      {refresh.feedback}
       <RemoteReport
         path="/meta-for-expense/summary"
         parse={(v) =>

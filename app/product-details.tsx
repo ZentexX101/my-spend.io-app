@@ -22,7 +22,7 @@ export default function ProductDetailsRoute() {
   const goBack = () =>
     router.canGoBack() ? router.back() : router.replace("/product");
 
-  if (loading || error)
+  if ((!entry || (error as { response?: { status?: number } } | null)?.response?.status === 404) && (loading || error))
     return (
       <View className="flex-1 bg-white p-5" style={{ paddingTop: insets.top }}>
         <CommonButton buttonText="Back to Products" onPressFunc={goBack} />

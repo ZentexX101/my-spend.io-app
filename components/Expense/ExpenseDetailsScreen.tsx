@@ -1,3 +1,4 @@
+import useScreenRefresh from "@/hooks/useScreenRefresh";
 // Displays one existing Expense; fixed actions never cover the scrollable summary.
 import CommonButton from "@/components/CommonButton";
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
@@ -22,14 +23,18 @@ export default function ExpenseDetailsScreen({
   onHome,
   onAddExpense,
 }: ExpenseDetailsScreenProps) {
+  const refresh = useScreenRefresh([["expenses", "detail", entry.id]], true, true);
   return (
     <View className="flex-1 bg-white">
       <IncomePageHeader title="Expense Details" onBack={onBack} />
       <ScrollView
+        refreshControl={refresh.control}
+        alwaysBounceVertical
         className="flex-1"
         contentContainerClassName="px-5 py-6"
         showsVerticalScrollIndicator={false}
       >
+        {refresh.feedback}
         <ExpenseSummary
           title="Expense Summary"
           draft={{

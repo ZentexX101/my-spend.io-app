@@ -19,7 +19,7 @@ export default function LoanDetailsRoute() {
   );
   const back = () =>
     router.canGoBack() ? router.back() : router.replace("/loan");
-  if (loading || error)
+  if ((!entry || (error as { response?: { status?: number } } | null)?.response?.status === 404) && (loading || error))
     return (
       <View className="flex-1 bg-white p-5" style={{ paddingTop: insets.top }}>
         <CommonButton buttonText="Back to Loans" onPressFunc={back} />
@@ -43,6 +43,7 @@ export default function LoanDetailsRoute() {
     );
   return (
     <TransactionSummaryPage
+      refreshScopes={[["loans", "detail", entry.id], ["loanAlarms"]]}
       title="Loan Details"
       primaryLabel="Download"
       secondaryLabel="Done"
@@ -51,6 +52,7 @@ export default function LoanDetailsRoute() {
       onHome={() => router.dismissTo("/(tabs)/home")}
       onAddExpense={() => router.push("/add-transaction")}
     >
+      {!!error && <DataRegion error={error} retry={refetch} />}
       <LoanSummary
         title="Loan Summary"
         draft={loanEntryToDraft(entry)}

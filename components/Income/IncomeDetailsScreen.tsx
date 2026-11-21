@@ -1,3 +1,4 @@
+import useScreenRefresh from "@/hooks/useScreenRefresh";
 // Displays one existing Income; fixed actions never cover the scrollable summary.
 import CommonButton from "@/components/CommonButton";
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
@@ -24,6 +25,7 @@ export default function IncomeDetailsScreen({
   onHome,
   onAddExpense,
 }: IncomeDetailsScreenProps) {
+  const refresh = useScreenRefresh([["incomes", "detail", entry.id]], true, true);
   return (
     <View className="flex-1 bg-white">
       <IncomePageHeader
@@ -32,10 +34,13 @@ export default function IncomeDetailsScreen({
         onOptions={onOptions}
       />
       <ScrollView
+        refreshControl={refresh.control}
+        alwaysBounceVertical
         className="flex-1"
         contentContainerClassName="px-5 py-6"
         showsVerticalScrollIndicator={false}
       >
+        {refresh.feedback}
         <IncomeSummary
           title="Income Summary"
           dateLabel="Date Received:"

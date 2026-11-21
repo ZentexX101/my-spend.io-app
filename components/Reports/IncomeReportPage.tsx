@@ -1,3 +1,4 @@
+import useScreenRefresh from "@/hooks/useScreenRefresh";
 import ScalePressable from "@/components/ui/ScalePressable";
 import ReportListModal from "./ReportListModal";
 import { INCOME_SOURCE_OPTIONS } from "@/utils/constants/transaction";
@@ -23,6 +24,7 @@ import { ScrollView, Text, View } from "react-native";
 
 export default function IncomeReportPage({ active }: { active: boolean }) {
   const formatIncomeAmount = useReportMoney();
+  const refresh = useScreenRefresh([{ queryKey: ["reports"], exact: false }], active);
   const [allOpen, setAllOpen] = useState(false);
 
   const moneyOrEmpty = (value: number | null) =>
@@ -34,6 +36,8 @@ export default function IncomeReportPage({ active }: { active: boolean }) {
   }, [active, categoryRange]);
   return (
     <ScrollView
+      refreshControl={refresh.control}
+      alwaysBounceVertical
       className="flex-1"
       nestedScrollEnabled
       directionalLockEnabled
@@ -44,6 +48,7 @@ export default function IncomeReportPage({ active }: { active: boolean }) {
         gap: 16,
       }}
     >
+      {refresh.feedback}
       <RemoteReport
         path="/meta-for-income/summary"
         active={active}

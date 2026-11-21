@@ -1,3 +1,4 @@
+import useScreenRefresh from "@/hooks/useScreenRefresh";
 import LoadingPulse from "@/components/ui/LoadingPulse";
 import type { SavedNote } from "@/api/apis/noteService";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
@@ -45,6 +46,7 @@ export default function NotesScreen() {
     category,
   });
   const results = remote.data?.notes ?? [];
+  const refresh = useScreenRefresh([["notes", "list", { page, limit: 8, searchText: query, status, category }]], !busy);
   useEffect(() => {
     if (remote.data && page > 1 && remote.data.notes.length === 0)
       setPage(Math.max(1, Math.ceil(remote.data.totalNotes / 8)));
@@ -52,6 +54,7 @@ export default function NotesScreen() {
   return (
     <FeaturePage title="Shopping Notes" scroll={false}>
       <View className="gap-3 p-4">
+        {refresh.feedback}
         <CommonButton
           buttonText="Create note"
           onPressFunc={() => navigate("/note-edit")}
@@ -132,6 +135,8 @@ export default function NotesScreen() {
         )}
         <NoteList
           data={results}
+          refreshControl={refresh.control}
+          alwaysBounceVertical
           ListHeaderComponent={
             remote.isPending ? (
               <LoadingPulse

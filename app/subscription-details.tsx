@@ -18,7 +18,7 @@ export default function SubscriptionDetailsRoute() {
   );
   const back = () =>
     router.canGoBack() ? router.back() : router.replace("/subscription");
-  if (loading || error)
+  if ((!entry || (error as { response?: { status?: number } } | null)?.response?.status === 404) && (loading || error))
     return (
       <View className="flex-1 bg-white p-5" style={{ paddingTop: insets.top }}>
         <CommonButton buttonText="Back to Subscriptions" onPressFunc={back} />
@@ -42,6 +42,7 @@ export default function SubscriptionDetailsRoute() {
     );
   return (
     <TransactionSummaryPage
+      refreshScopes={[["subscriptions", "detail", entry.id], ["subscriptionAlarms"]]}
       title="Subscription Details"
       primaryLabel="Download"
       secondaryLabel="Done"
@@ -50,6 +51,7 @@ export default function SubscriptionDetailsRoute() {
       onHome={() => router.dismissTo("/(tabs)/home")}
       onAddExpense={() => router.push("/add-transaction")}
     >
+      {!!error && <DataRegion error={error} retry={refetch} />}
       <SubscriptionSummary
         title="Subscription Summary"
         draft={subscriptionEntryToDraft(entry)}

@@ -1,3 +1,4 @@
+import useScreenRefresh from "@/hooks/useScreenRefresh";
 import RecentNotifications from "@/components/Notification/RecentNotifications";
 // Figma 234:5693/5799: session reminder statistics, grouped rows and honest empty state.
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
@@ -53,6 +54,11 @@ export default function NotificationScreen() {
   const { bottom } = useSafeAreaInsets();
   const { showInfo, showAlert, showError } = useAlertDialog();
   const { entries, owners, changeReminder, loading } = useNotificationPreview();
+  const refresh = useScreenRefresh([
+    ...["expenses", "products", "loans", "subscriptions"].map(family => [family, "collection"]),
+    ...["expenseAlarms", "productAlarms", "loanAlarms", "subscriptionAlarms"].map(family => [family]),
+    ["inbox", "recent"], ["inbox", "count"],
+  ]);
   const [filters, setFilters] = useState(createNotificationFilters);
   const [overviewRange, setOverviewRange] = useState({
     startDate: "",
@@ -245,6 +251,8 @@ export default function NotificationScreen() {
       />
       <SectionList<NotificationEntry, NotificationSection>
         ref={listRef}
+        refreshControl={refresh.control}
+        alwaysBounceVertical
         onLayout={position.onListLayout}
         onContentSizeChange={position.onContentSizeChange}
         onScroll={position.onScroll}
@@ -267,6 +275,7 @@ export default function NotificationScreen() {
         }}
         ListHeaderComponent={
           <View className="gap-5 pb-3">
+            {refresh.feedback}
             <RecentNotifications/>
             <View className="gap-3">
               <TransactionOverviewHeader

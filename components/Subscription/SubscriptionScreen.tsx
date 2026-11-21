@@ -108,7 +108,7 @@ export default function SubscriptionScreen() {
         pageTitle="Subscription"
         logTitle="Subscription Log"
         entries={rows}
-        remote={{
+        remote={{ refreshScope: ["subscriptions", "log", params],
           loading: log.isPending,
           error: log.error,
           retry: () => {

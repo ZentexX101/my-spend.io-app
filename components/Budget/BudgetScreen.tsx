@@ -71,7 +71,7 @@ export default function BudgetScreen() {
     );
   };
   return (
-    <FeaturePage title="Budget">
+    <FeaturePage title="Budget" refreshScopes={[["budgets", month, "detail"], ["budgets", month, "summary"], ["budgets", month, "insight"]]} refreshEnabled={!operation && !busy}>
       <View className="flex-row items-center justify-between gap-2">
         {[-1, 1].map((offset, i) => (
           <CommonButton

@@ -1,3 +1,5 @@
+import type { QueryKey } from "@tanstack/react-query";
+import useScreenRefresh from "@/hooks/useScreenRefresh";
 import DataRegion from "@/components/ui/DataRegion";
 import { getErrorMessage } from "@/utils/errrorHandler";
 // Shared history shell: search, filters and row actions; feature adapters own the data.
@@ -69,7 +71,7 @@ interface TransactionHistoryProps<T extends { id: string }> {
   onEdit: (id: string) => void;
   onDetails: (id: string) => void;
   onDelete?: (id: string) => void | Promise<void>;
-  remote?: { loading:boolean; error:unknown; retry:()=>void; more?:()=>void; fetchingMore?:boolean; filterLocally?:boolean; onChange:(filters:IncomeLogFilters,search:string)=>void };
+  remote?: { refreshScope?: QueryKey; refreshScopes?: QueryKey[]; loading:boolean; error:unknown; retry:()=>void; more?:()=>void; fetchingMore?:boolean; filterLocally?:boolean; onChange:(filters:IncomeLogFilters,search:string)=>void };
   onManageAlert?: (id: string) => void;
   canManageAlert?: (entry: T) => boolean;
   onSchedule?: (id: string) => void;
@@ -117,6 +119,11 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
       (canManageAlert?.(selectedEntry) ??
         canManageTransactionAlerts(entity.toLowerCase() as TransactionType)),
     );
+  const family = { Income: "incomes", Expense: "expenses", Product: "products", Subscription: "subscriptions", Loan: "loans" }[entity];
+  const refresh = useScreenRefresh([
+    [family, "collection"], ...(remote?.refreshScope ? [remote.refreshScope] : []), ...(remote?.refreshScopes ?? []),
+    ...(entity === "Income" ? [] : [[entity.toLowerCase() + "Alarms"]]),
+  ]);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<IncomeLogFilters>(() => ({
     ...INITIAL_INCOME_LOG_FILTERS,
@@ -253,6 +260,8 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
 
       <SectionList<T, TransactionLogSection<T>>
         ref={listRef}
+        refreshControl={refresh.control}
+        alwaysBounceVertical
         sections={sections}
         onEndReached={remote?.more}
         onEndReachedThreshold={0.3}
@@ -277,6 +286,7 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
         }
         ListHeaderComponent={
           <View className="gap-5 pb-3">
+            {refresh.feedback}
             {typeof overview === "function" ? overview(openRowMenu) : overview}
 
             {remote && <DataRegion loading={remote.loading} error={remote.error} retry={remote.retry} />}

@@ -5,6 +5,7 @@ import {
   timeZoneOptions,
 } from "@/utils/profile";
 import { getErrorMessage } from "@/utils/errrorHandler";
+import useScreenRefresh from "@/hooks/useScreenRefresh";
 import DataRegion from "@/components/ui/DataRegion";
 import { usePreventRemove, useIsFocused } from "@react-navigation/native";
 // Server-backed Profile with private mutually exclusive edits and the existing picker/keyboard behavior.
@@ -204,6 +205,7 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
   }, [user, section]);
   const [picker, setPicker] = useState<Picker | null>(null);
   const [error, setError] = useState("");
+  const refresh = useScreenRefresh([["profile"]], !section && !picker && !saving && !data.pending);
   const [viewportHeight, setViewportHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
 
@@ -413,6 +415,8 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
         onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
       >
         <ProfileScrollView
+          refreshControl={refresh.control}
+          alwaysBounceVertical
           bottomOffset={24}
           onScroll={onScroll}
           scrollEventThrottle={16}
@@ -427,6 +431,7 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
             paddingBottom: 40,
           }}
         >
+          {refresh.feedback}
           <View className="rounded-lg border border-inputFieldBorder px-3 py-4">
             <View className="flex-row items-center gap-2.5">
               <UserAvatar

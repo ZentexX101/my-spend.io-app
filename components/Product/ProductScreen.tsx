@@ -130,7 +130,7 @@ export default function ProductScreen() {
         pageTitle="Product Track"
         logTitle="Warranty Product Log"
         entries={rows}
-        remote={{
+        remote={{ refreshScope: ["products", "log", params],
           loading: log.isPending,
           error: log.error,
           retry: () => {

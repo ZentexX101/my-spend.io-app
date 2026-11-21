@@ -1,3 +1,5 @@
+import useScreenRefresh from "@/hooks/useScreenRefresh";
+import type { QueryKey } from "@tanstack/react-query";
 // Reusable fixed-action summary page; optional PNG export captures content only.
 import CommonButton from "@/components/CommonButton";
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
@@ -30,6 +32,7 @@ export default function TransactionSummaryPage({
   exportName,
   secondaryLabel,
   disabled = false,
+  refreshScopes = [],
 }: {
   title: string;
   children: ReactNode;
@@ -41,6 +44,7 @@ export default function TransactionSummaryPage({
   exportName?: string;
   secondaryLabel?: string;
   disabled?: boolean;
+  refreshScopes?: QueryKey[];
 }) {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
@@ -50,6 +54,7 @@ export default function TransactionSummaryPage({
   const mounted = useRef(true);
   const active = useRef(false);
   const [busy, setBusy] = useState(false);
+  const refresh = useScreenRefresh(refreshScopes, !busy && !disabled);
   const [ready, setReady] = useState(false);
   const [contentHeight, setContentHeight] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -130,7 +135,10 @@ export default function TransactionSummaryPage({
         className="relative flex-1"
         onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
       >
+        {refresh.feedback}
         <Animated.ScrollView
+          refreshControl={refresh.control}
+          alwaysBounceVertical
           className="flex-1"
           showsVerticalScrollIndicator={false}
           removeClippedSubviews={false}

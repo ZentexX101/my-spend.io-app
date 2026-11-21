@@ -34,6 +34,6 @@ export default function IncomeScreen(){
  return <><TransactionHistoryScreen entity="Income" entries={rows} categoryOptions={sources} filterEntries={rows=>rows}
  overview={<DataRegion loading={loading} keepContentWhileLoading error={error} retry={refetch}><IncomeOverview loading={loading} data={overview} formatAmount={formatIncomeAmount} onReports={()=>router.push({pathname:"/reports",params:{tab:"income"}})} onDateRange={()=>setPicker(true)} onAdd={add}/></DataRegion>}
  renderEntry={(entry,onActions)=><IncomeLogRow entry={entry} onActions={onActions}/>} onAdd={add} onEdit={id=>router.push({pathname:"/edit-income",params:{id}})} onDetails={id=>router.push({pathname:"/income-details",params:{id}})} onDelete={deleteIncome}
- remote={{loading:log.isPending,error:log.error,retry:()=>{void log.refetch();},more:()=>{if(log.hasNextPage&&!log.isFetchingNextPage)void log.fetchNextPage();},fetchingMore:log.isFetchingNextPage,onChange:change}}/>
+ remote={{ refreshScope: ["incomes", "log", params],loading:log.isPending,error:log.error,retry:()=>{void log.refetch();},more:()=>{if(log.hasNextPage&&!log.isFetchingNextPage)void log.fetchNextPage();},fetchingMore:log.isFetchingNextPage,onChange:change}}/>
  {picker&&<OverviewRangePicker value={range} onClose={()=>setPicker(false)} onApply={next=>{setRange(next);setPicker(false);}}/>}</>;
 }

@@ -22,7 +22,7 @@ export default function IncomeDetailsRoute() {
   const { showInfo } = useAlertDialog();
   const goBack = () =>
     router.canGoBack() ? router.back() : router.replace("/income");
-  if(query.isPending||query.error)return <DataRegion loading={query.isPending} error={query.error} retry={()=>{void query.refetch();}}/>;
+  if((!entry||(query.error as {response?:{status?:number}}|null)?.response?.status===404)&&(query.isPending||query.error))return <DataRegion loading={query.isPending} error={query.error} retry={()=>{void query.refetch();}}/>;
   if (!entry) return <IncomeMissingState onBack={goBack} />;
   return (
     <SafeAreaView className="flex-1 bg-white" edges={["top", "left", "right"]}>

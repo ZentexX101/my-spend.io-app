@@ -159,7 +159,7 @@ function NoteDetails({
       }
     });
   return (
-    <FeaturePage title={shopping ? "Shopping mode" : "Note details"}>
+    <FeaturePage title={shopping ? "Shopping mode" : "Note details"} refreshScopes={[["notes", "detail", note.id]]} refreshEnabled={!shopping && !busy && !uncertain}>
       {fetchError ? (
         <CommonButton
           variant="secondary"

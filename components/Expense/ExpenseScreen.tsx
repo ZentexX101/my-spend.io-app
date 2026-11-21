@@ -179,7 +179,7 @@ export default function ExpenseScreen() {
             onActions={(anchor) => onActions(entry, anchor)}
           />
         )}
-        remote={{
+        remote={{ refreshScope: ["expenses", "log", params], refreshScopes: [["homeStats", range.startDate, range.endDate]],
           loading: log.isPending,
           error: log.error,
           retry: () => {

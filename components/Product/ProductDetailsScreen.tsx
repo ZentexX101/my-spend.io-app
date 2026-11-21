@@ -1,3 +1,4 @@
+import useScreenRefresh from "@/hooks/useScreenRefresh";
 // Read-only warranty details; exports originals or a PNG of the summary/previews.
 import CommonButton from "@/components/CommonButton";
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
@@ -48,6 +49,7 @@ export default function ProductDetailsScreen({
   const [busy, setBusy] = useState<ProductDocumentKind | "summary" | null>(
     null,
   );
+  const refresh = useScreenRefresh([["products", "detail", entry.id], ["productAlarms"]], !busy, true);
   const [laidOut, setLaidOut] = useState(false);
   const [settled, setSettled] = useState<
     Partial<Record<ProductDocumentKind, string>>
@@ -188,7 +190,10 @@ export default function ProductDetailsScreen({
     <View className="flex-1 bg-white">
       <IncomePageHeader title="Warranty Details" onBack={onBack} />
       <View className="relative flex-1">
+        {refresh.feedback}
         <Animated.ScrollView
+          refreshControl={refresh.control}
+          alwaysBounceVertical
           key={layoutKey}
           className="flex-1"
           style={bodyStyle}
