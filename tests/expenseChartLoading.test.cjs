@@ -1,3 +1,4 @@
+/* global __dirname */
 // Exercise actual component readiness with mocked hooks/layout events, not native paint.
 const assert = require("node:assert/strict");
 const test = require("node:test");
@@ -50,7 +51,11 @@ function mount(file, component, observed = {}) {
       if (name === "react/jsx-runtime") return { jsx, jsxs: jsx };
       if (name === "react-native") return { View: "View", Text: "Text", ScrollView: "ScrollView", useWindowDimensions: () => ({ fontScale: 1 }) };
       if (name === "react-native-reanimated") return { ...animation, default: animation };
+      if (name.endsWith("/useChartScrollCue")) return { default: (viewport, content) => ({ metrics: { value: { viewport, content, offset: content - viewport } }, overflows: content > viewport + 1, observeScroll: () => {} }) };
       if (name.endsWith("/income")) return { formatIncomeAmount: String };
+      if (name.endsWith("/useReportMoney")) return { useReportMoney: () => String };
+      if (name.endsWith("/reports")) return { REPORT_COLORS: { incomeLine: "green", transparent: "transparent", white: "white", text: "gray" } };
+      if (name.endsWith("/useScreenRefresh")) return { default: () => ({ control: null, feedback: null }) };
       if (name === "expo-router") return { useFocusEffect: () => {} };
       if (name.endsWith("/useExpensePreview")) return { useExpensePreview: () => ({ entries: [] }) };
       if (name.endsWith("/useIncomePreview")) return { useIncomePreview: () => ({ entries: [] }) };
@@ -107,31 +112,34 @@ test("Expense See-all modals mount only when opened; inline content and chart sk
 
 test("Expense shell enables navigation and non-chart content before any canvas callback", () => {
   const render = mount("ExpenseReportPage.tsx", "ExpenseReportPage");
-  let notified = false;
-  const tree = render({ active: true, onReady: () => { notified = true; } });
-  assert.equal(notified, true);
+  const tree = render({ active: true });
   assert.equal(find(tree, (node) => String(node.type).endsWith("/ReportSkeleton")), undefined);
   const scroll = find(tree, (node) => node.type === "ScrollView");
   assert.notEqual(scroll.props.scrollEnabled, false);
   assert.notEqual(scroll.props.style?.opacity, 0);
-  const ranking = find(tree, (node) => String(node.type).endsWith("/ExpenseReportRankings"));
+  // Region children are callbacks now: the shell does not wait for them to mount.
+  const rankingRegion = find(tree, node => node.props?.path === "/meta-for-expense/top-categories");
+  const ranking = rankingRegion.props.children([]);
   assert.equal(ranking.props.active, true);
-  const category = find(tree, (node) => String(node.type).endsWith("/ExpenseCategoryReport"));
+  const categoryRegion = find(tree, node => node.props?.path === "/meta-for-expense/category-chart");
+  const category = categoryRegion.props.children([]);
   assert.equal(category.props.preparing, undefined);
   assert.equal(category.props.onReady, undefined);
+  assert.equal(find(tree, node => node.props?.path === "/meta-for-expense/summary").props.active, true);
 });
 
-test("matching category ranges share calculation while changing the ranking range keeps controls independent", () => {
-  const groupCalls = [];
-  const render = mount("ExpenseReportPage.tsx", "ExpenseReportPage", { groupCalls });
+test("server-backed Expense regions keep category, ranking and trend filters independent", () => {
+  const render = mount("ExpenseReportPage.tsx", "ExpenseReportPage");
   let tree = render({active:true});
-  assert.deepEqual(groupCalls.map(args=>args[3]),["category","event"]);
-  const ranking = find(tree,node=>String(node.type).endsWith("/ExpenseReportRankings") && node.props.kind === "category");
-  ranking.props.onRangeChange("15");
-  groupCalls.length = 0;
+  const region = (path) => find(tree,node=>node.props?.path === `/meta-for-expense/${path}`);
+  assert.equal(region("category-chart").props.params.days,"lifetime");
+  region("top-categories").props.filter.onChange("15");
   tree = render({active:true});
-  assert.deepEqual(groupCalls.map(args=>[args[1],args[3]]),[["7","category"],["15","category"],["7","event"]]);
-  assert.equal(find(tree,node=>String(node.type).endsWith("/ExpenseCategoryReport")).props.range,"7");
+  assert.equal(region("top-categories").props.params.days,"15");
+  assert.equal(region("category-chart").props.params.days,"lifetime");
+  assert.equal(region("top-events").props.params.days,"7");
+  assert.equal(region("expense-trend").props.params.range,"7");
+  assert.equal(region("category-chart").props.children([]).props.range,"lifetime");
 });
 
 test("donut reveals without a comparison callback and stays revealed on tab departure", () => {
@@ -181,4 +189,30 @@ test("inactive comparison remains covered after layout until selected", () => {
   find(tree, (node) => Boolean(node.props?.onLayout)).props.onLayout();
   assert.ok(skeleton(render(props)));
   assert.equal(skeleton(render({ ...props, active: true })), undefined);
+});
+
+test("Income and Expense cue follows readiness, data, fit-to-width and existing scroll ownership", () => {
+  for (const [file, component] of [["IncomeReportChart.tsx", "ChartCanvas"], ["ExpenseComparisonChart.tsx", "ComparisonCanvas"]]) {
+    const income = component === "ChartCanvas";
+    const point = { dateLabel: "Nov 21, 2026", value: 1, breakdown: [] };
+    const props = { points: Array.from({length:15}, () => income ? point : {label:point.dateLabel,current:point}), hasData:true, active:true, width:300, fontScale:1, monthly:false, fitToWidth:false, entryReady:true, preparing:false };
+    const render = mount(file, component);
+    const cue = tree => find(tree, node => String(node.type).endsWith("/ReportChartScrollCue"));
+    let tree = render(props);
+    if (!income) {
+      assert.equal(cue(tree).props.ready, false);
+      find(tree,node=>Boolean(node.props?.onLayout)).props.onLayout();
+      tree = render(props);
+    }
+    assert.equal(cue(tree).props.ready, true);
+    assert.equal(cue(tree).props.scrollable, true);
+    const chart = find(tree,node=>node.type === "LineChart");
+    assert.equal(chart.props.scrollToEnd,true);
+    assert.equal(chart.props.scrollAnimation,false);
+    assert.equal(chart.props.nestedScrollEnabled,true);
+    assert.equal(cue(render({...props,fitToWidth:true})).props.scrollable,false);
+    assert.equal(cue(render({...props,hasData:false})).props.ready,false);
+    assert.equal(cue(render({...props,active:false})).props.ready,false);
+    assert.equal(cue(render({...props,entryReady:false,preparing:true})).props.ready,false);
+  }
 });

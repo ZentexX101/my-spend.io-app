@@ -1,3 +1,5 @@
+import ReportChartScrollCue from "@/components/Reports/ReportChartScrollCue";
+import useChartScrollCue from "@/hooks/useChartScrollCue";
 // One server Expense series retains the accepted date-tap, scroll and reveal UX.
 import ReportChartTooltip from "@/components/Reports/ReportChartTooltip";
 import ExpenseChartSkeleton from "@/components/Reports/ExpenseChartSkeleton";
@@ -151,6 +153,9 @@ function ComparisonCanvas({
   const canScroll =
     !fitToWidth &&
     edgeSpacing * 2 + Math.max(0, points.length - 1) * spacing > chartWidth + 1;
+  const contentWidth =
+    edgeSpacing * 2 + Math.max(0, points.length - 1) * spacing;
+  const cue = useChartScrollCue(chartWidth, contentWidth);
   const visibleIndex = active ? selectedIndex : null;
   const largest = Math.max(0, ...points.map((point) => point.current.value));
   const maxValue = largest > 0 ? Math.ceil((largest * 1.1) / 5) * 5 : 100;
@@ -256,6 +261,7 @@ function ComparisonCanvas({
     ? 10 + PLOT_HEIGHT - (selected.current.value / maxValue) * PLOT_HEIGHT
     : 0;
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    cue.observeScroll(event);
     const next = event.nativeEvent.contentOffset.x;
     const moved = Math.abs(next - scrollOffset.current) > 0.5;
     scrollOffset.current = next;
@@ -377,19 +383,13 @@ function ComparisonCanvas({
         </View>
         {!ready && <ExpenseChartSkeleton active={active} kind="line" />}
       </View>
-      <Text className="mt-1 text-center font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
-        {canScroll
-          ? monthly
-            ? atLatest
-              ? "Swipe left for earlier months · Tap a month for details"
-              : "Swipe sideways · Tap a month for details"
-            : atLatest
-              ? "Swipe left for earlier dates · Tap a date for details"
-              : "Swipe sideways · Tap a date for details"
-          : monthly
-            ? "Tap a month for details"
-            : "Tap a date for details"}
-      </Text>
+      <ReportChartScrollCue
+        metrics={cue.metrics}
+        scrollable={canScroll && cue.overflows}
+        ready={ready && !preparing && active && hasData}
+        monthly={monthly}
+        atLatest={atLatest}
+      />
     </View>
   );
 }

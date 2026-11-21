@@ -1,3 +1,5 @@
+import ReportChartScrollCue from "@/components/Reports/ReportChartScrollCue";
+import useChartScrollCue from "@/hooks/useChartScrollCue";
 import LoadingPulse from "@/components/ui/LoadingPulse";
 // Selects Income chart details through date buttons instead of long-press gestures.
 import ScalePressable from "@/components/ui/ScalePressable";
@@ -252,6 +254,7 @@ function ChartCanvas({
     edgeSpacing * 2 + Math.max(0, points.length - 1) * spacing;
 
   const canScrollChart = !fitToWidth && contentWidth > chartWidth + 1;
+  const cue = useChartScrollCue(chartWidth, contentWidth);
 
   const largest = Math.max(0, ...points.map((point) => point.value));
   const maxValue = largest > 0 ? Math.ceil((largest * 1.1) / 5) * 5 : 100;
@@ -348,6 +351,7 @@ function ChartCanvas({
   const handleChartScroll = (
     event: NativeSyntheticEvent<NativeScrollEvent>,
   ) => {
+    cue.observeScroll(event);
     const nextOffset = event.nativeEvent.contentOffset.x;
     const moved = Math.abs(nextOffset - scrollOffset.current) > 0.5;
 
@@ -514,19 +518,13 @@ function ChartCanvas({
         )}
       </View>
 
-      <Text className="mt-1 text-center font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
-        {canScrollChart
-          ? monthly
-            ? atLatest
-              ? "Swipe left for earlier months · Tap a month for details"
-              : "Swipe sideways · Tap a month for details"
-            : atLatest
-              ? "Swipe left for earlier dates · Tap a date for details"
-              : "Swipe sideways · Tap a date for details"
-          : monthly
-            ? "Tap a month for details"
-            : "Tap a date to see income details."}
-      </Text>
+      <ReportChartScrollCue
+        metrics={cue.metrics}
+        scrollable={canScrollChart && cue.overflows}
+        ready={entryReady && active && hasData}
+        monthly={monthly}
+        atLatest={atLatest}
+      />
     </View>
   );
 }
