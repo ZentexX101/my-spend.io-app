@@ -1,16 +1,9 @@
 // Lightweight entry placeholder; currently used only by Expense.
 import IncomePageHeader from "@/components/Income/IncomePageHeader";
-import { useEffect } from "react";
+import useLoadingPulse from "@/hooks/useLoadingPulse";
+import { useIsFocused } from "@react-navigation/native";
 import { View } from "react-native";
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface TransactionOverviewSkeletonProps {
@@ -27,30 +20,8 @@ export default function TransactionOverviewSkeleton({
   onBack,
 }: TransactionOverviewSkeletonProps) {
   const { bottom } = useSafeAreaInsets();
-  const reduceMotion = useReducedMotion();
-  const opacity = useSharedValue(0.55);
-
-  useEffect(() => {
-    if (reduceMotion) {
-      opacity.value = 1;
-      return;
-    }
-
-    opacity.value = withRepeat(
-      withTiming(1, {
-        duration: 800,
-        easing: Easing.inOut(Easing.quad),
-      }),
-      -1,
-      true,
-    );
-
-    return () => cancelAnimation(opacity);
-  }, [opacity, reduceMotion]);
-
-  const pulseStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-  }));
+  const isFocused = useIsFocused();
+  const pulseStyle = useLoadingPulse(isFocused);
 
   return (
     <View className="flex-1 bg-white">
