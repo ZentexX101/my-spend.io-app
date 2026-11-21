@@ -13,13 +13,26 @@ import type { NotificationSource } from "@/types/Notification";
 import type { ReminderSetup, ReminderChange } from "@/utils/reminder";
 
 export function useNotificationPreview() {
-  const { entries: expenses, changeReminder: changeExpense } =
-    useExpensePreview();
-  const { entries: products, changeReminder: changeProduct } =
-    useProductPreview();
-  const { entries: loans, changeReminder: changeLoan } = useLoanPreview();
-  const { entries: subscriptions, changeReminder: changeSubscription } =
-    useSubscriptionPreview();
+  const {
+    entries: expenses,
+    changeReminder: changeExpense,
+    loading: expensesLoading,
+  } = useExpensePreview();
+  const {
+    entries: products,
+    changeReminder: changeProduct,
+    loading: productsLoading,
+  } = useProductPreview();
+  const {
+    entries: loans,
+    changeReminder: changeLoan,
+    loading: loansLoading,
+  } = useLoanPreview();
+  const {
+    entries: subscriptions,
+    changeReminder: changeSubscription,
+    loading: subscriptionsLoading,
+  } = useSubscriptionPreview();
   const entries = useMemo(
     () =>
       collectNotificationEntries({
@@ -84,5 +97,15 @@ export function useNotificationPreview() {
     }[source];
     return update(id, change);
   };
-  return { entries, stats, owners, changeReminder };
+  return {
+    entries,
+    stats,
+    owners,
+    changeReminder,
+    loading:
+      expensesLoading ||
+      productsLoading ||
+      loansLoading ||
+      subscriptionsLoading,
+  };
 }

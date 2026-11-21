@@ -52,7 +52,7 @@ export default function NotificationScreen() {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
   const { showInfo, showAlert, showError } = useAlertDialog();
-  const { entries, owners, changeReminder } = useNotificationPreview();
+  const { entries, owners, changeReminder, loading } = useNotificationPreview();
   const [filters, setFilters] = useState(createNotificationFilters);
   const [overviewRange, setOverviewRange] = useState({
     startDate: "",
@@ -294,6 +294,7 @@ export default function NotificationScreen() {
               )}
               <View className="gap-1 rounded-xl bg-inputField p-2">
                 <TransactionMetricCards
+                  loading={loading}
                   valueSize="xs"
                   metrics={[
                     {
@@ -311,6 +312,7 @@ export default function NotificationScreen() {
                   ]}
                 />
                 <TransactionMetricCards
+                  loading={loading}
                   valueSize="xs"
                   metrics={[
                     {

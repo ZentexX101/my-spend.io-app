@@ -5,6 +5,7 @@ import { IncomeSourceIcon } from "@/components/Transactions/IncomeSourcePicker";
 import type { IncomeOverviewData } from "@/types/Income";
 import { Text, View } from "react-native";
 import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
+import LoadingPulse from "@/components/ui/LoadingPulse";
 
 interface IncomeOverviewProps {
   data: IncomeOverviewData;
@@ -12,6 +13,7 @@ interface IncomeOverviewProps {
   onReports: () => void;
   onDateRange: () => void;
   onAdd: () => void;
+  loading?: boolean;
 }
 
 export default function IncomeOverview({
@@ -20,6 +22,7 @@ export default function IncomeOverview({
   onReports,
   onDateRange,
   onAdd,
+  loading = false,
 }: IncomeOverviewProps) {
   const metrics = [
     {
@@ -48,6 +51,7 @@ export default function IncomeOverview({
 
       <View className="gap-2 rounded-xl bg-inputField p-2">
         <TransactionMetricCards
+          loading={loading}
           metrics={metrics.map((metric) => ({
             label: metric.label,
             value: metric.value === null ? "N/A" : formatAmount(metric.value),
@@ -61,7 +65,12 @@ export default function IncomeOverview({
             Top Income Source
           </Text>
 
-          {data.topSources.length === 0 ? (
+          {loading ? (
+            <LoadingPulse
+              accessibilityLabel="Loading top Income sources"
+              className="h-16 rounded-lg bg-inputField"
+            />
+          ) : data.topSources.length === 0 ? (
             <TransactionEmptyState message="You do not have any Income yet" />
           ) : (
             data.topSources.slice(0, 2).map((item, index) => (

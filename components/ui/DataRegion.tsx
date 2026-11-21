@@ -7,12 +7,16 @@ export default function DataRegion({
   error,
   retry,
   children,
+  keepContentWhileLoading = false,
 }: {
   loading?: boolean;
   error?: unknown;
   retry: () => void;
   children?: React.ReactNode;
+  // Numeric overview children own their dots and ranking placeholders.
+  keepContentWhileLoading?: boolean;
 }) {
+  if (loading && keepContentWhileLoading) return <>{children}</>;
   if (loading)
     return (
       <LoadingPulse

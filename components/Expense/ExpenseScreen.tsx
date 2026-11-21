@@ -133,12 +133,14 @@ export default function ExpenseScreen() {
           <>
             <DataRegion
               loading={stats.isPending}
+              keepContentWhileLoading
               error={stats.error}
               retry={() => {
                 void stats.refetch();
               }}
             >
               <ExpenseOverview
+                loading={stats.isPending}
                 onBalanceInfo={() =>
                   showInfo(
                     "Income minus expenses in the selected overview period. Log filters do not change this balance.",

@@ -91,7 +91,7 @@ export default function RemoteReport<T>({
       )}
       {query.data !== undefined && renderContent ? (
         children(query.data)
-      ) : summary ? (
+      ) : summary && !query.isError ? (
         <ReportSummarySkeleton path={path} active={active} />
       ) : !query.isError ? (
         <LoadingPulse active={active}

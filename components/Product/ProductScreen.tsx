@@ -170,9 +170,10 @@ export default function ProductScreen() {
                 onAdd={onAdd}
               />
 
-              <DataRegion loading={loading} error={error} retry={refetch}>
+              <DataRegion loading={loading} keepContentWhileLoading error={error} retry={refetch}>
                 <View className="rounded-xl bg-inputField p-2">
                   <TransactionMetricCards
+                    loading={loading}
                     valueSize="xs"
                     badgeRadius="default"
                     metrics={[

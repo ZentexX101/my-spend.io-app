@@ -1,4 +1,4 @@
-import LoadingPulse from "@/components/ui/LoadingPulse";
+import LoadingDots from "@/components/ui/LoadingDots";
 import { View, Text } from "react-native";
 const LABELS: Record<string, string[]> = {
   "/meta-for-income/summary": [
@@ -47,7 +47,7 @@ export default function ReportSummarySkeleton({
       className="gap-2 rounded-lg bg-inputField p-2"
       accessibilityLabel="Loading report values"
     >
-      <LoadingPulse active={active} className="gap-2">
+      <View className="gap-2">
         {Array.from({ length: Math.ceil(labels.length / 2) }, (_, index) => (
           <View className="flex-row gap-1" key={index}>
             {labels.slice(index * 2, index * 2 + 2).map((label, column) => (
@@ -62,12 +62,12 @@ export default function ReportSummarySkeleton({
                     {label}
                   </Text>
                 </View>
-                <View className="h-6 w-2/3 rounded bg-inputField" />
+                <LoadingDots label={`Loading ${label}`} active={active} />
               </View>
             ))}
           </View>
         ))}
-      </LoadingPulse>
+      </View>
     </View>
   );
 }

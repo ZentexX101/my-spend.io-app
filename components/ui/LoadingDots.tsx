@@ -36,13 +36,15 @@ export default function LoadingDots({
   label,
   color = "#003023",
   height = 24,
+  active = true,
 }: {
   label: string;
   color?: string;
   height?: number;
+  active?: boolean;
 }) {
   const focused = useIsFocused();
-  const phase = useLoadingProgress(focused, 1000, false);
+  const phase = useLoadingProgress(active && focused, 1000, false);
   return (
     <View
       accessible

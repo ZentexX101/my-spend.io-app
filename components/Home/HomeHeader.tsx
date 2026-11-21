@@ -79,9 +79,19 @@ export default function HomeHeader({
         <View className="mt-1 flex-row items-center">
           <Feather name="calendar" size={16} color="white" />
 
-          <Text className="ml-1 font-PlusJakartaSans-Regular text-[10px] text-white">
-            {dateRange}
-          </Text>
+          {balanceLoading ? (
+            <View className="ml-1">
+              <LoadingDots
+                label="Loading date range"
+                color="white"
+                height={16}
+              />
+            </View>
+          ) : (
+            <Text className="ml-1 font-PlusJakartaSans-Regular text-[10px] text-white">
+              {dateRange}
+            </Text>
+          )}
         </View>
       </View>
     </View>

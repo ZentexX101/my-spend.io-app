@@ -7,6 +7,8 @@ import type { ExpenseOverviewData } from "@/types/Expense";
 import { formatIncomeAmount as money } from "@/utils/income";
 import { Text, View } from "react-native";
 import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
+import LoadingDots from "@/components/ui/LoadingDots";
+import LoadingPulse from "@/components/ui/LoadingPulse";
 
 export default function ExpenseOverview({
   data,
@@ -14,12 +16,14 @@ export default function ExpenseOverview({
   onDateRange,
   onAdd,
   onBalanceInfo,
+  loading = false,
 }: {
   data: ExpenseOverviewData;
   onReports: () => void;
   onDateRange: () => void;
   onAdd: () => void;
   onBalanceInfo: () => void;
+  loading?: boolean;
 }) {
   const positive = data.balance >= 0;
   return (
@@ -39,8 +43,11 @@ export default function ExpenseOverview({
             className={`min-w-0 flex-1 font-PlusJakartaSans-medium-500 text-xs ${positive ? "text-primaryGreen" : "text-validationError"}`}
           >
             {positive ? "Remaining Balance" : "Over Expense"}{" "}
-            {money(Math.abs(data.balance))}
+            {!loading && money(Math.abs(data.balance))}
           </Text>
+          {loading && (
+            <LoadingDots label="Loading remaining balance" height={16} />
+          )}
           <IncomeIconButton
             appearance="plain"
             icon="information-circle-outline"
@@ -50,6 +57,7 @@ export default function ExpenseOverview({
           />
         </View>
         <TransactionMetricCards
+          loading={loading}
           metrics={[
             {
               label: "Income",
@@ -69,7 +77,12 @@ export default function ExpenseOverview({
           <Text className="font-PlusJakartaSans-SemiBold text-[13px] text-primaryBlack">
             Top Expense Category
           </Text>
-          {!data.topCategories.length ? (
+          {loading ? (
+            <LoadingPulse
+              accessibilityLabel="Loading top Expense categories"
+              className="h-16 rounded-lg bg-inputField"
+            />
+          ) : !data.topCategories.length ? (
             <TransactionEmptyState message="You do not have any Expense yet" />
           ) : (
             data.topCategories.slice(0, 2).map((item, index) => (
