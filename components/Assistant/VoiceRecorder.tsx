@@ -12,6 +12,12 @@ import ScalePressable from "@/components/ui/ScalePressable";
 import { transcribeAiAudio } from "@/api/apis/assistantService";
 import { getErrorMessage } from "@/utils/errrorHandler";
 
+// Temporary development diagnostics: never include audio, transcript or account data.
+const voiceLog = (event: string, details = {}) => {
+  if (typeof __DEV__ !== "undefined" && __DEV__)
+    console.log(`[VoiceDebug] ${event}`, details);
+};
+
 export default function VoiceRecorder({
   guard,
   onCancel,
@@ -42,11 +48,14 @@ export default function VoiceRecorder({
   };
   useEffect(() => {
     alive.current = true;
+    voiceLog("recorder effect started", { appState: AppState.currentState });
     const stop = async () => {
+      voiceLog("cleanup stop requested", { started: started.current });
       try {
         if (started.current) {
           started.current = false;
           await recorder.stop();
+          voiceLog("cleanup stop completed");
         }
       } catch {
         /* Interruption may already have stopped it. */
@@ -60,7 +69,14 @@ export default function VoiceRecorder({
     };
     void (async () => {
       try {
+        voiceLog("permission requested");
         const permission = await AudioModule.requestRecordingPermissionsAsync();
+        voiceLog("permission result", {
+          granted: permission.granted,
+          canAskAgain: permission.canAskAgain,
+          alive: alive.current,
+          appState: AppState.currentState,
+        });
         if (!alive.current) return;
         if (!permission.granted) {
           setBlocked(!permission.canAskAgain);
@@ -69,23 +85,32 @@ export default function VoiceRecorder({
           );
         }
         sessionGuard.current();
+        voiceLog("audio mode requested");
         await setAudioModeAsync({
           allowsRecording: true,
           playsInSilentMode: true,
         });
+        voiceLog("audio mode ready", { alive: alive.current });
         if (!alive.current) {
           await stop();
           return;
         }
+        voiceLog("prepare requested");
         await recorder.prepareToRecordAsync();
+        voiceLog("prepare completed", { alive: alive.current });
         started.current = true;
         if (!alive.current) {
           await stop();
           return;
         }
         recorder.record();
+        voiceLog("record called", { appState: AppState.currentState });
         setPhase("Recording");
       } catch (failure) {
+        voiceLog("startup failed", {
+          message: getErrorMessage(failure),
+          alive: alive.current,
+        });
         if (alive.current) {
           setError(getErrorMessage(failure));
           setPhase("");
@@ -93,8 +118,10 @@ export default function VoiceRecorder({
       }
     })();
     const sub = AppState.addEventListener("change", (state) => {
+      voiceLog("recorder app state", { state, started: started.current });
       // A first-use permission dialog can make iOS inactive before recording begins.
       if (state === "background" || (state !== "active" && started.current)) {
+        voiceLog("recorder cancelling for app state", { state });
         alive.current = false;
         controller.current?.abort();
         void stop();
@@ -102,6 +129,7 @@ export default function VoiceRecorder({
       }
     });
     return () => {
+      voiceLog("recorder effect cleanup", { started: started.current });
       alive.current = false;
       controller.current?.abort();
       sub.remove();
@@ -117,6 +145,10 @@ export default function VoiceRecorder({
       status.durationMillis > 0 &&
       !status.isRecording
     ) {
+      voiceLog("native recording interrupted", {
+        durationMillis: status.durationMillis,
+        isRecording: status.isRecording,
+      });
       started.current = false;
       setPhase("");
       setError(
@@ -129,12 +161,17 @@ export default function VoiceRecorder({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status.isRecording, status.durationMillis]);
   const send = async () => {
+    voiceLog("use recording pressed", {
+      sending: sending.current,
+      started: started.current,
+    });
     if (sending.current || !started.current) return;
     sending.current = true;
     setPhase("Transcribing...");
     try {
       sessionGuard.current();
       await recorder.stop();
+      voiceLog("recording stopped for transcription");
       started.current = false;
       if (!alive.current) return;
       if (!recorder.uri) throw Error("No recording was saved. Record again.");
@@ -178,7 +215,13 @@ export default function VoiceRecorder({
         <View className="h-3 w-3/4 rounded bg-inputField" />
       )}
       <View className="flex-row justify-between">
-        <ScalePressable onPress={onCancel} className="min-h-11 justify-center">
+        <ScalePressable
+          onPress={() => {
+            voiceLog("cancel button pressed");
+            onCancel();
+          }}
+          className="min-h-11 justify-center"
+        >
           <Text className="text-xs text-primaryGray">Cancel</Text>
         </ScalePressable>
         {blocked && (

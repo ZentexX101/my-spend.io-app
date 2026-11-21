@@ -38,6 +38,11 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const LIST_POSITION = { disabled: true };
+// Temporary development diagnostics; omit chat IDs, drafts and user data.
+const voiceLog = (event: string, details = {}) => {
+  if (typeof __DEV__ !== "undefined" && __DEV__)
+    console.log(`[VoiceDebug] ${event}`, details);
+};
 const AnimatedMessages = Animated.createAnimatedComponent(FlashList<AiMessage>);
 
 export default function AssistantScreen() {
@@ -71,8 +76,12 @@ export default function AssistantScreen() {
   useEffect(() => {
     mounted.current = true;
     const listener = AppState.addEventListener("change", (status) => {
+      voiceLog("screen app state", { status });
       // iOS permission prompts briefly become inactive; the recorder handles actual interruptions.
-      if (status === "background") setVoice(false);
+      if (status === "background") {
+        voiceLog("screen closing voice for background");
+        setVoice(false);
+      }
     });
     return () => {
       mounted.current = false;
@@ -80,6 +89,7 @@ export default function AssistantScreen() {
     };
   }, []);
   useEffect(() => {
+    voiceLog("screen resetting voice for chat/focus effect", { focused });
     setVoice(false);
   }, [chatId, focused]);
   const setDraft = ai.setDraft;
@@ -392,11 +402,16 @@ export default function AssistantScreen() {
           onRemoveImage={() => ai.setAttachment(undefined)}
           voice={voice && focused}
           onVoice={() => {
+            voiceLog("mic pressed", { focused });
             Keyboard.dismiss();
             setVoice(true);
           }}
-          onCancelVoice={() => setVoice(false)}
+          onCancelVoice={() => {
+            voiceLog("screen received recorder cancel");
+            setVoice(false);
+          }}
           onTranscribed={(text) => {
+            voiceLog("screen received transcript; closing voice");
             setDraft(text);
             setVoice(false);
           }}
