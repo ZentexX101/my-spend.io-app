@@ -1,4 +1,7 @@
 import { useHomeStats } from "@/hooks/useHomeStats";
+import usePullToRefresh from "@/hooks/usePullToRefresh";
+import { useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { monthKey } from "@/utils/budget";
 import { formatIncomeAmount } from "@/utils/income";
 import HomePlanningSummary from "@/components/Home/HomePlanningSummary";
 // Composes Home sections and opens implemented feature routes.
@@ -22,7 +25,7 @@ import {
   loadProductReportModule,
   loadSubscriptionReportModule,
 } from "@/utils/reportModules";
-import { ScrollView, View } from "react-native";
+import { RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const TAB_BAR_OVERLAY_HEIGHT = 72;
@@ -34,6 +37,31 @@ const HomeDashboard = () => {
   const { bottom } = useSafeAreaInsets();
   const router = useRouter();
   const isOpeningFeatureRef = useRef(false);
+  const queryClient = useQueryClient();
+  const refreshHome = useCallback(async () => {
+    const account = user?.userId;
+    if (!account) return;
+
+    // Refresh only reads displayed on Home; leave logs, reports and alarms alone.
+    const keys: QueryKey[] = [
+      ["homeStats", account, "", ""],
+      ["latestAlarm", account],
+      ["subscriptions", account, "collection"],
+      ["expenses", account, "collection"],
+      ["promos", "mobile"],
+      ["budgets", account, monthKey(), "summary"],
+      ["notes", account, "list", { page: 1, limit: 4 }],
+    ];
+    await Promise.all(
+      keys.map((queryKey) =>
+        queryClient.refetchQueries(
+          { queryKey, exact: true, type: "active" },
+          { cancelRefetch: false },
+        ),
+      ),
+    );
+  }, [queryClient, user?.userId]);
+  const { refreshing, onRefresh } = usePullToRefresh(refreshHome);
 
   useFocusEffect(
     useCallback(() => {
@@ -113,6 +141,15 @@ const HomeDashboard = () => {
   return (
     <View className="flex-1 bg-white">
       <ScrollView
+        alwaysBounceVertical
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={["#00A46B"]}
+            tintColor="#00A46B"
+          />
+        }
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           paddingBottom: bottom + TAB_BAR_OVERLAY_HEIGHT + 16,

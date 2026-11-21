@@ -7,7 +7,6 @@ import type { IncomeLogFilters } from "@/types/Income";
 import InlineRetry from "@/components/ui/InlineRetry";
 import LoadingPulse from "@/components/ui/LoadingPulse";
 import OverviewRangePicker from "@/components/ui/OverviewRangePicker";
-import { getAlertRowTimestamp } from "@/utils/alert";
 import { useCatalogOptions } from "@/providers/CatalogProvider";
 // Composes shared overview/log UI with server Subscription data and saved alarms.
 import SubscriptionCategoryIcon from "@/components/Transactions/SubscriptionCategoryIcon";
@@ -20,8 +19,11 @@ import TransactionEmptyState from "@/components/Transactions/TransactionEmptySta
 import UpcomingAlertSection from "@/components/Transactions/UpcomingAlertSection";
 import { useSubscriptionPreview } from "@/hooks/useSubscriptionPreview";
 import { SUBSCRIPTION_CATEGORY_OPTIONS as DEFAULT_SUBSCRIPTION_CATEGORY_OPTIONS } from "@/utils/constants/subscription";
-import { buildSubscriptionOverview } from "@/utils/subscription";
-import { formatDateOnly, toDateOnly } from "@/utils/date";
+import {
+  buildSubscriptionOverview,
+  getUpcomingSubscriptions,
+} from "@/utils/subscription";
+import { formatDateOnly, toDateOnly, parseDateOnly } from "@/utils/date";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
@@ -37,11 +39,7 @@ export default function SubscriptionScreen() {
     dataLoading,
     dataError,
     hasData,
-    remindersLoading,
-    remindersError,
-    hasReminderData,
     refetchData,
-    refetchReminders,
   } = useSubscriptionPreview();
   const [params, setParams] = useState<SubscriptionParams>({});
   const log = useSubscriptionLog(params);
@@ -79,22 +77,24 @@ export default function SubscriptionScreen() {
   );
   const renewals = useMemo(
     () =>
-      entries.flatMap((entry) =>
-        (entry.alert.custom?.rows || []).flatMap((row) => {
-          const scheduledAt = getAlertRowTimestamp(row);
-          return scheduledAt === null || (!row.email && !row.call && !row.sms)
-            ? []
-            : [
-                {
-                  id: entry.id + ":" + row.id,
-                  title: entry.serviceName,
-                  subtitle: "Subscription reminder",
-                  scheduledAt,
-                },
-              ];
-        }),
-      ),
-    [entries],
+      getUpcomingSubscriptions(
+        entries.filter(
+          (entry) =>
+            (!range.startDate || entry.startDate >= range.startDate) &&
+            (!range.endDate || entry.startDate <= range.endDate),
+        ),
+        today,
+      ).map((entry) => {
+        const date = parseDateOnly(entry.nextBillingDate)!;
+        // Billing dates are date-only, not configured alarm times. Keep today's renewal visible all day.
+        date.setHours(23, 59, 59, 999);
+        return {
+          id: entry.id,
+          title: entry.serviceName,
+          scheduledAt: date.getTime(),
+        };
+      }),
+    [entries, range.startDate, range.endDate, today],
   );
   const add = () =>
     router.push({
@@ -189,32 +189,23 @@ export default function SubscriptionScreen() {
                 )}
               </>
             </View>
-            {(!dataError || hasData) && (
-              <View>
-                {!!remindersError && (
-                  <InlineRetry
-                    message="Could not refresh subscription reminders."
-                    onRetry={refetchReminders}
-                  />
-                )}
-                {remindersLoading ? (
-                  <LoadingPulse
-                    accessibilityLabel="Loading subscription reminders"
-                    className="h-20 rounded-lg bg-inputField"
-                  />
-                ) : (
-                  (!remindersError || hasReminderData) && (
-                    <UpcomingAlertSection
-                      title="Next Renewal Alert"
-                      alertType="subscription"
-                      categoryLabel="Subscription"
-                      alerts={renewals}
-                      emptyMessage="You don't have any saved subscription reminders yet."
-                    />
-                  )
-                )}
-              </View>
-            )}
+            {(!dataError || hasData) &&
+              (dataLoading ? (
+                <LoadingPulse
+                  accessibilityLabel="Loading upcoming renewals"
+                  className="h-20 rounded-lg bg-inputField"
+                />
+              ) : (
+                <UpcomingAlertSection
+                  key={range.startDate + ":" + range.endDate}
+                  title="Next Renewal Alert"
+                  alertType="subscription"
+                  categoryLabel="Subscription"
+                  alerts={renewals}
+                  expandable
+                  emptyMessage="You don't have any upcoming renewals."
+                />
+              ))}
           </>
         }
         renderEntry={(entry, onActions) => (

@@ -1,5 +1,6 @@
-import DataRegion from "@/components/ui/DataRegion";
 // Shows the latest saved expenses on Home, or the existing empty state.
+import InlineRetry from "@/components/ui/InlineRetry";
+import DataRegion from "@/components/ui/DataRegion";
 import { HomeRecentExpensesEmpty } from "@/components/Home/HomeRecentExpensesEmpty";
 import ExpenseCategoryIcon from "@/components/Transactions/ExpenseCategoryIcon";
 import ScalePressable from "@/components/ui/ScalePressable";
@@ -9,6 +10,7 @@ import { formatIncomeAmount } from "@/utils/income";
 import { useRouter } from "expo-router";
 import { useMemo } from "react";
 import { Text, View } from "react-native";
+import HomeRefreshDots from "./HomeRefreshDots";
 
 const RECENT_EXPENSE_LIMIT = 5;
 
@@ -24,7 +26,7 @@ export default function HomeRecentExpenses() {
     [entries],
   );
 
-  if (loading || error)
+  if (!recentExpenses.length && (loading || error))
     return <DataRegion loading={loading} error={error} retry={refetch} />;
   if (!recentExpenses.length) {
     return (
@@ -42,9 +44,15 @@ export default function HomeRecentExpenses() {
   return (
     <View className="gap-2">
       <View className="flex-row items-center justify-between">
-        <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
-          Recent Expenses
-        </Text>
+        <View className="min-w-0 flex-1 flex-row items-center gap-2">
+          <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
+            Recent Expenses
+          </Text>
+          <HomeRefreshDots
+            source="expenses"
+            label="Refreshing recent expenses"
+          />
+        </View>
 
         <ScalePressable
           accessibilityRole="button"
@@ -58,6 +66,12 @@ export default function HomeRecentExpenses() {
           </Text>
         </ScalePressable>
       </View>
+      {!!error && (
+        <InlineRetry
+          message="Could not refresh recent expenses."
+          onRetry={refetch}
+        />
+      )}
 
       {recentExpenses.map((entry) => (
         <ScalePressable

@@ -1,3 +1,4 @@
+import LoadingDots from "@/components/ui/LoadingDots";
 import LoadingPulse from "@/components/ui/LoadingPulse";
 // Home reads the nearest future configured reminder; default Email has no invented date.
 import UpcomingAlertSection from "@/components/Transactions/UpcomingAlertSection";
@@ -18,9 +19,14 @@ export const HomeUpcomingAlert = () => {
   return (
     <View className="gap-2">
       <View className="flex-row items-center justify-between">
-        <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
-          Upcoming Alert
-        </Text>
+        <View className="min-w-0 flex-1 flex-row items-center gap-2">
+          <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
+            Upcoming Alert
+          </Text>
+          {query.isFetching && query.data !== undefined && (
+            <LoadingDots label="Refreshing upcoming alert" height={20} />
+          )}
+        </View>
         <ScalePressable
           accessibilityRole="button"
           accessibilityLabel="See all reminders"

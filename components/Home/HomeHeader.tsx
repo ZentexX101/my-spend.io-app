@@ -1,3 +1,4 @@
+import HomeRefreshDots from "./HomeRefreshDots";
 // Displays the Home balance header and opens Settings from the avatar.
 // Reuses UserAvatar so photo loading and initial fallback stay consistent.
 import HomeHeaderPattern from "@/assets/icons/home/home-header-pattern.svg";
@@ -62,9 +63,17 @@ export default function HomeHeader({
       </View>
 
       <View className="z-10 mt-7">
-        <Text className="font-PlusJakartaSans-Regular text-xs text-white">
-          Balance
-        </Text>
+        <View className="flex-row items-center gap-2">
+          <Text className="font-PlusJakartaSans-Regular text-xs text-white">
+            Balance
+          </Text>
+          <HomeRefreshDots
+            source="homeStats"
+            label="Refreshing Home totals"
+            color="white"
+            height={16}
+          />
+        </View>
 
         {balanceLoading ? (
           <View className="mt-1">

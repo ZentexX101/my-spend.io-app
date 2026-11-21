@@ -1,3 +1,4 @@
+import LoadingDots from "@/components/ui/LoadingDots";
 import LoadingPulse from "@/components/ui/LoadingPulse";
 // Mobile server promotion images have no campaign links; autoplay runs only while focused/foreground.
 import { getPromos } from "@/api/apis/homeContentService";
@@ -88,6 +89,14 @@ export const HomePromoBanner = () => {
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       className="overflow-hidden rounded-lg"
     >
+      {query.isFetching && query.data !== undefined && (
+        <View
+          pointerEvents="none"
+          className="absolute right-2 top-2 z-10 rounded bg-white/90 px-1"
+        >
+          <LoadingDots label="Refreshing promotions" height={16} />
+        </View>
+      )}
       {query.isError && (
         <ScalePressable
           accessibilityRole="button"
@@ -101,6 +110,7 @@ export const HomePromoBanner = () => {
       )}
       <ScrollView
         ref={ref}
+        style={{ borderRadius: 8, overflow: "hidden" }}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
@@ -125,7 +135,12 @@ export const HomePromoBanner = () => {
         {slides.map((slide, i) => (
           <View
             key={slide.id}
-            style={{ width: Math.max(1, width), height: bannerHeight }}
+            style={{
+              width: Math.max(1, width),
+              height: bannerHeight,
+              borderRadius: 8,
+              overflow: "hidden",
+            }}
           >
             {failed[slide.url] ? (
               <ScalePressable
@@ -143,7 +158,7 @@ export const HomePromoBanner = () => {
               <Image
                 source={{ uri: slide.url }}
                 accessibilityLabel={"Promotion " + (i + 1)}
-                style={{ width: "100%", height: "100%" }}
+                style={{ width: "100%", height: "100%", borderRadius: 8 }}
                 contentFit="contain"
                 onLoad={({ source }) => {
                   if (
@@ -167,14 +182,6 @@ export const HomePromoBanner = () => {
           </View>
         ))}
       </ScrollView>
-      {slides.length > 1 && (
-        <Text
-          accessibilityLiveRegion="polite"
-          className="text-center text-[10px] text-primaryGray"
-        >
-          {index + 1} / {slides.length}
-        </Text>
-      )}
     </Animated.View>
   );
 };

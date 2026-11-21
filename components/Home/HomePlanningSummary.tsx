@@ -1,3 +1,4 @@
+import LoadingDots from "@/components/ui/LoadingDots";
 import { useFeatureNavigation } from "@/hooks/useFeatureNavigation";
 // Small Budget and latest4 Notes queries reuse account cache; no hidden feature screens are mounted.
 import { Text, View } from "react-native";
@@ -20,9 +21,14 @@ export default function HomePlanningSummary() {
   return (
     <View className="gap-4">
       <View className="gap-3 rounded-xl border border-inputFieldBorder p-4">
-        <Text className="font-PlusJakartaSans-SemiBold text-base">
-          Monthly Budget
-        </Text>
+        <View className="flex-row items-center gap-2">
+          <Text className="font-PlusJakartaSans-SemiBold text-base">
+            Monthly Budget
+          </Text>
+          {query.isFetching && query.data !== undefined && (
+            <LoadingDots label="Refreshing monthly budget" height={20} />
+          )}
+        </View>
         {query.data === undefined && !query.isError ? (
           <View
             accessibilityLabel="Loading monthly Budget"
@@ -52,9 +58,14 @@ export default function HomePlanningSummary() {
         />
       </View>
       <View className="gap-3 rounded-xl border border-inputFieldBorder p-4">
-        <Text className="font-PlusJakartaSans-SemiBold text-base">
-          Recent Notes
-        </Text>
+        <View className="flex-row items-center gap-2">
+          <Text className="font-PlusJakartaSans-SemiBold text-base">
+            Recent Notes
+          </Text>
+          {recent.isFetching && recent.data !== undefined && (
+            <LoadingDots label="Refreshing recent notes" height={20} />
+          )}
+        </View>
         {recent.data === undefined && !recent.isError && (
           <View
             accessibilityLabel="Loading Recent Notes"

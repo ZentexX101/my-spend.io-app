@@ -1,10 +1,12 @@
 // Shows the Home empty state when the user has not added any expenses yet.
+
 import AddExpensePlusIcon from "@/assets/icons/home/home-add-expense-plus.svg";
 import EmptyExpenseCardLargeIcon from "@/assets/icons/home/home-empty-expense-card-large.svg";
 import EmptyExpenseCardMediumIcon from "@/assets/icons/home/home-empty-expense-card-medium.svg";
 import EmptyExpenseCardSmallIcon from "@/assets/icons/home/home-empty-expense-card-small.svg";
 import RecentExpensesPattern from "@/assets/icons/home/home-recent-expenses-pattern.svg";
 import { Pressable, Text, View } from "react-native";
+import HomeRefreshDots from "./HomeRefreshDots";
 
 interface HomeRecentExpensesEmptyProps {
   onAddExpense: () => void;
@@ -15,9 +17,12 @@ export const HomeRecentExpensesEmpty = ({
 }: HomeRecentExpensesEmptyProps) => {
   return (
     <View className="gap-2">
-      <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
-        Recent Expenses
-      </Text>
+      <View className="flex-row items-center gap-2">
+        <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
+          Recent Expenses
+        </Text>
+        <HomeRefreshDots source="expenses" label="Refreshing recent expenses" />
+      </View>
 
       <View className="h-[237px] overflow-hidden rounded-lg bg-[#FAF9F9]">
         <View

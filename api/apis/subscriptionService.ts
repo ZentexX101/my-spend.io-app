@@ -1,4 +1,5 @@
-// Tracked Subscription JSON API; server owns End Date fallback, never creates a client-side Expense.
+// Tracked Subscription JSON API; server owns End Date fallback,
+// never creates a client-side Expense.
 import api from "@/utils/api";
 import { unpack } from "./catalogService";
 import { parseDateOnly } from "@/utils/date";
@@ -7,6 +8,7 @@ import type {
   SubscriptionEntry,
   SubscriptionSubmission,
 } from "@/types/Subscription";
+
 export interface SubscriptionRecord {
   subscriptionId: string;
   platformName: string;
@@ -21,6 +23,7 @@ export interface SubscriptionRecord {
   isAutoRenewal?: boolean;
   createdAt?: string;
 }
+
 export interface SubscriptionParams {
   page?: number;
   limit?: number;
@@ -30,14 +33,17 @@ export interface SubscriptionParams {
   startDate?: string;
   endDate?: string;
 }
+
 export interface SubscriptionCollection {
   subscription: SubscriptionRecord[];
   subscriptionWithoutLimit: SubscriptionRecord[];
   totalSubscriptions: number;
 }
+
 function validateRecord(row: SubscriptionRecord) {
   const validDate = (value: unknown) =>
     typeof value === "string" && !!parseDateOnly(value.slice(0, 10));
+
   const checks: [string, boolean][] = [
     ["subscriptionId", !!row?.subscriptionId],
     ["platformName", !!row?.platformName],
@@ -51,28 +57,43 @@ function validateRecord(row: SubscriptionRecord) {
     ],
     ["endDate", !row?.endDate || validDate(row.endDate)],
   ];
-  const invalid = checks.filter(([, valid]) => !valid).map(([field]) => field);
-  if (invalid.length)
-    throw Error("Invalid Subscription response: " + invalid.join(", ") + ".");
-  // Optional read fields may be absent in older records; never fabricate a renewal date.
+
+  const invalid = checks
+    .filter(([, valid]) => !valid)
+    .map(([field]) => field);
+
+  if (invalid.length) {
+    throw Error(
+      "Invalid Subscription response: " + invalid.join(", ") + ".",
+    );
+  }
+
+  // Optional read fields may be absent in older records.
+  // Never fabricate a renewal date.
   return {
     ...row,
     category: row.category || "",
     nextPaymentDate: row.nextPaymentDate || "",
   };
 }
+
 export function subscriptionRecord(
   row: SubscriptionRecord,
   categories: SubscriptionCategoryOption[],
 ): SubscriptionEntry {
   const record = validateRecord(row);
+
   return {
     id: row.subscriptionId,
     serviceName: row.platformName,
     amount: row.subscriptionFee,
     category: categories.find(
-      (c) => c.name.toLowerCase() === record.category.toLowerCase(),
-    ) || { id: record.category, name: record.category },
+      (category) =>
+        category.name.toLowerCase() === record.category.toLowerCase(),
+    ) || {
+      id: record.category,
+      name: record.category,
+    },
     billingFrequency: row.paymentCycle,
     paymentMethod: row.paymentMethod || "",
     cardLastDigits: row.lastThreeDigitsOfCard || "",
@@ -84,88 +105,74 @@ export function subscriptionRecord(
     alert: { kind: null },
   };
 }
+
 export async function getSubscriptions(
   account: string,
   params: SubscriptionParams = {},
   signal?: AbortSignal,
 ) {
-  let stage = "request";
-  let shape: Record<string, unknown> = {};
-  try {
-    const response = await api.get(
-      "/subscription/single-user-subscriptions/" + encodeURIComponent(account),
-      { params: { page: 1, limit: 20, ...params }, signal },
-    );
-    stage = "envelope";
-    const data = unpack<SubscriptionCollection>(response.data);
-    shape = {
-      listIsArray: Array.isArray(data?.subscription),
-      fullListIsArray: Array.isArray(data?.subscriptionWithoutLimit),
-      totalType: typeof data?.totalSubscriptions,
-    };
-    stage = "list shape";
-    if (
-      !Array.isArray(data?.subscription) ||
-      !Array.isArray(data.subscriptionWithoutLimit) ||
-      !Number.isFinite(data.totalSubscriptions)
-    )
-      throw Error("Invalid Subscription list.");
-    stage = "record validation";
-    data.subscription = data.subscription.map(validateRecord);
-    if (typeof __DEV__ !== "undefined" && __DEV__) {
-      console.info(
-        "[Subscription diagnostic]",
-        JSON.stringify({
-          stage: "read success",
-          status: response.status,
-          page: params.page || 1,
-          rows: data.subscription.length,
-          total: data.totalSubscriptions,
-        }),
-      );
-    }
-    return data;
-  } catch (error) {
-    // Only boundary/status metadata: never serialize the response, request config, account or token.
-    if (typeof __DEV__ !== "undefined" && __DEV__) {
-      const failure = error as {
-        code?: string;
-        response?: { status?: number };
-        message?: string;
-      };
-      if (failure?.code !== "ERR_CANCELED")
-        console.warn(
-          "[Subscription diagnostic]",
-          JSON.stringify({
-            stage,
-            status: failure?.response?.status,
-            code: failure?.code,
-            ...shape,
-            validation: failure?.message?.startsWith("Invalid Subscription")
-              ? failure.message
-              : undefined,
-          }),
-        );
-    }
-    throw error;
+  const response = await api.get(
+    "/subscription/single-user-subscriptions/" +
+      encodeURIComponent(account),
+    {
+      params: { page: 1, limit: 20, ...params },
+      signal,
+    },
+  );
+
+  const data = unpack<SubscriptionCollection>(response.data);
+
+  if (
+    !Array.isArray(data?.subscription) ||
+    !Array.isArray(data.subscriptionWithoutLimit) ||
+    !Number.isFinite(data.totalSubscriptions)
+  ) {
+    throw Error("Invalid Subscription list.");
   }
+
+  data.subscription = data.subscription.map(validateRecord);
+  return data;
 }
-// subscriptionWithoutLimit is also paginated: Overview/Home need the complete counted collection, independent of Log filters.
+
+// Both server lists are paginated.
+// Home/Overview need the complete collection, independent of Log filters.
 export async function getSubscriptionCollection(
   account: string,
   signal?: AbortSignal,
 ) {
   const rows = new Map<string, SubscriptionRecord>();
+  let fetchedCount = 0;
+
   for (let page = 1; ; page++) {
-    const data = await getSubscriptions(account, { page, limit: 100 }, signal);
-    const before = rows.size;
-    data.subscription.forEach((row) => rows.set(row.subscriptionId, row));
-    if (rows.size >= data.totalSubscriptions) return [...rows.values()];
-    if (!data.subscription.length || rows.size === before)
+    const data = await getSubscriptions(
+      account,
+      { page, limit: 100 },
+      signal,
+    );
+
+    fetchedCount += data.subscription.length;
+
+    data.subscription.forEach((row) => {
+      rows.set(row.subscriptionId, row);
+    });
+
+    // Server total counts raw documents.
+    // Map.size counts unique IDs, so it must not control pagination.
+    if (fetchedCount >= data.totalSubscriptions) {
+      return [...rows.values()];
+    }
+
+    // An empty page before the reported total means the collection changed.
+    if (!data.subscription.length) {
       throw Error("Subscription collection changed. Please refresh.");
+    }
   }
 }
-export async function getSubscription(id: string, signal?: AbortSignal) {
+
+export async function getSubscription(
+  id: string,
+  signal?: AbortSignal,
+) {
   return validateRecord(
     unpack<SubscriptionRecord>(
       (
@@ -177,41 +184,53 @@ export async function getSubscription(id: string, signal?: AbortSignal) {
     ),
   );
 }
+
 export function subscriptionPayload(input: SubscriptionSubmission) {
-  const d = input.draft;
+  const draft = input.draft;
+
   if (
-    !parseDateOnly(d.startDate) ||
-    !parseDateOnly(d.nextBillingDate) ||
-    (d.endDate && !parseDateOnly(d.endDate)) ||
-    !Number.isFinite(Number(d.amount))
-  )
+    !parseDateOnly(draft.startDate) ||
+    !parseDateOnly(draft.nextBillingDate) ||
+    (draft.endDate && !parseDateOnly(draft.endDate)) ||
+    !Number.isFinite(Number(draft.amount))
+  ) {
     throw Error("Invalid Subscription date or amount.");
-  // Explicit UTC midnight matches the established financial date-only adapter. Empty End Date invokes backend fallback on POST/PUT.
+  }
+
+  // Keep the established date-only transport convention.
+  // Empty End Date invokes the backend fallback on POST/PUT.
   return {
-    platformName: d.serviceName.trim(),
-    subscriptionFee: Number(d.amount),
-    paymentCycle: d.billingFrequency,
-    category: d.category,
-    paymentMethod: d.paymentMethod,
+    platformName: draft.serviceName.trim(),
+    subscriptionFee: Number(draft.amount),
+    paymentCycle: draft.billingFrequency,
+    category: draft.category,
+    paymentMethod: draft.paymentMethod,
     lastThreeDigitsOfCard:
-      d.paymentMethod === "Credit Card" ? d.cardLastDigits.trim() : "",
-    startDate: d.startDate + "T00:00:00.000Z",
-    nextPaymentDate: d.nextBillingDate + "T00:00:00.000Z",
-    endDate: d.endDate ? d.endDate + "T00:00:00.000Z" : "",
-    isAutoRenewal: d.isAutoRenewal,
+      draft.paymentMethod === "Credit Card"
+        ? draft.cardLastDigits.trim()
+        : "",
+    startDate: draft.startDate + "T00:00:00.000Z",
+    nextPaymentDate: draft.nextBillingDate + "T00:00:00.000Z",
+    endDate: draft.endDate
+      ? draft.endDate + "T00:00:00.000Z"
+      : "",
+    isAutoRenewal: draft.isAutoRenewal,
   };
 }
+
 export async function saveSubscription(
   input: SubscriptionSubmission,
   id?: string,
 ) {
   const payload = subscriptionPayload(input);
+
   return validateRecord(
     unpack<SubscriptionRecord>(
       (
         await (id
           ? api.put(
-              "/subscription/update-subscription/" + encodeURIComponent(id),
+              "/subscription/update-subscription/" +
+                encodeURIComponent(id),
               payload,
             )
           : api.post("/subscription", payload))
@@ -219,12 +238,14 @@ export async function saveSubscription(
     ),
   );
 }
+
 export async function removeSubscription(id: string) {
   return validateRecord(
     unpack<SubscriptionRecord>(
       (
         await api.delete(
-          "/subscription/delete-subscription/" + encodeURIComponent(id),
+          "/subscription/delete-subscription/" +
+            encodeURIComponent(id),
         )
       ).data,
     ),
