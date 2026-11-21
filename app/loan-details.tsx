@@ -43,6 +43,7 @@ export default function LoanDetailsRoute() {
     );
   return (
     <TransactionSummaryPage
+      notifications
       refreshScopes={[["loans", "detail", entry.id], ["loanAlarms"]]}
       title="Loan Details"
       primaryLabel="Download"

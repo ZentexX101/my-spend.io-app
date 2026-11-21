@@ -28,6 +28,7 @@ export default function FeaturePage({
   scroll = true,
   refreshScopes = [],
   refreshEnabled = true,
+  notifications = false,
 }: {
   title: string;
   children: ReactNode;
@@ -35,6 +36,7 @@ export default function FeaturePage({
   scroll?: boolean;
   refreshScopes?: QueryKey[];
   refreshEnabled?: boolean;
+  notifications?: boolean;
 }) {
   const refresh = useScreenRefresh(refreshScopes, refreshEnabled);
   const router = useRouter();
@@ -65,7 +67,7 @@ export default function FeaturePage({
         paddingRight: insets.right,
       }}
     >
-      <IncomePageHeader
+      <IncomePageHeader notifications={notifications}
         title={title}
         titleSize="base"
         onBack={() =>

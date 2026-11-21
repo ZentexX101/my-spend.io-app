@@ -72,7 +72,7 @@ export default function NotesScreen() {
       setPage(Math.max(1, Math.ceil(remote.data.totalNotes / 8)));
   }, [remote.data, page]);
   return (
-    <FeaturePage title="Shopping Notes" scroll={false}>
+    <FeaturePage notifications title="Shopping Notes" scroll={false}>
       <View className="gap-3 p-4">
         {refresh.feedback}
         <CommonButton

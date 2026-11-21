@@ -1,4 +1,5 @@
 import HomeRefreshDots from "./HomeRefreshDots";
+import NotificationBell from "@/components/Notification/NotificationBell";
 // Displays the Home balance header and opens Settings from the avatar.
 // Reuses UserAvatar so photo loading and initial fallback stay consistent.
 import HomeHeaderPattern from "@/assets/icons/home/home-header-pattern.svg";
@@ -52,14 +53,17 @@ export default function HomeHeader({
       <View className="z-10 flex-row items-center justify-between">
         <Logo variant="home" logoWidth={110} logoHeight={26} />
 
-        <ScalePressable
-          accessibilityRole="button"
-          accessibilityLabel="Open account settings"
-          onPress={openSettings}
-          className="h-11 w-11 items-center justify-center rounded-full web:cursor-pointer"
-        >
-          <UserAvatar user={user} size={32} />
-        </ScalePressable>
+        <View className="flex-row items-center gap-1">
+          <NotificationBell light />
+          <ScalePressable
+            accessibilityRole="button"
+            accessibilityLabel="Open account settings"
+            onPress={openSettings}
+            className="h-11 w-11 items-center justify-center rounded-full web:cursor-pointer"
+          >
+            <UserAvatar user={user} size={32} />
+          </ScalePressable>
+        </View>
       </View>
 
       <View className="z-10 mt-7">

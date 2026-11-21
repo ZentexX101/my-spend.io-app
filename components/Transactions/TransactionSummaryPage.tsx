@@ -33,6 +33,7 @@ export default function TransactionSummaryPage({
   secondaryLabel,
   disabled = false,
   refreshScopes = [],
+  notifications = false,
 }: {
   title: string;
   children: ReactNode;
@@ -45,6 +46,7 @@ export default function TransactionSummaryPage({
   secondaryLabel?: string;
   disabled?: boolean;
   refreshScopes?: QueryKey[];
+  notifications?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
@@ -130,7 +132,7 @@ export default function TransactionSummaryPage({
       }}
     >
       {focused && <StatusBar style="dark" />}
-      <IncomePageHeader title={title} onBack={onBack} />
+      <IncomePageHeader notifications={notifications} title={title} onBack={onBack} />
       <View
         className="relative flex-1"
         onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}

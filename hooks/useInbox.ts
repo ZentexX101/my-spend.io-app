@@ -13,7 +13,13 @@ import {
   readInboxMessage,
   type InboxMessage,
 } from "@/api/apis/notificationService";
-export function useInbox() {
+// Headers observe the root-owned count cache; only their open panel enables the feed.
+// Defaults retain the existing full-page RecentNotifications refresh behavior.
+export function useInbox({
+  enabled: visible = true,
+  poll = true,
+  countEnabled = visible,
+}: { enabled?: boolean; poll?: boolean; countEnabled?: boolean } = {}) {
   const { user, isLoading } = useAuth();
   const account = user?.userId;
   const owner = useRef(account);
@@ -25,15 +31,15 @@ export function useInbox() {
   const { showError } = useAlertDialog();
   const list = useQuery({
     queryKey: ["inbox", account, "recent"],
-    enabled: enabled && focused,
+    enabled: enabled && focused && visible,
     staleTime: 30000,
-    refetchInterval: enabled && focused ? 60000 : false,
+    refetchInterval: enabled && focused && visible && poll ? 60000 : false,
     refetchIntervalInBackground: false,
     queryFn: ({ signal }) => getInbox(account!, signal),
   });
   const count = useQuery({
     queryKey: ["inbox", account, "count"],
-    enabled: enabled && focused,
+    enabled: enabled && focused && countEnabled,
     staleTime: 30000,
     queryFn: ({ signal }) => getInboxCount(signal),
   });
@@ -67,6 +73,7 @@ export function useInbox() {
     }
   };
   return {
+    available: enabled && focused,
     messages: list.data?.notifications || [],
     unread: count.data?.unreadCount ?? list.data?.unreadCount,
     loading: list.isPending,

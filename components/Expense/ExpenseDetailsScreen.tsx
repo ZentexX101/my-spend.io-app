@@ -26,7 +26,7 @@ export default function ExpenseDetailsScreen({
   const refresh = useScreenRefresh([["expenses", "detail", entry.id]], true, true);
   return (
     <View className="flex-1 bg-white">
-      <IncomePageHeader title="Expense Details" onBack={onBack} />
+      <IncomePageHeader notifications title="Expense Details" onBack={onBack} />
       <ScrollView
         refreshControl={refresh.control}
         alwaysBounceVertical

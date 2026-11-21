@@ -29,7 +29,7 @@ export default function NoteDetailsScreen() {
     { user } = useAuth();
   if (!id)
     return (
-      <FeaturePage title="Note unavailable">
+      <FeaturePage notifications title="Note unavailable">
         <Text className="text-sm text-primaryGray">
           Choose a Note from the Notes list.
         </Text>
@@ -37,7 +37,7 @@ export default function NoteDetailsScreen() {
     );
   if (query.data === undefined)
     return (
-      <FeaturePage title="Note details">
+      <FeaturePage notifications title="Note details">
         {query.isError ? (
           <>
             <Text className="text-sm text-primaryGray">
@@ -166,6 +166,7 @@ function NoteDetails({
     });
   return (
     <FeaturePage
+      notifications={!shopping && !uncertain}
       title={shopping ? "Shopping mode" : "Note details"}
       refreshScopes={[["notes", "detail", note.id]]}
       refreshEnabled={!shopping && !busy && !uncertain}

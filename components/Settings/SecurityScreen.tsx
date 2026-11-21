@@ -41,6 +41,7 @@ export default function SecurityScreen() {
       {focused && <StatusBar style="dark" />}
       <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
         <IncomePageHeader
+          notifications={!deleteOpen}
           title="Security"
           titleSize="base"
           onBack={() =>

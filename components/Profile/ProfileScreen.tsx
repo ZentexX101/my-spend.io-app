@@ -394,7 +394,7 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
       {focused && <StatusBar style="dark" />}
 
       <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
-        <IncomePageHeader
+        <IncomePageHeader notifications={!section}
           title="My Profile"
           titleSize="base"
           onBack={() => {

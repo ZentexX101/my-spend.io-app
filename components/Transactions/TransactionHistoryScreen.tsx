@@ -245,16 +245,11 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
       className="flex-1 bg-white"
       onLayout={filterPosition.onRootLayout}
     >
-      <IncomePageHeader
+      <IncomePageHeader notifications
         title={pageTitle ?? `My ${entity}`}
         titleSize="base"
         onBack={() =>
           router.canGoBack() ? router.back() : router.replace("/(tabs)/home")
-        }
-        onOptions={
-          entity === "Product" || entity === "Loan"
-            ? undefined
-            : () => comingNext(`${entity} page options`)
         }
       />
 

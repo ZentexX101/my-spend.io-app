@@ -42,6 +42,7 @@ export default function SubscriptionDetailsRoute() {
     );
   return (
     <TransactionSummaryPage
+      notifications
       refreshScopes={[["subscriptions", "detail", entry.id], ["subscriptionAlarms"]]}
       title="Subscription Details"
       primaryLabel="Download"

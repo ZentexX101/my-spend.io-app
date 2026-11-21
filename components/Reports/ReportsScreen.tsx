@@ -196,7 +196,12 @@ export default function ReportsScreen() {
     >
       {isFocused && <StatusBar style="dark" />}
 
-      <IncomePageHeader title="Report" titleSize="base" onBack={goBack} />
+      <IncomePageHeader
+        notifications
+        title="Report"
+        titleSize="base"
+        onBack={goBack}
+      />
 
       <ReportExport active={isFocused} />
       <ReportTabs

@@ -232,6 +232,7 @@ export default function SettingsScreen({ onReady }: { onReady?: () => void }) {
 
       <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
         <IncomePageHeader
+          notifications
           title="Settings"
           titleSize="base"
           onBack={() =>

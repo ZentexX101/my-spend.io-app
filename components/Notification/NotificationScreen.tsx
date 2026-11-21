@@ -242,7 +242,7 @@ export default function NotificationScreen() {
       className="flex-1 bg-white"
       onLayout={position.onRootLayout}
     >
-      <IncomePageHeader
+      <IncomePageHeader notifications
         title="Notification"
         titleSize="base"
         onBack={() =>

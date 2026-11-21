@@ -28,7 +28,7 @@ export default function IncomeDetailsScreen({
   const refresh = useScreenRefresh([["incomes", "detail", entry.id]], true, true);
   return (
     <View className="flex-1 bg-white">
-      <IncomePageHeader
+      <IncomePageHeader notifications
         title="Income Details"
         onBack={onBack}
         onOptions={onOptions}

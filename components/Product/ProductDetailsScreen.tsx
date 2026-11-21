@@ -188,7 +188,7 @@ export default function ProductDetailsScreen({
 
   return (
     <View className="flex-1 bg-white">
-      <IncomePageHeader title="Warranty Details" onBack={onBack} />
+      <IncomePageHeader notifications title="Warranty Details" onBack={onBack} />
       <View className="relative flex-1">
         {refresh.feedback}
         <Animated.ScrollView

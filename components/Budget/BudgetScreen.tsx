@@ -81,6 +81,7 @@ export default function BudgetScreen() {
   };
   return (
     <FeaturePage
+      notifications={!operation}
       title="Budget"
       refreshScopes={[
         ["budgets", month, "detail"],

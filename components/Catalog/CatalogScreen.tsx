@@ -52,7 +52,7 @@ export default function CatalogScreen() {
     }
   };
   return (
-    <FeaturePage title="Categories" refreshScopes={[["catalog", "custom"]]} refreshEnabled={!edit && !menu && !catalogBusy}>
+    <FeaturePage notifications={!edit && !menu} title="Categories" refreshScopes={[["catalog", "custom"]]} refreshEnabled={!edit && !menu && !catalogBusy}>
 
       <ScrollView
         horizontal
