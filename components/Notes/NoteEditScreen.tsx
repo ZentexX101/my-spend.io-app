@@ -1,3 +1,4 @@
+import { PlanningHeading } from "@/components/Planning/PlanningPresentation";
 import LoadingPulse from "@/components/ui/LoadingPulse";
 import { useNoteDetail } from "@/hooks/useNotesData";
 import type { SavedNote } from "@/api/apis/noteService";
@@ -145,6 +146,11 @@ function NoteEditForm({
       }
     >
       <View pointerEvents={busy ? "none" : "auto"} className="gap-4">
+        <PlanningHeading
+          title={original ? "Update your list" : "Plan your shopping"}
+          description="Add items manually or paste a list. Save when you are ready."
+          icon="create-outline"
+        />
         {!!refreshError && (
           <CommonButton
             size="compact"
@@ -154,17 +160,19 @@ function NoteEditForm({
           />
         )}
         <FeatureField
+          appearance="planning"
           label="Title (optional; generated from item names if blank)"
           value={title}
           onChangeText={setTitle}
         />
         <FeatureChoice
+          appearance="planning"
           label="Category"
           value={category}
           options={options}
           onChange={setCategory}
         />
-        <View className="flex-row gap-2">
+        <View className="flex-row flex-wrap gap-2">
           <CommonButton
             size="compact"
             variant={mode === "manual" ? "primary" : "secondary"}
@@ -193,6 +201,7 @@ function NoteEditForm({
               Rice, 2, kg or Rice 2 kg - brown. Parsing is local.
             </Text>
             <FeatureField
+              appearance="planning"
               label="Item lines"
               multiline
               value={text}
@@ -214,23 +223,26 @@ function NoteEditForm({
             {items.map((row, index) => (
               <View
                 key={row.id}
-                className="gap-3 rounded-xl border border-inputFieldBorder p-4"
+                className="gap-3 rounded-2xl border border-inputFieldBorder bg-subtleSurface p-4"
               >
                 <Text className="font-PlusJakartaSans-SemiBold text-sm">
                   Item {index + 1}
                 </Text>
                 <FeatureField
+                  appearance="planning"
                   label="Item name"
                   value={row.name}
                   onChangeText={(name) => update(row.id, { name })}
                 />
                 <FeatureField
+                  appearance="planning"
                   label="Quantity"
                   keyboardType="decimal-pad"
                   value={row.quantity}
                   onChangeText={(quantity) => update(row.id, { quantity })}
                 />
                 <FeatureChoice
+                  appearance="planning"
                   label="Unit"
                   value={row.unit}
                   options={[...new Set([...NOTE_UNITS, row.unit])].map(
@@ -239,11 +251,13 @@ function NoteEditForm({
                   onChange={(unit) => update(row.id, { unit })}
                 />
                 <FeatureField
+                  appearance="planning"
                   label="Detail (optional)"
                   value={row.detail}
                   onChangeText={(detail) => update(row.id, { detail })}
                 />
                 <FeatureField
+                  appearance="planning"
                   label="Estimated unit price (optional)"
                   value={row.estimated}
                   keyboardType="decimal-pad"

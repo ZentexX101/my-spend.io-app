@@ -1,3 +1,9 @@
+import {
+  PlanningHeading,
+  PlanningBadge,
+  PlanningStats,
+  PlanningCheck,
+} from "@/components/Planning/PlanningPresentation";
 import LoadingPulse from "@/components/ui/LoadingPulse";
 // Shopping edits are a private draft. Only explicit Save/Complete writes, and Details saves progress before backend Expense conversion.
 import { useEffect, useRef, useState } from "react";
@@ -159,7 +165,11 @@ function NoteDetails({
       }
     });
   return (
-    <FeaturePage title={shopping ? "Shopping mode" : "Note details"} refreshScopes={[["notes", "detail", note.id]]} refreshEnabled={!shopping && !busy && !uncertain}>
+    <FeaturePage
+      title={shopping ? "Shopping mode" : "Note details"}
+      refreshScopes={[["notes", "detail", note.id]]}
+      refreshEnabled={!shopping && !busy && !uncertain}
+    >
       {fetchError ? (
         <CommonButton
           variant="secondary"
@@ -167,12 +177,14 @@ function NoteDetails({
           onPressFunc={refresh}
         />
       ) : null}
-      <Text className="font-PlusJakartaSans-SemiBold text-lg">
-        {note.title}
-      </Text>
+      <PlanningHeading
+        title={note.title}
+        description={note.category}
+        icon="bag-handle-outline"
+        accessory={<PlanningBadge status={note.status} />}
+      />
       <Text className="text-xs text-primaryGray">
-        {note.category} · {note.status} · Updated{" "}
-        {new Date(note.updatedAt).toLocaleString()}
+        Updated {new Date(note.updatedAt).toLocaleString()}
       </Text>
       {note.expenseConverted && (
         <Text className="text-sm text-primaryGreen">
@@ -185,17 +197,20 @@ function NoteDetails({
           locked.
         </Text>
       )}
-      <View className="gap-2 rounded-xl bg-inputField p-4">
+      <View className="gap-3 rounded-2xl border border-lightPrimaryGreen bg-lightPrimaryGreen p-4">
         <Text className="text-sm">
           Purchased {totals.purchased}/{totals.count} · {totals.progress}%
         </Text>
         <ProgressBar percent={totals.progress} />
-        <Text className="text-sm">
-          Estimated {money(totals.estimated)} · Actual {money(totals.actual)}
-        </Text>
+        <PlanningStats
+          metrics={[
+            { label: "Estimated", value: money(totals.estimated) },
+            { label: "Actual paid", value: money(totals.actual) },
+          ]}
+        />
       </View>
       {uncertain && (
-        <View className="gap-2 rounded-lg bg-inputField p-3">
+        <View className="gap-3 rounded-2xl border border-alertBadge bg-alertSurface p-4">
           <Text className="text-xs text-primaryGray">
             Progress may already be saved. Verify the conversion result before
             another action.
@@ -278,7 +293,7 @@ function NoteDetails({
       {items.map((row) => (
         <View
           key={row.id}
-          className="gap-2 rounded-xl border border-inputFieldBorder p-4"
+          className={`gap-3 rounded-2xl border border-inputFieldBorder p-4 ${row.purchased ? "bg-lightPrimaryGreen" : "bg-white"}`}
         >
           <Text className="font-PlusJakartaSans-SemiBold text-sm">
             {row.name}
@@ -312,13 +327,15 @@ function NoteDetails({
                     ),
                   )
                 }
-                className="min-h-12 justify-center rounded bg-inputField px-3"
+                className="min-h-12 flex-row items-center gap-3 rounded-xl bg-lightPrimaryGreen px-3"
               >
-                <Text className="text-primaryGreen">
-                  {row.purchased ? "✓ Purchased" : "○ Mark purchased"}
+                <PlanningCheck checked={row.purchased} />
+                <Text className="text-sm text-primaryGreen">
+                  {row.purchased ? "Purchased" : "Mark purchased"}
                 </Text>
               </ScalePressable>
               <FeatureField
+                appearance="planning"
                 label="Amount Paid (row total, optional)"
                 keyboardType="decimal-pad"
                 value={row.actual}
