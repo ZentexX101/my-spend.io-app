@@ -1,6 +1,15 @@
+import { Ionicons } from "@expo/vector-icons";
+import BudgetOverviewCard, { BudgetCategoryArt } from "./BudgetOverviewCard";
+import {
+  PlanningHeading,
+  PlanningBadge,
+  PlanningCheck,
+  PlanningEmpty,
+  PlanningStats,
+} from "@/components/Planning/PlanningPresentation";
 import LoadingPulse from "@/components/ui/LoadingPulse";
 // Server Budget regions retain native shell/month controls; dialogs write only the field the user intended to change.
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import FeaturePage from "@/components/ui/FeaturePage";
@@ -71,26 +80,49 @@ export default function BudgetScreen() {
     );
   };
   return (
-    <FeaturePage title="Budget" refreshScopes={[["budgets", month, "detail"], ["budgets", month, "summary"], ["budgets", month, "insight"]]} refreshEnabled={!operation && !busy}>
-      <View className="flex-row items-center justify-between gap-2">
+    <FeaturePage
+      title="Budget"
+      refreshScopes={[
+        ["budgets", month, "detail"],
+        ["budgets", month, "summary"],
+        ["budgets", month, "insight"],
+      ]}
+      refreshEnabled={!operation && !busy}
+    >
+      <View className="flex-row items-center gap-2 rounded-2xl border border-inputFieldBorder bg-white p-2">
         {[-1, 1].map((offset, i) => (
-          <CommonButton
-            key={offset}
-            size="compact"
-            variant="secondary"
-            buttonText={i ? "Next month" : "Previous month"}
-            disabledCondition1={busy}
-            onPressFunc={() => {
-              setOperation(null);
-              try {
-                setMonth(shiftMonth(month, offset));
-              } catch (e) {
-                showError(getErrorMessage(e));
-              }
-            }}
-          />
+          <Fragment key={offset}>
+            {i === 1 && (
+              <Text className="flex-1 text-center font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
+                {new Date(month + "-01T12:00:00").toLocaleDateString(
+                  undefined,
+                  { month: "long", year: "numeric" },
+                )}
+              </Text>
+            )}
+            <ScalePressable
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={i ? "Next month" : "Previous month"}
+              onPress={() => {
+                setOperation(null);
+                try {
+                  setMonth(shiftMonth(month, offset));
+                } catch (e) {
+                  showError(getErrorMessage(e));
+                }
+              }}
+              accessibilityState={{ disabled: busy }}
+              className={`h-11 w-11 items-center justify-center rounded-xl bg-inputField ${busy ? "opacity-50" : "opacity-100"}`}
+            >
+              <Ionicons
+                name={i ? "chevron-forward" : "chevron-back"}
+                size={18}
+                color="#545454"
+              />
+            </ScalePressable>
+          </Fragment>
         ))}
-        <Text className="text-sm">{month}</Text>
       </View>
       {(detail.isError || query.isError) && (
         <CommonButton
@@ -108,14 +140,11 @@ export default function BudgetScreen() {
           className="h-40 rounded-xl bg-inputField"
         />
       ) : !summary.hasBudget ? (
-        <View className="gap-4 rounded-xl border border-inputFieldBorder p-4">
-          <Text className="font-PlusJakartaSans-SemiBold text-lg">
-            Plan your month
-          </Text>
-          <Text className="text-sm text-primaryGray">
-            Set expected income and category limits. This does not add
-            transactions.
-          </Text>
+        <PlanningEmpty
+          title="Plan your month"
+          message="Set expected income and category limits. This does not add transactions."
+          icon="wallet-outline"
+        >
           <CommonButton
             buttonText="Create budget"
             disabledCondition1={busy || detail.data === undefined}
@@ -123,38 +152,12 @@ export default function BudgetScreen() {
               navigate({ pathname: "/budget-setup", params: { month } })
             }
           />
-        </View>
+        </PlanningEmpty>
       ) : (
         <>
-          <View className="gap-3 rounded-xl bg-inputField p-4">
-            {[
-              ["Expected Income", summary.expectedIncome],
-              ["Planned Budget", summary.plannedBudget],
-              ["Effective Budget", summary.effectiveBudget],
-              ["Total Spent", summary.totalSpent],
-              ["Left to Spend", summary.remaining],
-              ["Available to Budget", summary.availableToBudget],
-            ].map(([label, value]) => (
-              <View
-                key={String(label)}
-                className="flex-row justify-between gap-2"
-              >
-                <Text className="flex-1 text-xs text-primaryGray">{label}</Text>
-                <Text className="text-sm text-primaryBlack">
-                  {money(Number(value))}
-                </Text>
-              </View>
-            ))}
-          </View>
-          <ProgressBar percent={summary.percentageUsed} />
-          <Text className="text-xs text-primaryGray">
-            {summary.status} · Projected spend: {money(summary.projectedSpend)}
-            {summary.safeDailySpend !== null
-              ? " · Safe daily spend: " + money(summary.safeDailySpend)
-              : ""}
-          </Text>
+          <BudgetOverviewCard summary={summary} money={money} />
           {insight.data && (
-            <View className="gap-2 rounded-xl bg-inputField p-3">
+            <View className="gap-2 rounded-2xl border border-inputFieldBorder bg-lightPrimaryGreen p-4">
               <Text className="text-sm text-primaryBlack">
                 {insight.data.title}
               </Text>
@@ -219,16 +222,28 @@ export default function BudgetScreen() {
           {summary.categories.map((row) => (
             <View
               key={row.categoryId}
-              className="gap-3 rounded-xl border border-inputFieldBorder p-4"
+              className="gap-3 rounded-2xl border border-inputFieldBorder bg-white p-4"
             >
-              <View className="flex-row justify-between">
-                <Text className="flex-1 text-sm">{row.categoryName}</Text>
-                <Text className="text-xs text-primaryGray">{row.status}</Text>
+              <View className="flex-row flex-wrap items-center gap-3">
+                <BudgetCategoryArt name={row.categoryName} />
+                <View className="min-w-0 flex-1 gap-1">
+                  <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
+                    {row.categoryName}
+                  </Text>
+                  <Text className="text-xs text-primaryGray">
+                    Limit {money(row.effectiveBudget!)}
+                  </Text>
+                </View>
+                <PlanningBadge status={row.status!} />
               </View>
+              <PlanningStats
+                metrics={[
+                  { label: "Spent", value: money(row.spent!) },
+                  { label: "Remaining", value: money(row.remaining!) },
+                ]}
+              />
               <Text className="text-xs text-primaryGray">
-                Spent {money(row.spent!)} / {money(row.effectiveBudget!)} ·
-                Remaining {money(row.remaining!)} · Rollover{" "}
-                {money(row.rolloverAmount)}
+                Rollover {money(row.rolloverAmount)}
               </Text>
               <ProgressBar percent={row.percentageUsed!} />
               <View className="flex-row flex-wrap gap-2">
@@ -283,11 +298,12 @@ export default function BudgetScreen() {
                       month,
                     ).catch((e) => showError(getErrorMessage(e)));
                 }}
-                className="min-h-11 justify-center"
+                className="min-h-11 flex-row items-center justify-between rounded-xl bg-subtleSurface px-3"
               >
                 <Text className="text-xs text-primaryGreen">
                   Rollover {row.rolloverEnabled ? "On" : "Off"}
                 </Text>
+                <PlanningCheck checked={row.rolloverEnabled} switchStyle />
               </ScalePressable>
             </View>
           ))}
@@ -389,6 +405,7 @@ function BudgetOperation({
   };
   return (
     <FeatureModal
+      appearance="planning"
       title={
         operation.kind === "move"
           ? "Move planned allocation"
@@ -402,6 +419,13 @@ function BudgetOperation({
         if (!busy) onClose();
       }}
     >
+      {operation.kind === "move" && (
+        <PlanningHeading
+          title={"Move to " + target?.categoryName}
+          description="Transfer planned allocation between existing categories."
+          icon="swap-horizontal-outline"
+        />
+      )}
       {operation.kind === "settings" ? (
         <>
           {[80, 100].map((value) => (
@@ -417,11 +441,11 @@ function BudgetOperation({
                     : [...current, value],
                 )
               }
-              className="min-h-12 justify-center rounded bg-inputField px-3"
+              className="min-h-12 flex-row items-center gap-3 rounded-xl border border-inputFieldBorder bg-white px-3"
             >
-              <Text>
-                {thresholds.includes(value) ? "✓" : "○"} {value}% alert
-                preference
+              <PlanningCheck checked={thresholds.includes(value)} />
+              <Text className="text-sm text-primaryBlack">
+                {value}% alert preference
               </Text>
             </ScalePressable>
           ))}
@@ -433,6 +457,7 @@ function BudgetOperation({
         <>
           {operation.kind === "move" && (
             <FeatureChoice
+              appearance="planning"
               label="Move from"
               value={source}
               options={budget.categories
@@ -445,6 +470,7 @@ function BudgetOperation({
             />
           )}
           <FeatureField
+            appearance="planning"
             label="Amount"
             value={amount}
             onChangeText={setAmount}

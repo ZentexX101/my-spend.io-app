@@ -1,3 +1,4 @@
+import { PlanningHeading } from "@/components/Planning/PlanningPresentation";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Text, TextInput, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -91,7 +92,7 @@ export default function BudgetAiBuilder({
           paddingBottom: insets.bottom + 16,
         }}
       >
-        <Text className="text-xl">AI Budget Builder</Text>
+        <PlanningHeading title="AI Budget Builder" icon="sparkles-outline" />
         <Text className="text-xs text-primaryGray">
           {response?.question_number || 0} / {response?.total_questions || "-"}.
           Suggestions change your draft only.
@@ -99,7 +100,10 @@ export default function BudgetAiBuilder({
         <FlashList
           data={messages}
           renderItem={({ item }) => (
-            <Text selectable className="mb-5 text-sm leading-6">
+            <Text
+              selectable
+              className="mb-3 rounded-2xl border border-inputFieldBorder bg-subtleSurface p-4 text-sm leading-6 text-primaryBlack"
+            >
               {item}
             </Text>
           )}
@@ -121,9 +125,14 @@ export default function BudgetAiBuilder({
         {response?.flow_type === "budget_session_completed" &&
         response.budget_plan ? (
           <>
-            <Text className="text-sm">Review suggested allocations</Text>
+            <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
+              Review suggested allocations
+            </Text>
             {response.budget_plan.categories?.map((row: AiObject) => (
-              <Text key={row.categoryId} className="text-xs">
+              <Text
+                key={row.categoryId}
+                className="rounded-xl bg-lightPrimaryGreen p-3 text-sm text-primaryBlack"
+              >
                 {initial.current.categories.find(
                   (c: AiObject) => c.categoryId === row.categoryId,
                 )?.categoryName || "Unknown category"}
@@ -158,7 +167,7 @@ export default function BudgetAiBuilder({
               multiline
               maxLength={2000}
               placeholder="Your answer"
-              className="min-h-12 rounded border border-inputFieldBorder px-3 text-sm"
+              className="min-h-12 rounded-xl border border-inputFieldBorder bg-subtleSurface p-3 text-sm text-primaryBlack"
             />
             <CommonButton
               buttonText="Send answer"

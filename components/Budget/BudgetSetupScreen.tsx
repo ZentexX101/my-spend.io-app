@@ -1,3 +1,8 @@
+import {
+  PlanningSteps,
+  PlanningHeading,
+  PlanningCheck,
+} from "@/components/Planning/PlanningPresentation";
 import { useAuth } from "@/providers/AuthContexProvider";
 import BudgetAiBuilder from "./BudgetAiBuilder";
 import { getDefaultChoices, getCatalog } from "@/api/apis/catalogService";
@@ -351,10 +356,18 @@ function BudgetSetupForm({
         </View>
       }
     >
-      <Text className="font-PlusJakartaSans-SemiBold text-sm">
-        Step {step + 1} of 3 ·{" "}
-        {["Expected income", "Category allocations", "Preferences"][step]}
-      </Text>
+      <PlanningSteps
+        step={step}
+        labels={["Income", "Categories", "Preferences"]}
+      />
+      <PlanningHeading
+        title={
+          ["Plan your income", "Category allocations", "Budget preferences"][
+            step
+          ]
+        }
+        icon="wallet-outline"
+      />
       {!!error && (
         <Text
           accessibilityRole="alert"
@@ -366,6 +379,7 @@ function BudgetSetupForm({
       {step === 0 ? (
         <>
           <FeatureField
+            appearance="planning"
             label="Expected income"
             keyboardType="decimal-pad"
             value={income}
@@ -434,6 +448,7 @@ function BudgetSetupForm({
           )}
           {options.map((row) => (
             <FeatureField
+              appearance="planning"
               key={row.id}
               label={row.name}
               keyboardType="decimal-pad"
@@ -455,9 +470,12 @@ function BudgetSetupForm({
               setRolloverChanged(true);
               setRollover(!rollover);
             }}
-            className="min-h-12 justify-center rounded bg-inputField px-3"
+            className="min-h-12 flex-row items-center gap-3 rounded-xl border border-inputFieldBorder bg-white px-3"
           >
-            <Text>Rollover preference: {rollover ? "On" : "Off"}</Text>
+            <PlanningCheck checked={rollover} switchStyle />
+            <Text className="text-sm text-primaryBlack">
+              Rollover preference: {rollover ? "On" : "Off"}
+            </Text>
           </ScalePressable>
           <Text className="text-xs text-primaryGray">
             Rollover is calculated by the server. No money is transferred.
@@ -474,11 +492,11 @@ function BudgetSetupForm({
                     : [...current, value],
                 )
               }
-              className="min-h-12 justify-center rounded bg-inputField px-3"
+              className="min-h-12 flex-row items-center gap-3 rounded-xl border border-inputFieldBorder bg-white px-3"
             >
-              <Text>
-                {thresholds.includes(value) ? "☑" : "☐"} {value}% alert
-                preference
+              <PlanningCheck checked={thresholds.includes(value)} />
+              <Text className="text-sm text-primaryBlack">
+                {value}% alert preference
               </Text>
             </ScalePressable>
           ))}
