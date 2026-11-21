@@ -20,6 +20,7 @@ interface AlertOptions {
 }
 
 export interface AlertDialogContextType {
+  isVisible: boolean;
   showAlert: (options: AlertOptions) => void;
   showSuccess: (message: string, title?: string) => void;
   showError: (message: string, title?: string, onConfirm?: () => void) => void;
@@ -130,6 +131,7 @@ export const AlertDialogProvider = ({
 
   const value: AlertDialogContextType = useMemo(
     () => ({
+      isVisible: visible,
       showAlert,
       showError,
       showSuccess,
@@ -139,6 +141,7 @@ export const AlertDialogProvider = ({
       hideAlert,
     }),
     [
+      visible,
       showAlert,
       showError,
       showSuccess,
