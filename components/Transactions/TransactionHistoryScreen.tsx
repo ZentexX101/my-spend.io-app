@@ -3,6 +3,10 @@ import useScreenRefresh from "@/hooks/useScreenRefresh";
 import DataRegion from "@/components/ui/DataRegion";
 import useLogExport from "@/hooks/useLogExport";
 import LoadingDots from "@/components/ui/LoadingDots";
+import Pagination from "@/components/ui/Pagination";
+import usePaginationBack from "@/hooks/usePaginationBack";
+import { useAuth } from "@/providers/AuthContexProvider";
+import { pageCount, LOG_PAGE_SIZE } from "@/utils/pagination";
 import { getErrorMessage } from "@/utils/errrorHandler";
 // Shared history shell: search, filters and row actions; feature adapters own the data.
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
@@ -73,7 +77,21 @@ interface TransactionHistoryProps<T extends { id: string }> {
   onEdit: (id: string) => void;
   onDetails: (id: string) => void;
   onDelete?: (id: string) => void | Promise<void>;
-  remote?: { refreshScope?: QueryKey; refreshScopes?: QueryKey[]; loading:boolean; error:unknown; retry:()=>void; more?:()=>void; fetchingMore?:boolean; filterLocally?:boolean; onChange:(filters:IncomeLogFilters,search:string)=>void };
+  remote?: {
+    refreshScope?: QueryKey;
+    refreshScopes?: QueryKey[];
+    loading: boolean;
+    error: unknown;
+    retry: () => void;
+    page?: number;
+    total?: number;
+    pageSize?: number;
+    fetching?: boolean;
+    onPageChange?: (page: number) => void;
+    overlayOpen?: boolean;
+    filterLocally?: boolean;
+    onChange: (filters: IncomeLogFilters, search: string) => void;
+  };
   onManageAlert?: (id: string) => void;
   canManageAlert?: (entry: T) => boolean;
   onSchedule?: (id: string) => void;
@@ -107,7 +125,8 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
 }: TransactionHistoryProps<T>) {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
-  const { showInfo, showAlert } = useAlertDialog();
+  const { showInfo, showAlert, isVisible } = useAlertDialog();
+  const { user } = useAuth();
   const [rowMenu, setRowMenu] = useState<{
     id: string;
     anchor: LayoutRectangle;
@@ -121,9 +140,17 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
       (canManageAlert?.(selectedEntry) ??
         canManageTransactionAlerts(entity.toLowerCase() as TransactionType)),
     );
-  const family = { Income: "incomes", Expense: "expenses", Product: "products", Subscription: "subscriptions", Loan: "loans" }[entity];
+  const family = {
+    Income: "incomes",
+    Expense: "expenses",
+    Product: "products",
+    Subscription: "subscriptions",
+    Loan: "loans",
+  }[entity];
   const refresh = useScreenRefresh([
-    [family, "collection"], ...(remote?.refreshScope ? [remote.refreshScope] : []), ...(remote?.refreshScopes ?? []),
+    [family, "collection"],
+    ...(remote?.refreshScope ? [remote.refreshScope] : []),
+    ...(remote?.refreshScopes ?? []),
     ...(entity === "Income" ? [] : [[entity.toLowerCase() + "Alarms"]]),
   ]);
   const [search, setSearch] = useState("");
@@ -133,9 +160,24 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
     ...initialFilters,
   }));
 
-  const onRemoteChange=remote?.onChange;
+  const onRemoteChange = remote?.onChange;
   const csvExport = useLogExport(entity, filters, search);
-  useEffect(()=>{if(!onRemoteChange)return;const timer=setTimeout(()=>onRemoteChange(filters,search),200);return()=>clearTimeout(timer);},[filters,search,onRemoteChange]);
+  const sentFilters = useRef("");
+  useEffect(() => {
+    if (!onRemoteChange) return;
+    const signature = JSON.stringify([user?.userId, filters, search]);
+    if (sentFilters.current === signature) return;
+    const send = () => {
+      sentFilters.current = signature;
+      onRemoteChange(filters, search);
+    };
+    if (!sentFilters.current) {
+      send();
+      return;
+    }
+    const timer = setTimeout(send, 200);
+    return () => clearTimeout(timer);
+  }, [filters, search, onRemoteChange, user?.userId]);
   // Reserve the tab bar and floating logo's overhang.
   const filterBottomClearance = bottom + TAB_BAR_HEIGHT + 24;
   const filterPosition = useIncomeFilterPosition<T, TransactionLogSection<T>>(
@@ -213,7 +255,17 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
         showCancel: true,
         cancelText: "Cancel",
         confirmText: "Delete",
-        onConfirm: () => { void Promise.resolve().then(()=>onDelete(id)).catch(error=>showAlert({type:"error",title:"Unable to delete",message:getErrorMessage(error)})); },
+        onConfirm: () => {
+          void Promise.resolve()
+            .then(() => onDelete(id))
+            .catch((error) =>
+              showAlert({
+                type: "error",
+                title: "Unable to delete",
+                message: getErrorMessage(error),
+              }),
+            );
+        },
       });
     }
   };
@@ -222,16 +274,73 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
     showInfo(`${feature} will be connected in its next checkpoint.`, feature);
   };
 
+  const local = !remote || remote.filterLocally;
+  const results = useMemo(
+    () => (local ? filterEntries(entries, filters, search) : entries),
+    [local, entries, filterEntries, filters, search],
+  );
+  const scope = JSON.stringify([user?.userId, filters, search]);
+  const [localPage, setLocalPage] = useState({ scope, page: 1 });
+  const page = local
+    ? localPage.scope === scope
+      ? localPage.page
+      : 1
+    : (remote.page ?? 1);
+  const size = remote?.pageSize ?? LOG_PAGE_SIZE;
+  const totalPages = pageCount(
+    local ? results.length : (remote.total ?? 0),
+    size,
+  );
+  const changePage = (next: number) => {
+    closeRowMenu();
+    closeFilter();
+    if (local) setLocalPage({ scope, page: next });
+    else remote.onPageChange?.(next);
+  };
+  usePaginationBack(
+    page,
+    changePage,
+    () => {
+      if (rowMenu) {
+        closeRowMenu();
+        return true;
+      }
+      if (filterAnchor || filterPosition.isOpening) {
+        closeFilter();
+        return true;
+      }
+      return false;
+    },
+    isVisible || !!remote?.overlayOpen,
+  );
+  useEffect(() => {
+    if (!remote?.loading && !remote?.error && page > totalPages) {
+      if (local) setLocalPage({ scope, page: totalPages });
+      else remote?.onPageChange?.(totalPages);
+    }
+  }, [page, totalPages, local, scope, remote]);
+  const logTop = useRef(0);
+  const scrolledPage = useRef(page);
+  useEffect(() => {
+    if (page === scrolledPage.current || remote?.loading || remote?.error)
+      return;
+    scrolledPage.current = page;
+    listRef.current
+      ?.getScrollResponder()
+      ?.scrollTo({ y: logTop.current, animated: false });
+  }, [page, remote?.loading, remote?.error, listRef]);
   const sections = useMemo<TransactionLogSection<T>[]>(() => {
-    const results = remote && !remote.filterLocally ? entries : filterEntries(entries, filters, search);
+    const pageRows = local
+      ? results.slice((page - 1) * size, page * size)
+      : results;
 
-    if (groupEntries) return groupEntries(results);
+    if (groupEntries) return groupEntries(pageRows);
     // Other features retain one result section, without month headings.
     // Empty sections allow ListEmptyComponent to display correctly.
-    return results.length > 0
-      ? [{ key: "transaction-log", data: results }]
+    return pageRows.length > 0
+      ? [{ key: "transaction-log", data: pageRows }]
       : [];
-  }, [entries, search, filters, filterEntries, groupEntries, remote]);
+  }, [results, local, page, size, groupEntries]);
 
   const hasSearchOrFilters = Boolean(
     search.trim() ||
@@ -248,7 +357,8 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
       className="flex-1 bg-white"
       onLayout={filterPosition.onRootLayout}
     >
-      <IncomePageHeader notifications
+      <IncomePageHeader
+        notifications
         title={pageTitle ?? `My ${entity}`}
         titleSize="base"
         onBack={() =>
@@ -261,8 +371,6 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
         refreshControl={refresh.control}
         alwaysBounceVertical
         sections={sections}
-        onEndReached={remote?.more}
-        onEndReachedThreshold={0.3}
         keyExtractor={(item) => item.id}
         onLayout={filterPosition.onListLayout}
         onContentSizeChange={filterPosition.onContentSizeChange}
@@ -280,15 +388,33 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
           paddingBottom: bottom + TAB_BAR_HEIGHT + 32,
         }}
         ListFooterComponent={
-          <View>{remote?.fetchingMore && <DataRegion loading retry={()=>{}} />}<View style={{ height: filterPosition.extraBottomSpace }} /></View>
+          <View>
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              onPageChange={changePage}
+              busy={remote?.fetching ?? remote?.loading}
+            />
+            <View style={{ height: filterPosition.extraBottomSpace }} />
+          </View>
         }
         ListHeaderComponent={
           <View className="gap-5 pb-3">
             {refresh.feedback}
             {typeof overview === "function" ? overview(openRowMenu) : overview}
 
-            {remote && <DataRegion loading={remote.loading} error={remote.error} retry={remote.retry} />}
-            <View>
+            {remote && (
+              <DataRegion
+                loading={remote.loading}
+                error={remote.error}
+                retry={remote.retry}
+              />
+            )}
+            <View
+              onLayout={(event) => {
+                logTop.current = event.nativeEvent.layout.y;
+              }}
+            >
               <Text className="mb-2 font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
                 {logTitle ?? `${entity} Log`}
               </Text>
@@ -321,8 +447,14 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
                   onPress={openFilter}
                 />
                 {csvExport.busy ? (
-                  <View className="h-11 w-11 items-center justify-center" accessibilityState={{busy: true}}>
-                    <LoadingDots label={`Exporting ${entity.toLowerCase()} log`} height={44} />
+                  <View
+                    className="h-11 w-11 items-center justify-center"
+                    accessibilityState={{ busy: true }}
+                  >
+                    <LoadingDots
+                      label={`Exporting ${entity.toLowerCase()} log`}
+                      height={44}
+                    />
                   </View>
                 ) : (
                   <IncomeIconButton
@@ -359,8 +491,9 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
             ? ({ section }) => renderGroupHeader(section)
             : undefined
         }
-        ListEmptyComponent={remote?.loading || remote?.error ? null :
-          !hasSearchOrFilters && emptyState ? (
+        ListEmptyComponent={
+          remote?.loading || remote?.error ? null : !hasSearchOrFilters &&
+            emptyState ? (
             emptyState
           ) : (
             <Text className="py-8 text-center font-PlusJakartaSans-Regular text-sm text-primaryGray">

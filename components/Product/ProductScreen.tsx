@@ -1,3 +1,4 @@
+import useLogParams from "@/hooks/useLogParams";
 import { useProductLog } from "@/hooks/useProductData";
 import { productRecord, type ProductParams } from "@/api/apis/productService";
 import type { IncomeLogFilters } from "@/types/Income";
@@ -39,28 +40,27 @@ export default function ProductScreen() {
   const router = useRouter();
   const { entries, deleteProduct, loading, error, refetch } =
     useProductPreview();
-  const [params, setParams] = useState<ProductParams>({});
+  const [params, setParams] = useLogParams<ProductParams>({ page: 1 });
   const log = useProductLog(params);
   const [range, setRange] = useState({ startDate: "", endDate: "" });
   const [picker, setPicker] = useState(false);
   const onChange = useCallback(
     (filters: IncomeLogFilters, search: string) =>
       setParams({
+        page: 1,
         startDate: filters.startDate,
         endDate: filters.endDate,
         categories: filters.categories.join(","),
         transactionMethods: filters.method,
         searchText: search,
       }),
-    [],
+    [setParams],
   );
-  const rows = (log.data?.pages || [])
-    .flatMap((page) => page.products)
-    .map(
-      (row) =>
-        entries.find((entry) => entry.id === row.productId) ||
-        productRecord(row, PRODUCT_CATEGORY_OPTIONS),
-    );
+  const rows = (log.data?.products || []).map(
+    (row) =>
+      entries.find((entry) => entry.id === row.productId) ||
+      productRecord(row, PRODUCT_CATEGORY_OPTIONS),
+  );
   const [today, setToday] = useState(() => toDateOnly(new Date()));
 
   useFocusEffect(
@@ -130,18 +130,20 @@ export default function ProductScreen() {
         pageTitle="Product Track"
         logTitle="Warranty Product Log"
         entries={rows}
-        remote={{ refreshScope: ["products", "log", params],
+        remote={{
+          refreshScope: ["products", "log", log.request],
           loading: log.isPending,
           error: log.error,
           retry: () => {
             void log.refetch();
           },
-          more: log.hasNextPage
-            ? () => {
-                if (!log.isFetchingNextPage) void log.fetchNextPage();
-              }
-            : undefined,
-          fetchingMore: log.isFetchingNextPage,
+          page: params.page ?? 1,
+          total: log.total,
+          pageSize: 10,
+          fetching: log.isFetching,
+          onPageChange: (page) =>
+            setParams((current) => ({ ...current, page })),
+          overlayOpen: picker,
           onChange,
         }}
         categoryOptions={PRODUCT_CATEGORY_OPTIONS}
@@ -170,7 +172,12 @@ export default function ProductScreen() {
                 onAdd={onAdd}
               />
 
-              <DataRegion loading={loading} keepContentWhileLoading error={error} retry={refetch}>
+              <DataRegion
+                loading={loading}
+                keepContentWhileLoading
+                error={error}
+                retry={refetch}
+              >
                 <View className="rounded-xl bg-inputField p-2">
                   <TransactionMetricCards
                     loading={loading}

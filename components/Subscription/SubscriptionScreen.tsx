@@ -1,3 +1,4 @@
+import useLogParams from "@/hooks/useLogParams";
 import { useSubscriptionLog } from "@/hooks/useSubscriptionData";
 import {
   subscriptionRecord,
@@ -41,28 +42,27 @@ export default function SubscriptionScreen() {
     hasData,
     refetchData,
   } = useSubscriptionPreview();
-  const [params, setParams] = useState<SubscriptionParams>({});
+  const [params, setParams] = useLogParams<SubscriptionParams>({ page: 1 });
   const log = useSubscriptionLog(params);
   const [range, setRange] = useState({ startDate: "", endDate: "" });
   const [picker, setPicker] = useState(false);
   const onChange = useCallback(
     (filters: IncomeLogFilters, search: string) =>
       setParams({
+        page: 1,
         startDate: filters.startDate,
         endDate: filters.endDate,
         categories: filters.categories.join(","),
         transactionMethods: filters.method,
         searchText: search,
       }),
-    [],
+    [setParams],
   );
-  const rows = (log.data?.pages || [])
-    .flatMap((page) => page.subscription)
-    .map(
-      (row) =>
-        entries.find((e) => e.id === row.subscriptionId) ||
-        subscriptionRecord(row, SUBSCRIPTION_CATEGORY_OPTIONS),
-    );
+  const rows = (log.data?.subscription || []).map(
+    (row) =>
+      entries.find((e) => e.id === row.subscriptionId) ||
+      subscriptionRecord(row, SUBSCRIPTION_CATEGORY_OPTIONS),
+  );
   const [today, setToday] = useState(() => toDateOnly(new Date()));
   useFocusEffect(
     useCallback(() => {
@@ -108,18 +108,20 @@ export default function SubscriptionScreen() {
         pageTitle="Subscription"
         logTitle="Subscription Log"
         entries={rows}
-        remote={{ refreshScope: ["subscriptions", "log", params],
+        remote={{
+          refreshScope: ["subscriptions", "log", log.request],
           loading: log.isPending,
           error: log.error,
           retry: () => {
             void log.refetch();
           },
-          more: log.hasNextPage
-            ? () => {
-                if (!log.isFetchingNextPage) void log.fetchNextPage();
-              }
-            : undefined,
-          fetchingMore: log.isFetchingNextPage,
+          page: params.page ?? 1,
+          total: log.total,
+          pageSize: 10,
+          fetching: log.isFetching,
+          onPageChange: (page) =>
+            setParams((current) => ({ ...current, page })),
+          overlayOpen: picker,
           onChange,
         }}
         categoryOptions={SUBSCRIPTION_CATEGORY_OPTIONS}

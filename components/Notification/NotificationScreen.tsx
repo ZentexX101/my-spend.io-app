@@ -1,3 +1,8 @@
+import Pagination from "@/components/ui/Pagination";
+import usePaginationBack from "@/hooks/usePaginationBack";
+import useLogParams from "@/hooks/useLogParams";
+import { useAuth } from "@/providers/AuthContexProvider";
+import { pageCount } from "@/utils/pagination";
 import useScreenRefresh from "@/hooks/useScreenRefresh";
 import RecentNotifications from "@/components/Notification/RecentNotifications";
 // Figma 234:5693/5799: session reminder statistics, grouped rows and honest empty state.
@@ -52,12 +57,21 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 export default function NotificationScreen() {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
-  const { showInfo, showAlert, showError } = useAlertDialog();
+  const { showInfo, showAlert, showError, isVisible } = useAlertDialog();
   const { entries, owners, changeReminder, loading } = useNotificationPreview();
   const refresh = useScreenRefresh([
-    ...["expenses", "products", "loans", "subscriptions"].map(family => [family, "collection"]),
-    ...["expenseAlarms", "productAlarms", "loanAlarms", "subscriptionAlarms"].map(family => [family]),
-    ["inbox", "recent"], ["inbox", "count"],
+    ...["expenses", "products", "loans", "subscriptions"].map((family) => [
+      family,
+      "collection",
+    ]),
+    ...[
+      "expenseAlarms",
+      "productAlarms",
+      "loanAlarms",
+      "subscriptionAlarms",
+    ].map((family) => [family]),
+    ["inbox", "recent"],
+    ["inbox", "count"],
   ]);
   const [filters, setFilters] = useState(createNotificationFilters);
   const [overviewRange, setOverviewRange] = useState({
@@ -113,15 +127,62 @@ export default function NotificationScreen() {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<NotificationSource[]>([]);
   const [collapsed, setCollapsed] = useState<NotificationSource[]>([]);
+  const { user } = useAuth();
+  const scope = JSON.stringify([user?.userId, filters, search]);
+  const [paging, setPaging] = useLogParams({ page: 1, scope });
+  const page = paging.scope === scope ? paging.page : 1;
+  // Complete existing reminder collection: filter/search BEFORE slicing. Retain
+  // its established order; no creation timestamp exists in this projection.
+  const matches = useMemo(
+    () =>
+      filterNotificationEntries(entries, filters).filter(
+        (row) =>
+          !search.trim() ||
+          row.title.toLowerCase().includes(search.trim().toLowerCase()),
+      ),
+    [entries, filters, search],
+  );
+  const totalPages = pageCount(matches.length, 10);
+  const setPage = (page: number) => {
+    setRowMenu(null);
+    position.close();
+    setPaging({ page, scope });
+  };
+  useEffect(() => {
+    if (page > totalPages && !loading) setPaging({ page: totalPages, scope });
+  }, [page, totalPages, scope, loading, setPaging]);
+  usePaginationBack(
+    page,
+    setPage,
+    () => {
+      if (rowMenu) {
+        setRowMenu(null);
+        return true;
+      }
+      if (position.anchor || position.isOpening) {
+        position.close();
+        return true;
+      }
+      return false;
+    },
+    isVisible || calendarOpen || ownerPicker,
+  );
+  const previousPage = useRef(page);
+  useEffect(() => {
+    if (previousPage.current !== page && !loading) {
+      previousPage.current = page;
+      position.scrollToToolbar();
+    }
+  }, [page, loading, position]);
   const sections = useMemo(
     () =>
       groupNotificationEntries(
-        filterNotificationEntries(entries, filters),
-        search,
+        matches.slice((page - 1) * 10, page * 10),
+        "",
         expanded,
         collapsed,
       ),
-    [entries, filters, search, expanded, collapsed],
+    [matches, page, expanded, collapsed],
   );
   const hasFilters = Boolean(
     filters.startDate ||
@@ -242,7 +303,8 @@ export default function NotificationScreen() {
       className="flex-1 bg-white"
       onLayout={position.onRootLayout}
     >
-      <IncomePageHeader notifications
+      <IncomePageHeader
+        notifications
         title="Notification"
         titleSize="base"
         onBack={() =>
@@ -259,7 +321,15 @@ export default function NotificationScreen() {
         onMomentumScrollEnd={position.onScrollEnd}
         scrollEventThrottle={16}
         ListFooterComponent={
-          <View style={{ height: position.extraBottomSpace }} />
+          <View>
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              busy={loading}
+            />
+            <View style={{ height: position.extraBottomSpace }} />
+          </View>
         }
         sections={sections}
         keyExtractor={(entry) => entry.id}
@@ -276,7 +346,7 @@ export default function NotificationScreen() {
         ListHeaderComponent={
           <View className="gap-5 pb-3">
             {refresh.feedback}
-            <RecentNotifications/>
+            <RecentNotifications />
             <View className="gap-3">
               <TransactionOverviewHeader
                 entity="Notification"

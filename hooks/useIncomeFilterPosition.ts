@@ -266,5 +266,13 @@ export default function useIncomeFilterPosition<T = IncomeEntry, S = unknown>(
     onContentSizeChange,
     onScroll,
     onScrollEnd,
+    // Page replacement returns to the existing Log toolbar, without resetting Overview.
+    scrollToToolbar: () =>
+      measureToolbar((rect) => {
+        listRef.current?.getScrollResponder()?.scrollTo({
+          y: Math.max(0, offsetRef.current + rect.y),
+          animated: false,
+        });
+      }),
   };
 }

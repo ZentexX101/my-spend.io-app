@@ -1,3 +1,7 @@
+import Pagination from "@/components/ui/Pagination";
+import usePaginationBack from "@/hooks/usePaginationBack";
+import useLogParams, { useLogTotal } from "@/hooks/useLogParams";
+import { pageCount } from "@/utils/pagination";
 import { useAuth } from "@/providers/AuthContexProvider";
 import { formatLocalMoney } from "@/utils/budget";
 import {
@@ -10,9 +14,9 @@ import type { SavedNote } from "@/api/apis/noteService";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useFeatureNavigation } from "@/hooks/useFeatureNavigation";
 // Server search/filter/page results use recycled rows and the existing UI-thread green scrollbar.
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { Text, View } from "react-native";
-import { FlashList } from "@shopify/flash-list";
+import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import Animated, {
   useAnimatedScrollHandler,
   useSharedValue,
@@ -36,9 +40,16 @@ export default function NotesScreen() {
   const navigate = useFeatureNavigation();
   const { user } = useAuth();
   const { busy, convert, remove } = useShoppingNotes();
-  const { showError, showConfirm, showSuccess } = useAlertDialog();
+  const { showError, showConfirm, showSuccess, isVisible } = useAlertDialog();
   const categories = useCatalogOptions("Expense", EXPENSE_CATEGORY_OPTIONS);
-  const [page, setPage] = useState(1);
+  const [paging, setPaging] = useLogParams({ page: 1 });
+  const page = paging.page;
+  const setPage = useCallback(
+    (page: number) => setPaging({ page }),
+    [setPaging],
+  );
+  const listRef = useRef<FlashListRef<SavedNote>>(null);
+  const previousPage = useRef(page);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [category, setCategory] = useState("");
@@ -57,6 +68,30 @@ export default function NotesScreen() {
     category,
   });
   const results = remote.data?.notes ?? [];
+  const total = useLogTotal(
+    user?.userId,
+    { page, limit: 8, searchText: query, status, category },
+    remote.data?.totalNotes,
+  );
+  const totalPages = pageCount(total ?? 0, 8);
+  usePaginationBack(
+    page,
+    setPage,
+    () => {
+      if (filters) {
+        setFilters(false);
+        return true;
+      }
+      return false;
+    },
+    busy || isVisible,
+  );
+  useEffect(() => {
+    if (previousPage.current !== page && !remote.isPending && !remote.isError) {
+      previousPage.current = page;
+      listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    }
+  }, [page, remote.isPending, remote.isError]);
   const refresh = useScreenRefresh(
     [
       [
@@ -70,7 +105,7 @@ export default function NotesScreen() {
   useEffect(() => {
     if (remote.data && page > 1 && remote.data.notes.length === 0)
       setPage(Math.max(1, Math.ceil(remote.data.totalNotes / 8)));
-  }, [remote.data, page]);
+  }, [remote.data, page, setPage]);
   return (
     <FeaturePage notifications title="Shopping Notes" scroll={false}>
       <View className="gap-3 p-4">
@@ -157,6 +192,7 @@ export default function NotesScreen() {
           />
         )}
         <NoteList
+          ref={listRef}
           data={results}
           refreshControl={refresh.control}
           alwaysBounceVertical
@@ -276,29 +312,12 @@ export default function NotesScreen() {
             );
           }}
         />
-        <View className="flex-row items-center justify-between gap-2 p-2">
-          <CommonButton
-            size="compact"
-            variant="secondary"
-            buttonText="Previous"
-            disabledCondition1={page <= 1 || remote.isFetching}
-            onPressFunc={() => setPage(page - 1)}
-          />
-          <Text className="text-xs text-primaryGray">
-            Page {page} - {remote.data?.totalNotes ?? "..."} Notes
-          </Text>
-          <CommonButton
-            size="compact"
-            variant="secondary"
-            buttonText="Next"
-            disabledCondition1={
-              remote.isFetching ||
-              !remote.data ||
-              page * 8 >= remote.data.totalNotes
-            }
-            onPressFunc={() => setPage(page + 1)}
-          />
-        </View>
+        <Pagination
+          currentPage={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          busy={remote.isFetching || busy}
+        />
         <ScrollIndicator
           contentHeight={content}
           viewportHeight={height}

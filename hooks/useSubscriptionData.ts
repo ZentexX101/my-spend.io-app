@@ -1,5 +1,6 @@
+import { useLogTotal } from "@/hooks/useLogParams";
 // Subscription Log pagination is independent of full-collection Overview and ID detail reads.
-import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/providers/AuthContexProvider";
 import {
   getSubscription,
@@ -12,21 +13,18 @@ import { useCatalogOptions } from "@/providers/CatalogProvider";
 import { SUBSCRIPTION_CATEGORY_OPTIONS } from "@/utils/constants/subscription";
 export function useSubscriptionLog(params: SubscriptionParams) {
   const { user, isLoading } = useAuth();
-  return useInfiniteQuery({
-    queryKey: ["subscriptions", user?.userId, "log", params],
-    enabled: !!user && !isLoading,
-    initialPageParam: 1,
-    queryFn: ({ pageParam, signal }) =>
-      getSubscriptions(
-        user!.userId,
-        { ...params, page: pageParam, limit: 20 },
-        signal,
-      ),
-    getNextPageParam: (last, pages) =>
-      pages.length * 20 < last.totalSubscriptions
-        ? pages.length + 1
-        : undefined,
+  const request = { ...params, page: params.page ?? 1, limit: 10 };
+  const query = useQuery({
+    queryKey: ["subscriptions", user?.userId, "log", request],
+    enabled: !!user?.userId && !isLoading,
+    queryFn: ({ signal }) => getSubscriptions(user!.userId, request, signal),
   });
+  const total = useLogTotal(
+    user?.userId,
+    request,
+    query.data?.totalSubscriptions,
+  );
+  return { ...query, total, request };
 }
 export function useSubscriptionDetail(id?: string) {
   const { user, isLoading } = useAuth();

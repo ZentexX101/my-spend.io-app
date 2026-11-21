@@ -1,3 +1,4 @@
+import useLogParams from "@/hooks/useLogParams";
 // Expense log uses server filters; Overview uses its independent aggregate range.
 import { useMemo, useState, useCallback } from "react";
 import { useRouter, useLocalSearchParams } from "expo-router";
@@ -44,7 +45,7 @@ export default function ExpenseScreen() {
   const categories = useCatalogOptions("Expense", EXPENSE_CATEGORY_OPTIONS);
   const { entries, deleteExpense, loading, error, refetch } =
     useExpensePreview();
-  const [params, setParams] = useState<ExpenseParams>({});
+  const [params, setParams] = useLogParams<ExpenseParams>({ page: 1 });
   const log = useExpenseLog(params);
   const [range, setRange] = useState({ startDate: "", endDate: "" });
   const [picker, setPicker] = useState(false);
@@ -52,21 +53,20 @@ export default function ExpenseScreen() {
   const change = useCallback(
     (filters: IncomeLogFilters, search: string) =>
       setParams({
+        page: 1,
         startDate: filters.startDate,
         endDate: filters.endDate,
         categories: filters.categories.join(","),
         transactionMethods: filters.method,
         searchText: search,
       }),
-    [],
+    [setParams],
   );
-  const rows = (log.data?.pages || [])
-    .flatMap((page) => page.expenses)
-    .map(
-      (row) =>
-        entries.find((entry) => entry.id === row.expenseId) ||
-        expenseRecord(row, categories),
-    );
+  const rows = (log.data?.expenses || []).map(
+    (row) =>
+      entries.find((entry) => entry.id === row.expenseId) ||
+      expenseRecord(row, categories),
+  );
   const alerts = useMemo(
     () =>
       entries.flatMap((entry) =>
@@ -179,17 +179,21 @@ export default function ExpenseScreen() {
             onActions={(anchor) => onActions(entry, anchor)}
           />
         )}
-        remote={{ refreshScope: ["expenses", "log", params], refreshScopes: [["homeStats", range.startDate, range.endDate]],
+        remote={{
+          refreshScope: ["expenses", "log", log.request],
+          refreshScopes: [["homeStats", range.startDate, range.endDate]],
           loading: log.isPending,
           error: log.error,
           retry: () => {
             void log.refetch();
           },
-          more: () => {
-            if (log.hasNextPage && !log.isFetchingNextPage)
-              void log.fetchNextPage();
-          },
-          fetchingMore: log.isFetchingNextPage,
+          page: params.page ?? 1,
+          total: log.total,
+          pageSize: 10,
+          fetching: log.isFetching,
+          onPageChange: (page) =>
+            setParams((current) => ({ ...current, page })),
+          overlayOpen: picker,
           onChange: change,
         }}
       />
