@@ -24,7 +24,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as ImagePicker from "expo-image-picker";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Keyboard, StyleSheet, Text, View } from "react-native";
+import { Keyboard, StyleSheet, Text, View } from "react-native";
 import {
   KeyboardStickyView,
   useReanimatedKeyboardAnimation,
@@ -75,17 +75,9 @@ export default function AssistantScreen() {
   const messages = ai.chat?.messages || [];
   useEffect(() => {
     mounted.current = true;
-    const listener = AppState.addEventListener("change", (status) => {
-      voiceLog("screen app state", { status });
-      // iOS permission prompts briefly become inactive; the recorder handles actual interruptions.
-      if (status === "background") {
-        voiceLog("screen closing voice for background");
-        setVoice(false);
-      }
-    });
+    // The recorder owns AppState handling so permission dialogs cannot close its parent.
     return () => {
       mounted.current = false;
-      listener.remove();
     };
   }, []);
   useEffect(() => {

@@ -48,6 +48,8 @@ export default function VoiceRecorder({
   };
   useEffect(() => {
     alive.current = true;
+    let permissionPending = true;
+    let resume: ((active: boolean) => void) | undefined;
     voiceLog("recorder effect started", { appState: AppState.currentState });
     const stop = async () => {
       voiceLog("cleanup stop requested", { started: started.current });
@@ -78,6 +80,16 @@ export default function VoiceRecorder({
           appState: AppState.currentState,
         });
         if (!alive.current) return;
+        // Android permission UI can report background until the app resumes.
+        // Never start the microphone behind that UI or after the panel was closed.
+        while (AppState.currentState !== "active") {
+          voiceLog("waiting for active after permission");
+          const active = await new Promise<boolean>((resolve) => {
+            resume = resolve;
+          });
+          if (!active || !alive.current) return;
+        }
+        permissionPending = false;
         if (!permission.granted) {
           setBlocked(!permission.canAskAgain);
           throw Error(
@@ -107,6 +119,7 @@ export default function VoiceRecorder({
         voiceLog("record called", { appState: AppState.currentState });
         setPhase("Recording");
       } catch (failure) {
+        permissionPending = false;
         voiceLog("startup failed", {
           message: getErrorMessage(failure),
           alive: alive.current,
@@ -118,8 +131,18 @@ export default function VoiceRecorder({
       }
     })();
     const sub = AppState.addEventListener("change", (state) => {
-      voiceLog("recorder app state", { state, started: started.current });
-      // A first-use permission dialog can make iOS inactive before recording begins.
+      voiceLog("recorder app state", {
+        state,
+        started: started.current,
+        permissionPending,
+      });
+      if (permissionPending) {
+        if (state === "active") {
+          resume?.(true);
+          resume = undefined;
+        }
+        return;
+      }
       if (state === "background" || (state !== "active" && started.current)) {
         voiceLog("recorder cancelling for app state", { state });
         alive.current = false;
@@ -131,6 +154,8 @@ export default function VoiceRecorder({
     return () => {
       voiceLog("recorder effect cleanup", { started: started.current });
       alive.current = false;
+      resume?.(false);
+      resume = undefined;
       controller.current?.abort();
       sub.remove();
       void stop();

@@ -696,6 +696,13 @@ function voiceHarness({
   transcribe = async () => "Lunch 50",
 } = {}) {
   let appStateListener;
+  const appState = {
+    currentState: "active",
+    addEventListener: (_event, listener) => {
+      appStateListener = listener;
+      return { remove() {} };
+    },
+  };
   const effects = [],
     counts = {
       prepare: 0,
@@ -756,12 +763,7 @@ function voiceHarness({
             ? runtime
             : name === "react-native"
               ? {
-                  AppState: {
-                    addEventListener: (_event, listener) => {
-                      appStateListener = listener;
-                      return { remove() {} };
-                    },
-                  },
+                  AppState: appState,
                 }
               : name.includes("assistantService")
                 ? { transcribeAiAudio: transcribe }
@@ -790,7 +792,10 @@ function voiceHarness({
     counts,
     cleanup: () => cleanups.forEach((fn) => fn?.()),
     send: () => buttons.at(-1).props.onPress(),
-    appState: (state) => appStateListener(state),
+    appState: (state) => {
+      appState.currentState = state;
+      appStateListener(state);
+    },
   };
 }
 test("mic permission denial never prepares or starts a recording", async () => {
@@ -808,6 +813,7 @@ test("iOS permission-dialog inactivity does not cancel first-use; actual recordi
   const h = voiceHarness({ permission: () => permission });
   h.appState("inactive");
   assert.equal(h.counts.cancelled, 0);
+  h.appState("active");
   release(true);
   await flush();
   assert.equal(h.counts.record, 1);
@@ -816,6 +822,41 @@ test("iOS permission-dialog inactivity does not cancel first-use; actual recordi
   assert.equal(h.counts.cancelled, 1);
   assert.equal(h.counts.stop, 1);
   h.cleanup();
+});
+test("Android permission background waits for active; later real background cancels", async () => {
+  let release;
+  const permission = new Promise((resolve) => {
+    release = resolve;
+  });
+  const h = voiceHarness({ permission: () => permission });
+  h.appState("background");
+  release(true);
+  await flush();
+  assert.equal(h.counts.cancelled, 0);
+  assert.equal(h.counts.record, 0);
+  h.appState("active");
+  await flush();
+  assert.equal(h.counts.record, 1);
+  h.appState("background");
+  await flush();
+  assert.equal(h.counts.cancelled, 1);
+  assert.equal(h.counts.stop, 1);
+  h.cleanup();
+});
+test("closing panel while permission resume is pending never starts recording", async () => {
+  let release;
+  const permission = new Promise((resolve) => {
+    release = resolve;
+  });
+  const h = voiceHarness({ permission: () => permission });
+  h.appState("background");
+  release(true);
+  await flush();
+  h.cleanup();
+  h.appState("active");
+  await flush();
+  assert.equal(h.counts.prepare, 0);
+  assert.equal(h.counts.record, 0);
 });
 test("closing mic while preparation is pending stops the prepared recorder without ever recording", async () => {
   let release;
