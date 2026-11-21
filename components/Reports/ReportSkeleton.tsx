@@ -1,48 +1,21 @@
 // Shows report-shaped placeholders while the pager prepares its first layout.
-import { useEffect } from "react";
 import { View } from "react-native";
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
+import LoadingPulse from "@/components/ui/LoadingPulse";
 
-export default function ReportSkeleton({ active = true }: { active?: boolean }) {
-  const reduceMotion = useReducedMotion();
-  const opacity = useSharedValue(0.55);
-
-  useEffect(() => {
-    opacity.value = reduceMotion || !active
-      ? 1
-      : withRepeat(
-          withTiming(1, {
-            duration: 800,
-            easing: Easing.inOut(Easing.quad),
-          }),
-          -1,
-          true,
-        );
-
-    return () => cancelAnimation(opacity);
-  }, [opacity, reduceMotion, active]);
-
-  const pulseStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-  }));
-
+export default function ReportSkeleton({
+  active = true,
+}: {
+  active?: boolean;
+}) {
   return (
-    <Animated.View
+    <LoadingPulse
+      active={active}
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel="Preparing report layout"
       accessibilityState={{ busy: true }}
       pointerEvents="none"
       className="flex-1 overflow-hidden px-4 pt-4"
-      style={pulseStyle}
     >
       <View className="gap-3">
         {[0, 1].map((row) => (
@@ -71,6 +44,6 @@ export default function ReportSkeleton({ active = true }: { active?: boolean }) 
           ))}
         </View>
       </View>
-    </Animated.View>
+    </LoadingPulse>
   );
 }

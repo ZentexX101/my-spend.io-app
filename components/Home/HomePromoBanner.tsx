@@ -1,3 +1,4 @@
+import LoadingPulse from "@/components/ui/LoadingPulse";
 // Mobile server promotion images have no campaign links; autoplay runs only while focused/foreground.
 import { getPromos } from "@/api/apis/homeContentService";
 import { useAppActive } from "@/hooks/useAppActive";
@@ -52,7 +53,7 @@ export const HomePromoBanner = () => {
   }, [focused, active, reduced, touching, slides.length, width]);
   if (!query.data && !query.isError)
     return (
-      <View
+      <LoadingPulse
         accessibilityLabel="Loading promotion"
         className="h-[86px] rounded-lg bg-inputField"
       />

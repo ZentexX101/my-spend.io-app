@@ -108,7 +108,7 @@ function CategoryBody({
       >
         {!canvasReady && (
           <View pointerEvents="none" style={{ position: "absolute", inset: 0 }}>
-            <ExpenseChartSkeleton kind="donut" />
+            <ExpenseChartSkeleton active={active} kind="donut" />
           </View>
         )}
         {width > 40 && (

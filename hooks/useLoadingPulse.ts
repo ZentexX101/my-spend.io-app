@@ -12,7 +12,11 @@ import {
   withTiming,
 } from "react-native-reanimated";
 
-export default function useLoadingPulse(active = true) {
+export function useLoadingProgress(
+  active = true,
+  duration = 800,
+  reverse = true,
+) {
   const reduceMotion = useReducedMotion();
   const opacity = useSharedValue(1);
 
@@ -25,15 +29,15 @@ export default function useLoadingPulse(active = true) {
         opacity.value = 1;
         return;
       }
-      opacity.value = 0.55;
+      opacity.value = 0;
       opacity.value = withRepeat(
         withTiming(1, {
-          duration: 800,
+          duration,
           easing: Easing.inOut(Easing.quad),
           reduceMotion: ReduceMotion.System,
         }),
         -1,
-        true,
+        reverse,
         undefined,
         ReduceMotion.System,
       );
@@ -45,7 +49,12 @@ export default function useLoadingPulse(active = true) {
       subscription.remove();
       cancelAnimation(opacity);
     };
-  }, [active, opacity, reduceMotion]);
+  }, [active, duration, opacity, reduceMotion, reverse]);
 
-  return useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return opacity;
+}
+
+export default function useLoadingPulse(active = true) {
+  const progress = useLoadingProgress(active);
+  return useAnimatedStyle(() => ({ opacity: 0.55 + progress.value * 0.45 }));
 }

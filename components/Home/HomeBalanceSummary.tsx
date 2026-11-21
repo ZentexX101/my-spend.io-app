@@ -1,6 +1,7 @@
 // Displays the income and expense cards that overlap the Home header.
 import Svg, { Path } from "react-native-svg";
 import { Text, View } from "react-native";
+import LoadingDots from "@/components/ui/LoadingDots";
 
 type SummaryVariant = "income" | "expense";
 
@@ -47,11 +48,17 @@ const SummaryCard = ({ label, amount, variant, loading }: SummaryCardProps) => {
         {label}
       </Text>
 
-      <Text
-        className={`mt-[6px] font-PlusJakartaSans-SemiBold text-base tracking-[-0.8px] ${amountColor}`}
-      >
-        {amount}
-      </Text>
+      {loading ? (
+        <View className="mt-[6px]">
+          <LoadingDots label={`Loading ${label.toLowerCase()}`} />
+        </View>
+      ) : (
+        <Text
+          className={`mt-[6px] font-PlusJakartaSans-SemiBold text-base tracking-[-0.8px] ${amountColor}`}
+        >
+          {amount}
+        </Text>
+      )}
 
       <View pointerEvents="none" className={chartPosition}>
         <SummaryChart variant={variant} />
@@ -67,11 +74,26 @@ interface HomeBalanceSummaryProps {
   expense: string;
 }
 
-const HomeBalanceSummary = ({ income, expense, incomeLoading, expenseLoading }: HomeBalanceSummaryProps) => {
+const HomeBalanceSummary = ({
+  income,
+  expense,
+  incomeLoading,
+  expenseLoading,
+}: HomeBalanceSummaryProps) => {
   return (
     <View className="flex-row gap-3">
-      <SummaryCard loading={incomeLoading} label="Income" amount={income} variant="income" />
-      <SummaryCard loading={expenseLoading} label="Expense" amount={expense} variant="expense" />
+      <SummaryCard
+        loading={incomeLoading}
+        label="Income"
+        amount={income}
+        variant="income"
+      />
+      <SummaryCard
+        loading={expenseLoading}
+        label="Expense"
+        amount={expense}
+        variant="expense"
+      />
     </View>
   );
 };

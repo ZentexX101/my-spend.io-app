@@ -1,3 +1,4 @@
+import LoadingPulse from "@/components/ui/LoadingPulse";
 import SubscriptionCategoryIcon from "@/components/Transactions/SubscriptionCategoryIcon";
 import DataRegion from "@/components/ui/DataRegion";
 // Shows horizontally scrollable upcoming subscription payments on Home.
@@ -41,14 +42,14 @@ export const HomeSubscriptionTracking = ({
       </View>
 
       {loading ? (
-        <View
+        <LoadingPulse
           accessibilityRole="progressbar"
           accessibilityLabel="Loading subscriptions"
           className="h-[60px] flex-row gap-2"
         >
           <View className="w-[186px] rounded-lg bg-inputField" />
           <View className="w-[186px] rounded-lg bg-inputField" />
-        </View>
+        </LoadingPulse>
       ) : (
         <DataRegion error={error} retry={retry}>
           {subscriptions.length === 0 && (

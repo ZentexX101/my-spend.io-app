@@ -161,7 +161,7 @@ function CategoryBody({
             </ReportCategoryDonut>
           </View>
         )}
-        {!ready && <ExpenseChartSkeleton kind="donut" />}
+        {!ready && <ExpenseChartSkeleton active={active} kind="donut" />}
       </View>
       <View>
         {rows.length > 0 && (

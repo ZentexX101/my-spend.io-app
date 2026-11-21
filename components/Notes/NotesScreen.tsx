@@ -1,3 +1,4 @@
+import LoadingPulse from "@/components/ui/LoadingPulse";
 import type { SavedNote } from "@/api/apis/noteService";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useFeatureNavigation } from "@/hooks/useFeatureNavigation";
@@ -133,7 +134,7 @@ export default function NotesScreen() {
           data={results}
           ListHeaderComponent={
             remote.isPending ? (
-              <View
+              <LoadingPulse
                 accessibilityLabel="Loading Notes"
                 className="h-40 rounded-lg bg-inputField"
               />

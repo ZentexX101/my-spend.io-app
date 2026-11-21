@@ -1,3 +1,4 @@
+import LoadingPulse from "@/components/ui/LoadingPulse";
 // Server Budget regions retain native shell/month controls; dialogs write only the field the user intended to change.
 import { useState } from "react";
 import { Text, View } from "react-native";
@@ -102,7 +103,7 @@ export default function BudgetScreen() {
         />
       )}
       {summary === undefined ? (
-        <View
+        <LoadingPulse
           accessibilityLabel="Loading Budget"
           className="h-40 rounded-xl bg-inputField"
         />

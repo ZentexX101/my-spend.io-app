@@ -1,4 +1,5 @@
 // Lightweight Settings body placeholders; the route keeps header/footer usable.
+import LoadingPulse from "@/components/ui/LoadingPulse";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -6,7 +7,7 @@ export default function SettingsSkeleton() {
   const insets = useSafeAreaInsets();
 
   return (
-    <View
+    <LoadingPulse
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel="Preparing Settings"
@@ -39,6 +40,6 @@ export default function SettingsSkeleton() {
           ))}
         </View>
       ))}
-    </View>
+    </LoadingPulse>
   );
 }

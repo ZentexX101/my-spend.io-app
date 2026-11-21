@@ -1,3 +1,4 @@
+import LoadingPulse from "@/components/ui/LoadingPulse";
 import { useNoteDetail } from "@/hooks/useNotesData";
 import type { SavedNote } from "@/api/apis/noteService";
 import { useAuth } from "@/providers/AuthContexProvider";
@@ -296,7 +297,7 @@ export default function NoteEditScreen() {
             />
           </>
         ) : (
-          <View
+          <LoadingPulse
             accessibilityLabel="Loading Note"
             className="h-32 rounded-lg bg-inputField"
           />

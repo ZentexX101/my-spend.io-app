@@ -1,3 +1,4 @@
+import LoadingPulse from "@/components/ui/LoadingPulse";
 // Profile route shell: show placeholders while the actual page prepares underneath.
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import IncomePageHeader from "@/components/Income/IncomePageHeader";
@@ -21,7 +22,7 @@ function ProfileSkeleton() {
   const insets = useSafeAreaInsets();
 
   return (
-    <View
+    <LoadingPulse
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel="Preparing My Profile"
@@ -56,7 +57,7 @@ function ProfileSkeleton() {
           ))}
         </View>
       ))}
-    </View>
+    </LoadingPulse>
   );
 }
 

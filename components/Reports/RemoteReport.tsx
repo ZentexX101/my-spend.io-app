@@ -1,3 +1,4 @@
+import LoadingPulse from "@/components/ui/LoadingPulse";
 import { getErrorMessage } from "@/utils/errrorHandler";
 // Independent account/filter queries: loading/error is local to a region; cached values remain mounted.
 import { reportRead } from "@/api/apis/reportService";
@@ -91,9 +92,9 @@ export default function RemoteReport<T>({
       {query.data !== undefined && renderContent ? (
         children(query.data)
       ) : summary ? (
-        <ReportSummarySkeleton path={path} />
+        <ReportSummarySkeleton path={path} active={active} />
       ) : !query.isError ? (
-        <View
+        <LoadingPulse active={active}
           accessibilityLabel="Loading report section"
           accessibilityState={{ busy: true }}
           className="rounded-2xl bg-inputField"

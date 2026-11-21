@@ -1,3 +1,4 @@
+import LoadingPulse from "@/components/ui/LoadingPulse";
 // Profile picker with FlashList and a matching skeleton while content prepares.
 import CommonButton from "@/components/CommonButton";
 import ScalePressable from "@/components/ui/ScalePressable";
@@ -60,26 +61,28 @@ function PickerSkeleton({ rowHeight }: { rowHeight: number }) {
       style={StyleSheet.absoluteFillObject}
       className="overflow-hidden bg-white"
     >
-      <View className="mb-3 min-h-6 justify-center">
-        <View className="h-4 w-36 rounded bg-inputField" />
-      </View>
+      <LoadingPulse style={{ flex: 1 }}>
+        <View className="mb-3 min-h-6 justify-center">
+          <View className="h-4 w-36 rounded bg-inputField" />
+        </View>
 
-      <View className="mb-3 h-11 rounded border border-inputFieldBorder bg-inputField" />
+        <View className="mb-3 h-11 rounded border border-inputFieldBorder bg-inputField" />
 
-      <View className="flex-1 overflow-hidden">
-        {Array.from({ length: 8 }, (_, index) => (
-          <View
-            key={index}
-            style={{ height: rowHeight }}
-            className="justify-center border-b border-inputFieldBorder pl-2 pr-5"
-          >
+        <View className="flex-1 overflow-hidden">
+          {Array.from({ length: 8 }, (_, index) => (
             <View
-              className="h-4 rounded bg-inputField"
-              style={{ width: index % 2 === 0 ? "65%" : "45%" }}
-            />
-          </View>
-        ))}
-      </View>
+              key={index}
+              style={{ height: rowHeight }}
+              className="justify-center border-b border-inputFieldBorder pl-2 pr-5"
+            >
+              <View
+                className="h-4 rounded bg-inputField"
+                style={{ width: index % 2 === 0 ? "65%" : "45%" }}
+              />
+            </View>
+          ))}
+        </View>
+      </LoadingPulse>
     </View>
   );
 }

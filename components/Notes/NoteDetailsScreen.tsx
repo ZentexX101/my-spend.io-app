@@ -1,3 +1,4 @@
+import LoadingPulse from "@/components/ui/LoadingPulse";
 // Shopping edits are a private draft. Only explicit Save/Complete writes, and Details saves progress before backend Expense conversion.
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
@@ -45,7 +46,7 @@ export default function NoteDetailsScreen() {
             />
           </>
         ) : (
-          <View
+          <LoadingPulse
             accessibilityLabel="Loading Note"
             className="h-40 rounded-xl bg-inputField"
           />

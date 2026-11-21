@@ -1,17 +1,8 @@
 // Draws the Calendar placeholders with a few SVG paths instead of nested cell Views.
 // One UI-thread opacity driver animates the artwork; the white cover stays opaque.
-import { useEffect, useId, useMemo } from "react";
+import { useId, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, {
-  cancelAnimation,
-  Easing,
-  ReduceMotion,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
+import LoadingPulse from "@/components/ui/LoadingPulse";
 import Svg, { ClipPath, Defs, Path, Rect } from "react-native-svg";
 
 const ROW_HEIGHT = 44;
@@ -50,28 +41,10 @@ export default function CalendarSkeleton({
   width: number;
   height: number;
 }) {
-  const reduceMotion = useReducedMotion();
-  const opacity = useSharedValue(1);
   const clipId = `calendar-days-${useId().replace(/:/g, "")}`;
   const canvasWidth = Math.max(1, width);
   const canvasHeight = Math.max(1, height);
 
-  useEffect(() => {
-    opacity.value = reduceMotion
-      ? 1
-      : withRepeat(
-          withTiming(0.6, {
-            duration: 800,
-            easing: Easing.inOut(Easing.quad),
-            reduceMotion: ReduceMotion.System,
-          }),
-          -1,
-          true,
-        );
-    return () => cancelAnimation(opacity);
-  }, [opacity, reduceMotion]);
-
-  const pulseStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
   const artwork = useMemo(() => {
     const hint = isRange ? HINT_HEIGHT : 0;
     const weekdayTop = 57 + hint;
@@ -115,7 +88,7 @@ export default function CalendarSkeleton({
       pointerEvents="none"
       style={styles.cover}
     >
-      <Animated.View style={[StyleSheet.absoluteFillObject, pulseStyle]}>
+      <LoadingPulse style={StyleSheet.absoluteFillObject}>
         <Svg
           accessible={false}
           width="100%"
@@ -144,7 +117,7 @@ export default function CalendarSkeleton({
             clipPath={`url(#${clipId})`}
           />
         </Svg>
-      </Animated.View>
+      </LoadingPulse>
     </View>
   );
 }

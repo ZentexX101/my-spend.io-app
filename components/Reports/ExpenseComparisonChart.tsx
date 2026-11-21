@@ -375,7 +375,7 @@ function ComparisonCanvas({
             </ReportChartTooltip>
           )}
         </View>
-        {!ready && <ExpenseChartSkeleton kind="line" />}
+        {!ready && <ExpenseChartSkeleton active={active} kind="line" />}
       </View>
       <Text className="mt-1 text-center font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
         {canScroll
@@ -481,7 +481,7 @@ export default function ExpenseComparisonChart({
             preparing={preparing}
           />
         ) : (
-          <ExpenseChartSkeleton kind="line" />
+          <ExpenseChartSkeleton active={active} kind="line" />
         )}
       </View>
       {!hasData && (

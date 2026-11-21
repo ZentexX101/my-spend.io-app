@@ -3,6 +3,7 @@
 import HomeHeaderPattern from "@/assets/icons/home/home-header-pattern.svg";
 import UserAvatar from "@/components/Profile/UserAvatar";
 import Logo from "@/components/ui/Logo";
+import LoadingDots from "@/components/ui/LoadingDots";
 import ScalePressable from "@/components/ui/ScalePressable";
 import type { User } from "@/types/User";
 import Feather from "@expo/vector-icons/Feather";
@@ -66,10 +67,9 @@ export default function HomeHeader({
         </Text>
 
         {balanceLoading ? (
-          <View
-            accessibilityLabel="Loading balance"
-            className="mt-1 h-11 w-40 rounded bg-white/20"
-          />
+          <View className="mt-1">
+            <LoadingDots label="Loading balance" color="white" height={44} />
+          </View>
         ) : (
           <Text className="mt-1 font-PlusJakartaSans-Bold-700 text-4xl text-white">
             {balance}

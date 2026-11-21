@@ -1,3 +1,4 @@
+import LoadingPulse from "@/components/ui/LoadingPulse";
 // Show a lightweight skeleton shell before mounting the anchored option rows.
 import ScalePressable from "@/components/ui/ScalePressable";
 import ScrollIndicator from "@/components/ui/ScrollIndicator";
@@ -100,18 +101,20 @@ function DropdownSkeleton({
       style={StyleSheet.absoluteFillObject}
       className="overflow-hidden bg-white"
     >
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox="0 0 300 400"
-        preserveAspectRatio="xMinYMin slice"
-        accessible={false}
-      >
-        <Path
-          d={showIcons ? PLACEHOLDERS.icons : PLACEHOLDERS.text}
-          fill="#F0F5F4"
-        />
-      </Svg>
+      <LoadingPulse style={{ flex: 1 }}>
+        <Svg
+          width="100%"
+          height="100%"
+          viewBox="0 0 300 400"
+          preserveAspectRatio="xMinYMin slice"
+          accessible={false}
+        >
+          <Path
+            d={showIcons ? PLACEHOLDERS.icons : PLACEHOLDERS.text}
+            fill="#F0F5F4"
+          />
+        </Svg>
+      </LoadingPulse>
     </View>
   );
 }

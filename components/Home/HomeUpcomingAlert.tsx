@@ -1,3 +1,4 @@
+import LoadingPulse from "@/components/ui/LoadingPulse";
 // Home reads the nearest future configured reminder; default Email has no invented date.
 import UpcomingAlertSection from "@/components/Transactions/UpcomingAlertSection";
 import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
@@ -43,7 +44,7 @@ export const HomeUpcomingAlert = () => {
         </ScalePressable>
       )}
       {query.data === undefined && !query.isError ? (
-        <View
+        <LoadingPulse
           accessibilityLabel="Loading upcoming alert"
           className="h-20 rounded-lg bg-inputField"
         />

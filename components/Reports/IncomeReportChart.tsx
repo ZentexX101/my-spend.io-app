@@ -1,3 +1,4 @@
+import LoadingPulse from "@/components/ui/LoadingPulse";
 // Selects Income chart details through date buttons instead of long-press gestures.
 import ScalePressable from "@/components/ui/ScalePressable";
 import ReportChartTooltip from "@/components/Reports/ReportChartTooltip";
@@ -584,11 +585,13 @@ export default function IncomeReportChart({
           pointerEvents="none"
           accessibilityRole="progressbar"
           accessibilityLabel="Preparing Income chart"
-          className="absolute inset-0 gap-8 bg-white px-4 py-8"
+          className="absolute inset-0 bg-white px-4 py-8"
         >
-          {[0, 1, 2, 3, 4].map((index) => (
-            <View key={index} className="h-1 rounded bg-inputField" />
-          ))}
+          <LoadingPulse active={active} className="gap-8">
+            {[0, 1, 2, 3, 4].map((index) => (
+              <View key={index} className="h-1 rounded bg-inputField" />
+            ))}
+          </LoadingPulse>
         </View>
       )}
     </View>

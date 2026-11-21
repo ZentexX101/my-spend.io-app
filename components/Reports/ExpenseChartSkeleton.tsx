@@ -1,10 +1,13 @@
-// Inexpensive, static placeholders scoped to the reserved Expense chart region.
+// Inexpensive, pulsing placeholders scoped to the reserved Expense chart region.
+import LoadingPulse from "@/components/ui/LoadingPulse";
 import { View } from "react-native";
 
 export default function ExpenseChartSkeleton({
   kind,
+  active = true,
 }: {
   kind: "donut" | "line";
+  active?: boolean;
 }) {
   return (
     <View
@@ -15,15 +18,18 @@ export default function ExpenseChartSkeleton({
       accessibilityLabel={`Preparing expense ${kind} chart`}
     >
       {kind === "donut" ? (
-        <View className="h-44 w-44 items-center justify-center rounded-full border-[18px] border-inputField">
+        <LoadingPulse
+          active={active}
+          className="h-44 w-44 items-center justify-center rounded-full border-[18px] border-inputField"
+        >
           <View className="h-3 w-16 rounded bg-inputFieldBorder" />
-        </View>
+        </LoadingPulse>
       ) : (
-        <View className="h-full w-full gap-8 px-5 py-6">
+        <LoadingPulse active={active} className="h-full w-full gap-8 px-5 py-6">
           {[0, 1, 2, 3, 4].map((row) => (
             <View key={row} className="h-1 rounded bg-inputField" />
           ))}
-        </View>
+        </LoadingPulse>
       )}
     </View>
   );

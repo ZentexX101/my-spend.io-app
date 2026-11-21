@@ -1,3 +1,4 @@
+import LoadingPulse from "@/components/ui/LoadingPulse";
 // API-backed Assistant; drafts stay local and saved history remains authoritative.
 import Logo from "@/assets/icons/ai/logo.svg";
 import MenuIcon from "@/assets/icons/ai/menu.svg";
@@ -330,11 +331,13 @@ export default function AssistantScreen() {
             accessibilityRole="progressbar"
             accessibilityLabel="Preparing Assistant"
             style={StyleSheet.absoluteFillObject}
-            className="gap-5 bg-white p-5"
+            className="bg-white p-5"
           >
+            <LoadingPulse className="gap-5">
             <View className="mt-8 h-16 w-16 self-center rounded-xl bg-inputField" />
             <View className="h-10 w-3/4 self-center rounded bg-inputField" />
             <View className="mt-8 h-24 rounded bg-inputField" />
+            </LoadingPulse>
           </View>
         )}
       </View>
@@ -345,7 +348,7 @@ export default function AssistantScreen() {
               <Text className="text-xs text-primaryGray">
                 {ai.pendingText || "Loading..."}
               </Text>
-              <View className="h-3 w-3/4 rounded bg-inputField" />
+              <LoadingPulse className="h-3 w-3/4 rounded bg-inputField" />
             </View>
           )}
           {!!ai.error && (
