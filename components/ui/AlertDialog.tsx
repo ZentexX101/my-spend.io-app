@@ -1,6 +1,6 @@
 import SuccessDialogContent from "@/components/ui/SuccessDialogContent";
 import DestructiveDialogContent from "@/components/ui/DestructiveDialogContent";
-import { MaterialIcons } from "@expo/vector-icons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import {
   ActivityIndicator,
   Modal,

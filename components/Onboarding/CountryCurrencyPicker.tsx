@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import ScrollIndicator from "@/components/ui/ScrollIndicator";
 import React, { useEffect, useState } from "react";
 import {

@@ -1,7 +1,7 @@
 // Renders animated success content inside the existing global alert modal.
 import successAnimation from "@/assets/animations/success-check.json";
 import CommonButton from "@/components/CommonButton";
-import { MaterialIcons } from "@expo/vector-icons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import LottieView from "lottie-react-native";
 import { useEffect, useRef, useState } from "react";
 import {

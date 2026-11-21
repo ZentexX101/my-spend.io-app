@@ -4,7 +4,7 @@ import CardIcon from "@/assets/icons/onboarding/ion_card-outline.svg";
 import RocketIcon from "@/assets/icons/onboarding/mingcute_rocket-line.svg";
 import BellIcon from "@/assets/icons/onboarding/solar_bell-linear.svg";
 import CommonButton from "@/components/CommonButton";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { ReactElement } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SvgProps } from "react-native-svg";

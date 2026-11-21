@@ -5,7 +5,7 @@ import UserAvatar from "@/components/Profile/UserAvatar";
 import Logo from "@/components/ui/Logo";
 import ScalePressable from "@/components/ui/ScalePressable";
 import type { User } from "@/types/User";
-import { Feather } from "@expo/vector-icons";
+import Feather from "@expo/vector-icons/Feather";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef } from "react";
 import { Text, View } from "react-native";

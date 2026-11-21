@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { forwardRef } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
 

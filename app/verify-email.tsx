@@ -3,7 +3,7 @@ import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useAuth } from "@/providers/AuthContexProvider";
 import { sessionRoute } from "@/utils/sessionRoute";
 import { getErrorMessage } from "@/utils/errrorHandler";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect } from "react";
 import { Text, View } from "react-native";

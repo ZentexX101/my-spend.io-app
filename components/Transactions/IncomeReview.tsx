@@ -4,7 +4,7 @@ import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import IncomeSummary from "@/components/Income/IncomeSummary";
 import ScalePressable from "@/components/ui/ScalePressable";
 import type { IncomeDraft } from "@/types/Transaction";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { StatusBar } from "expo-status-bar";
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";

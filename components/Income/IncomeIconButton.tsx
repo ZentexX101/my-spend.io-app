@@ -1,5 +1,5 @@
 // Provides Income icon actions with the same press animation as Home cards.
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { cssInterop } from "nativewind";
 import type { ComponentProps } from "react";
 import { View } from "react-native";
