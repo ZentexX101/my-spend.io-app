@@ -9,6 +9,7 @@ export async function exportFile(
   uri: string,
   name: string,
   mimeType: string,
+  assertCurrent: () => void = () => {},
 ): Promise<"saved" | "shared" | "cancelled"> {
   if (!FileSystem.cacheDirectory)
     throw new Error("File storage is unavailable.");
@@ -17,6 +18,7 @@ export async function exportFile(
   const temporaryUri = `${temporaryDirectory}${safeName}`;
 
   try {
+    assertCurrent();
     await FileSystem.makeDirectoryAsync(temporaryDirectory, {
       intermediates: true,
     });
@@ -34,21 +36,26 @@ export async function exportFile(
     }
 
     if (Platform.OS === "android") {
+      assertCurrent();
       const permission =
         await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
       if (!permission.granted) return "cancelled";
+      assertCurrent();
       const base64 = await FileSystem.readAsStringAsync(temporaryUri, {
         encoding: FileSystem.EncodingType.Base64,
       });
+      assertCurrent();
       const target = await FileSystem.StorageAccessFramework.createFileAsync(
         permission.directoryUri,
         safeName,
         mimeType,
       );
       try {
+        assertCurrent();
         await FileSystem.writeAsStringAsync(target, base64, {
           encoding: FileSystem.EncodingType.Base64,
         });
+        assertCurrent();
       } catch (error) {
         // A failed write should not leave an empty exported document.
         await FileSystem.deleteAsync(target, { idempotent: true }).catch(
@@ -62,6 +69,7 @@ export async function exportFile(
     if (!(await Sharing.isAvailableAsync())) {
       throw new Error("Saving/sharing files is not available on this device.");
     }
+    assertCurrent();
     await Sharing.shareAsync(temporaryUri, { mimeType, dialogTitle: safeName });
     // Opening a share sheet is not proof that the user saved the file.
     return "shared";

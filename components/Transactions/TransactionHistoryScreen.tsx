@@ -1,6 +1,8 @@
 import type { QueryKey } from "@tanstack/react-query";
 import useScreenRefresh from "@/hooks/useScreenRefresh";
 import DataRegion from "@/components/ui/DataRegion";
+import useLogExport from "@/hooks/useLogExport";
+import LoadingDots from "@/components/ui/LoadingDots";
 import { getErrorMessage } from "@/utils/errrorHandler";
 // Shared history shell: search, filters and row actions; feature adapters own the data.
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
@@ -132,6 +134,7 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
   }));
 
   const onRemoteChange=remote?.onChange;
+  const csvExport = useLogExport(entity, filters, search);
   useEffect(()=>{if(!onRemoteChange)return;const timer=setTimeout(()=>onRemoteChange(filters,search),200);return()=>clearTimeout(timer);},[filters,search,onRemoteChange]);
   // Reserve the tab bar and floating logo's overhang.
   const filterBottomClearance = bottom + TAB_BAR_HEIGHT + 24;
@@ -317,11 +320,17 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
                   label={`Filter ${entity.toLowerCase()} log`}
                   onPress={openFilter}
                 />
-                <IncomeIconButton
-                  icon="download-outline"
-                  label={`Download ${entity.toLowerCase()} log`}
-                  onPress={() => comingNext(`${entity} export`)}
-                />
+                {csvExport.busy ? (
+                  <View className="h-11 w-11 items-center justify-center" accessibilityState={{busy: true}}>
+                    <LoadingDots label={`Exporting ${entity.toLowerCase()} log`} height={44} />
+                  </View>
+                ) : (
+                  <IncomeIconButton
+                    icon="download-outline"
+                    label={`Download ${entity.toLowerCase()} log`}
+                    onPress={() => void csvExport.run()}
+                  />
+                )}
                 <IncomeIconButton
                   icon="add"
                   label={`Add ${entity.toLowerCase()}`}

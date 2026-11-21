@@ -127,7 +127,6 @@ export default function LoanScreen() {
               entity="Loan"
               periodLabel="All saved loans"
               onReports={() => comingNext("Loan reports")}
-              onDateRange={() => comingNext("Overview date selection")}
               onAdd={add}
             />
             <DataRegion

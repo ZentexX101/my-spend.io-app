@@ -2,6 +2,7 @@
 import ChevronLeft from "@/assets/icons/transactions/calendar-chevron-left.svg";
 import ChevronRight from "@/assets/icons/transactions/calendar-chevron-right.svg";
 import CommonButton from "@/components/CommonButton";
+import { selectOverviewDate } from "@/utils/overviewRange";
 import CalendarSkeleton from "@/components/ui/CalendarSkeleton";
 import FlashCalendarGrid from "@/components/ui/FlashCalendarGrid";
 import ScalePressable from "@/components/ui/ScalePressable";
@@ -71,6 +72,7 @@ type CalendarDatePickerProps = BaseProps &
         viewportWidth: number;
         bottomClearance: number;
         onApply: (value: DateRange) => void;
+        overviewInteraction?: boolean;
       }
   );
 
@@ -134,12 +136,33 @@ function CalendarHeader({
 function CalendarFooter({
   canApply,
   onApply,
+  onClear,
+  canClear,
 }: {
   canApply: boolean;
   onApply: () => void;
+  onClear?: () => void;
+  canClear?: boolean;
 }) {
   return (
-    <View className="items-end px-2 pb-3 pt-3">
+    <View
+      className={
+        onClear
+          ? "flex-row items-center justify-end gap-2 px-2 pb-3 pt-3"
+          : "items-end px-2 pb-3 pt-3"
+      }
+    >
+      {onClear && (
+        <View className="flex-1">
+          <CommonButton
+            size="compact"
+            variant="secondary"
+            buttonText="Clear filter"
+            disabledCondition1={!canClear}
+            onPressFunc={onClear}
+          />
+        </View>
+      )}
       <View className="w-[120px]">
         <CommonButton
           size="compact"
@@ -164,6 +187,8 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
   const maximumDateKey = maximumDate ? toDateOnly(maximumDate) : "9999-12-31";
   const minimumDateKey = minimumDate ? toDateOnly(minimumDate) : "0000-01-01";
   const isRange = props.mode === "range";
+  const overviewInteraction =
+    props.mode === "range" && !!props.overviewInteraction;
 
   const initialValue = isRange ? props.value.startDate : props.value;
   const savedDate = parseDateOnly(initialValue);
@@ -295,6 +320,7 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
 
       // A third tap starts a new range, preserving existing behavior.
       setRange((current) => {
+        if (overviewInteraction) return selectOverviewDate(current, dateKey);
         if (!current.startDate || current.endDate) {
           return { startDate: dateKey, endDate: "" };
         }
@@ -310,7 +336,7 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
             };
       });
     },
-    [isRange, minimumDateKey, maximumDateKey],
+    [isRange, minimumDateKey, maximumDateKey, overviewInteraction],
   );
 
   // Start-only ranges remain valid for open-ended filters.
@@ -383,9 +409,13 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
               className="h-7 pt-1 text-center font-PlusJakartaSans-Regular text-xs text-primaryGray"
             >
               {!range.startDate
-                ? "Select a start date"
+                ? overviewInteraction
+                  ? "Choose a starting date"
+                  : "Select a start date"
                 : !range.endDate
-                  ? "Select an end date"
+                  ? overviewInteraction
+                    ? "Choose an end date"
+                    : "Select an end date"
                   : "Range selected"}
             </Text>
           )}
@@ -421,7 +451,25 @@ export default function CalendarDatePicker(props: CalendarDatePickerProps) {
               onLayout={handleGridLayout}
             />
           </ScrollView>
-          <CalendarFooter canApply={canApply} onApply={applySelection} />
+          <CalendarFooter
+            canApply={canApply}
+            onApply={applySelection}
+            canClear={
+              props.mode === "range" &&
+              !!(props.value.startDate || props.value.endDate)
+            }
+            onClear={
+              overviewInteraction
+                ? () => {
+                    if (!ready || closingRef.current || props.mode !== "range")
+                      return;
+                    setRange({ startDate: "", endDate: "" });
+                    props.onApply({ startDate: "", endDate: "" });
+                    close();
+                  }
+                : undefined
+            }
+          />
         </View>
         {!ready && (
           <CalendarSkeleton

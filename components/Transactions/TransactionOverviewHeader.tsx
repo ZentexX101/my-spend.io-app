@@ -31,7 +31,7 @@ export default function TransactionOverviewHeader({
   title?: string;
   periodLabel: string;
   onReports: () => void;
-  onDateRange: () => void;
+  onDateRange?: () => void;
   onAdd: () => void;
 }) {
   const router = useRouter();
@@ -73,11 +73,13 @@ export default function TransactionOverviewHeader({
           />
         </View>
 
-        <IncomeIconButton
-          icon="calendar-outline"
-          label="Change overview date range"
-          onPress={onDateRange}
-        />
+        {onDateRange && (
+          <IncomeIconButton
+            icon="calendar-outline"
+            label="Change overview date range"
+            onPress={onDateRange}
+          />
+        )}
         <IncomeIconButton
           icon="add"
           label={`Add ${entity.toLowerCase()}`}
