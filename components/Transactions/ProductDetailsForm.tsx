@@ -1,3 +1,4 @@
+import { useFormCurrency } from "@/hooks/useFormCurrency";
 import { useCatalogOptions, useCatalogDraftLock } from "@/providers/CatalogProvider";
 // Product Details body: shared selectors, bounded pickers and keyboard-safe inputs.
 import ProductCategoryIcon from "@/components/Transactions/ProductCategoryIcon";
@@ -150,6 +151,7 @@ const CATEGORY_SECTIONS = groupTransactionOptions(
   "Most Used Categories",
   "All Categories",
 );
+  const currencyHint = useFormCurrency();
   const isEditing = variant === "edit";
   const scrollRef = useRef<ScrollView>(null);
   const layouts = useRef<Partial<Record<Field, LayoutRectangle>>>({});
@@ -355,7 +357,7 @@ const CATEGORY_SECTIONS = groupTransactionOptions(
         <ProductInput
           isEditing={isEditing}
           label="Purchase Price *"
-          placeholder="$0"
+          placeholder={currencyHint.placeholder}
           keyboardType="decimal-pad"
           value={draft.price}
           error={errors.price}

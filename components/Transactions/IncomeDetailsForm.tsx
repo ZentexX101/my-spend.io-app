@@ -1,3 +1,4 @@
+import { useFormCurrency } from "@/hooks/useFormCurrency";
 import { useCatalogOptions, useCatalogDraftLock } from "@/providers/CatalogProvider";
 // Collects income details, manages anchored pickers,
 // and keeps the optional Notes input visible during keyboard changes.
@@ -75,6 +76,7 @@ export default function IncomeDetailsForm({
   const PAYMENT_METHOD_OPTIONS = useCatalogOptions("Transaction", DEFAULT_PAYMENT_METHOD_OPTIONS);
   useCatalogDraftLock("Transaction", draft.paymentMethod);
 
+  const currencyHint = useFormCurrency();
   const isEditing = variant === "edit";
   const [showNotes, setShowNotes] = useState(isEditing);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -260,7 +262,7 @@ export default function IncomeDetailsForm({
           <View className="flex-row items-center">
             {isEditing && (
               <Text className="font-PlusJakartaSans-medium-500 text-[15px] text-primaryBlack">
-                $
+                {currencyHint.prefix}
               </Text>
             )}
             <TextInput
@@ -268,7 +270,7 @@ export default function IncomeDetailsForm({
               accessibilityLabel="Income amount"
               className={`min-w-0 flex-1 p-0 text-primaryBlack ${isEditing ? "font-PlusJakartaSans-medium-500 text-[15px]" : "font-PlusJakartaSans-medium-500 text-sm"}`}
               keyboardType="decimal-pad"
-              placeholder={isEditing ? "0" : "$0"}
+              placeholder={isEditing ? "0" : currencyHint.placeholder}
               placeholderTextColor="#545454"
               value={draft.amount}
               onChangeText={(value) => onChange("amount", value)}

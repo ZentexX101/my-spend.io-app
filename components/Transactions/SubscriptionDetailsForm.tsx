@@ -1,3 +1,4 @@
+import { useFormCurrency } from "@/hooks/useFormCurrency";
 import {
   useCatalogOptions,
   useCatalogDraftLock,
@@ -107,6 +108,7 @@ export default function SubscriptionDetailsForm({
     "Most Used Categories",
     "All Categories",
   );
+  const currencyHint = useFormCurrency();
   const isEditing = variant === "edit";
   const inputs = useRef<Partial<Record<Field, TextInput | null>>>({});
   const scrollRef = useRef<ScrollView>(null);
@@ -364,7 +366,7 @@ export default function SubscriptionDetailsForm({
           onLayout={measure("billingFrequency")}
           onPress={() => open("billingFrequency")}
         />
-        {input("amount", "Subscription Amount *", "$0")}
+        {input("amount", "Subscription Amount *", currencyHint.placeholder)}
         {DATE_FIELDS.map(({ field, label }) => (
           <TransactionSelectField
             key={field}

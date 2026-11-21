@@ -1,3 +1,4 @@
+import { useFormCurrency } from "@/hooks/useFormCurrency";
 // Controlled Loan details, shared pickers, inline errors and a validated Next callback.
 // The parent keyboard controller owns resizing; this body only reveals focused fields.
 import CommonButton from "@/components/CommonButton";
@@ -82,6 +83,7 @@ export default function LoanDetailsForm({
   children?: ReactNode;
 }) {
   const { bottom } = useSafeAreaInsets();
+  const currencyHint = useFormCurrency();
   const isEditing = variant === "edit";
   const inputs = useRef<Partial<Record<InputField, TextInput | null>>>({});
   const scroll = useRef<ScrollView>(null);
@@ -330,11 +332,11 @@ export default function LoanDetailsForm({
             onLayout={measure("loanType")}
             onPress={() => request({ kind: "picker", field: "loanType" })}
           />
-          {input("totalLoanAmount", "Loan Amount *", "$0")}
+          {input("totalLoanAmount", "Loan Amount *", currencyHint.placeholder)}
           {draft.loanType === "instalment" ? (
             <>
               {input("paidAmount", "Paid (If any)", "Optional")}
-              {input("instalmentAmount", "Installment Amount *", "$0")}
+              {input("instalmentAmount", "Installment Amount *", currencyHint.placeholder)}
             </>
           ) : (
             input("interestPercentage", "Interest Percentage *", "0%")

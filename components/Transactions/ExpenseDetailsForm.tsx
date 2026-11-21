@@ -1,3 +1,4 @@
+import { useFormCurrency } from "@/hooks/useFormCurrency";
 import ProductDocumentsForm from "@/components/Transactions/ProductDocumentsForm";
 import type { useProductFlow } from "@/hooks/useProductFlow";
 import {
@@ -196,6 +197,7 @@ export const ExpenseDetailsForm = ({
   );
   useCatalogDraftLock("Transaction", draft.paymentMethod);
 
+  const currencyHint = useFormCurrency();
   const isEditing = variant === "edit";
   const { showError } = useAlertDialog();
 
@@ -630,7 +632,7 @@ export const ExpenseDetailsForm = ({
         <ExpenseInput
           isEditing={isEditing}
           label="Enter amount *"
-          placeholder="$0"
+          placeholder={currencyHint.placeholder}
           inputRef={amountRef}
           value={draft.amount}
           errorMessage={errors.amount}
