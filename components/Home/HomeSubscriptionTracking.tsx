@@ -12,7 +12,6 @@ import ScalePressable from "@/components/ui/ScalePressable";
 import type { HomeSubscription } from "@/types/Home";
 import { Image } from "expo-image";
 import { ScrollView, Text, View } from "react-native";
-import HomeRefreshDots from "./HomeRefreshDots";
 
 interface HomeSubscriptionTrackingProps {
   subscriptions: HomeSubscription[];
@@ -147,10 +146,6 @@ export const HomeSubscriptionTracking = ({
           <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
             Subscription Tracking
           </Text>
-          <HomeRefreshDots
-            source="subscriptions"
-            label="Refreshing subscription tracking"
-          />
         </View>
 
         <ScalePressable

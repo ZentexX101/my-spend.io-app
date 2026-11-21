@@ -1,4 +1,3 @@
-import HomeRefreshDots from "./HomeRefreshDots";
 import NotificationBell from "@/components/Notification/NotificationBell";
 // Displays the Home balance header and opens Settings from the avatar.
 // Reuses UserAvatar so photo loading and initial fallback stay consistent.
@@ -71,12 +70,6 @@ export default function HomeHeader({
           <Text className="font-PlusJakartaSans-Regular text-xs text-white">
             Balance
           </Text>
-          <HomeRefreshDots
-            source="homeStats"
-            label="Refreshing Home totals"
-            color="white"
-            height={16}
-          />
         </View>
 
         {balanceLoading ? (

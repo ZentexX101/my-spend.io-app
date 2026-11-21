@@ -135,12 +135,12 @@ export default function BudgetScreen() {
           }}
         />
       )}
-      {summary === undefined ? (
+      {(query.isFetching || (summary === undefined && !query.isError)) ? (
         <LoadingPulse
           accessibilityLabel="Loading Budget"
           className="h-40 rounded-xl bg-inputField"
         />
-      ) : !summary.hasBudget ? (
+      ) : summary === undefined ? null : !summary.hasBudget ? (
         <PlanningEmpty
           title="Plan your month"
           message="Set expected income and category limits. This does not add transactions."
@@ -157,7 +157,7 @@ export default function BudgetScreen() {
       ) : (
         <>
           <BudgetOverviewCard summary={summary} money={money} />
-          {insight.data && (
+          {insight.isFetching ? (<LoadingPulse accessibilityLabel="Loading Budget insight" className="h-20 rounded-xl bg-inputField" />) : insight.data && (
             <View className="gap-2 rounded-2xl border border-inputFieldBorder bg-lightPrimaryGreen p-4">
               <Text className="text-sm text-primaryBlack">
                 {insight.data.title}

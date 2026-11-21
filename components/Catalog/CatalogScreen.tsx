@@ -1,3 +1,4 @@
+import useReadFetching from "@/hooks/useReadFetching";
 // Six website catalog groups, one active list; custom edits stay session-local.
 import { useState, useEffect } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
@@ -24,7 +25,9 @@ import EditIcon from "@/assets/icons/income/income-edit-field.svg";
 export default function CatalogScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ type?: string }>();
-  const { custom, save, remove, loading, pending: catalogBusy, error: loadError, refetch } = useCatalog();
+  const fetching = useReadFetching([["catalog", "custom"]]);
+  const { custom, save, remove, loading: initialLoading, pending: catalogBusy, error: loadError, refetch } = useCatalog();
+  const loading = initialLoading || fetching;
   const { showInfo, showError, showAlert } = useAlertDialog();
   const [type, setType] = useState<CatalogType>("Income");
   const [all, setAll] = useState(false);
@@ -93,7 +96,7 @@ export default function CatalogScreen() {
           }
         />
       </View>
-      {loadError ? <CommonButton variant="secondary" buttonText="Unable to load categories. Retry" onPressFunc={refetch} /> : loading ? <View accessibilityLabel="Loading categories" accessibilityRole="progressbar" className="gap-3">{[0,1,2,3,4].map(key => <View key={key} className="h-11 rounded bg-inputField" />)}</View> : (all ? rows : rows.slice(0, 5)).map((row) => (
+      {loading ? <View accessibilityLabel="Loading categories" accessibilityRole="progressbar" className="gap-3">{[0,1,2,3,4].map(key => <View key={key} className="h-11 rounded bg-inputField" />)}</View> : loadError ? <CommonButton variant="secondary" buttonText="Unable to load categories. Retry" onPressFunc={refetch} /> : (all ? rows : rows.slice(0, 5)).map((row) => (
         <View key={row.id} className="gap-2">
           <View className="min-h-11 flex-row items-center gap-2">
             <CatalogIcon type={type} id={row.id} name={row.name} color={custom.find(item => item.id === row.id)?.color} />

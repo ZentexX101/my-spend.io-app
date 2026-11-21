@@ -1,3 +1,4 @@
+import ReadLoadingRegion from "@/components/ui/ReadLoadingRegion";
 import { useProfileData } from "@/hooks/useProfileData";
 import {
   normalizeProfilePhone,
@@ -432,121 +433,123 @@ export default function ProfileScreen({ onReady }: { onReady?: () => void }) {
           }}
         >
           {refresh.feedback}
-          <View className="rounded-lg border border-inputFieldBorder px-3 py-4">
-            <View className="flex-row items-center gap-2.5">
-              <UserAvatar
-                user={
-                  user
-                    ? {
-                        ...user,
-                        firstName: saved.firstName,
-                        lastName: saved.lastName,
-                      }
-                    : null
-                }
-              />
+          <ReadLoadingRegion loading={refresh.fetching}>
+            <View className="rounded-lg border border-inputFieldBorder px-3 py-4">
+              <View className="flex-row items-center gap-2.5">
+                <UserAvatar
+                  user={
+                    user
+                      ? {
+                          ...user,
+                          firstName: saved.firstName,
+                          lastName: saved.lastName,
+                        }
+                      : null
+                  }
+                />
 
-              <View className="min-w-0 flex-1 gap-1">
-                <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
-                  {name}
-                </Text>
-
-                <View className="flex-row items-center gap-1">
-                  <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
-                    {PLAN_LABELS[user?.subscriptionType?.toLowerCase() ?? ""] ??
-                      "Account"}
+                <View className="min-w-0 flex-1 gap-1">
+                  <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
+                    {name}
                   </Text>
 
-                  <View className="h-3 w-3 items-center justify-center">
-                    <CrownIcon color="#888888" />
+                  <View className="flex-row items-center gap-1">
+                    <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
+                      {PLAN_LABELS[user?.subscriptionType?.toLowerCase() ?? ""] ??
+                        "Account"}
+                    </Text>
+
+                    <View className="h-3 w-3 items-center justify-center">
+                      <CrownIcon color="#888888" />
+                    </View>
                   </View>
                 </View>
+
+                {/* Account-card editing is temporarily hidden. */}
               </View>
-
-              {/* Account-card editing is temporarily hidden. */}
             </View>
-          </View>
 
-          <SectionHeading
-            title="Personal Information"
-            editing={personalEditing}
-            disabled={saving}
-            onEdit={() => beginEdit("personal")}
-          />
+            <SectionHeading
+              title="Personal Information"
+              editing={personalEditing}
+              disabled={saving}
+              onEdit={() => beginEdit("personal")}
+            />
 
-          <ProfileField
-            label="First Name"
-            value={personalEditing ? draft.firstName : saved.firstName}
-            editing={personalEditing}
-            disabled={saving}
-            onChange={(value) => change("firstName", value)}
-          />
-          <ProfileField
-            label="Last Name"
-            value={personalEditing ? draft.lastName : saved.lastName}
-            editing={personalEditing}
-            disabled={saving}
-            onChange={(value) => change("lastName", value)}
-          />
-          <ProfileField label="Email Address" value={user?.email ?? ""} />
-          <ProfileField
-            label="Phone Number"
-            value={personalEditing ? draft.phone : saved.phone}
-            editing={personalEditing}
-            disabled={saving}
-            phone
-            onChange={(value) => change("phone", value)}
-          />
+            <ProfileField
+              label="First Name"
+              value={personalEditing ? draft.firstName : saved.firstName}
+              editing={personalEditing}
+              disabled={saving}
+              onChange={(value) => change("firstName", value)}
+            />
+            <ProfileField
+              label="Last Name"
+              value={personalEditing ? draft.lastName : saved.lastName}
+              editing={personalEditing}
+              disabled={saving}
+              onChange={(value) => change("lastName", value)}
+            />
+            <ProfileField label="Email Address" value={user?.email ?? ""} />
+            <ProfileField
+              label="Phone Number"
+              value={personalEditing ? draft.phone : saved.phone}
+              editing={personalEditing}
+              disabled={saving}
+              phone
+              onChange={(value) => change("phone", value)}
+            />
 
-          {actions("personal")}
+            {actions("personal")}
 
-          <SectionHeading
-            title="Address"
-            editing={section === "address"}
-            disabled={saving}
-            onEdit={() => beginEdit("address")}
-          />
+            <SectionHeading
+              title="Address"
+              editing={section === "address"}
+              disabled={saving}
+              onEdit={() => beginEdit("address")}
+            />
 
-          {(["country", "currency", "userTimeZone"] as const).map((key) =>
-            section === "address" ? (
-              <ScalePressable
-                key={key}
-                accessibilityRole="button"
-                accessibilityLabel={`Choose ${key}`}
-                onPress={() => openPicker(key)}
-                className="min-h-16 justify-center gap-1.5 border-b border-inputFieldBorder py-3"
-              >
-                {({ pressed }) => (
-                  <>
-                    <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryGray">
-                      {key === "country"
-                        ? "Country"
-                        : key === "currency"
-                          ? "Currency"
-                          : "Timezone"}
-                    </Text>
-                    <Text
-                      className={`font-PlusJakartaSans-medium-500 text-sm ${
-                        pressed ? "text-primaryGreen" : "text-primaryBlack"
-                      }`}
-                    >
-                      {draft[key] || "Choose an option"}
-                    </Text>
-                  </>
-                )}
-              </ScalePressable>
-            ) : (
-              <ProfileField
-                key={key}
-                label={key === "country" ? "Country" : "Currency"}
-                value={saved[key]}
-              />
-            ),
-          )}
+            {(["country", "currency", "userTimeZone"] as const).map((key) =>
+              section === "address" ? (
+                <ScalePressable
+                  key={key}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Choose ${key}`}
+                  onPress={() => openPicker(key)}
+                  className="min-h-16 justify-center gap-1.5 border-b border-inputFieldBorder py-3"
+                >
+                  {({ pressed }) => (
+                    <>
+                      <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryGray">
+                        {key === "country"
+                          ? "Country"
+                          : key === "currency"
+                            ? "Currency"
+                            : "Timezone"}
+                      </Text>
+                      <Text
+                        className={`font-PlusJakartaSans-medium-500 text-sm ${
+                          pressed ? "text-primaryGreen" : "text-primaryBlack"
+                        }`}
+                      >
+                        {draft[key] || "Choose an option"}
+                      </Text>
+                    </>
+                  )}
+                </ScalePressable>
+              ) : (
+                <ProfileField
+                  key={key}
+                  label={key === "country" ? "Country" : "Currency"}
+                  value={saved[key]}
+                />
+              ),
+            )}
 
-          {actions("address")}
+            {actions("address")}
 
-          {data.error && <DataRegion error={data.error} retry={data.refetch} />}
+            {data.error && <DataRegion error={data.error} retry={data.refetch} />}
+          </ReadLoadingRegion>
         </ProfileScrollView>
 
         <ScrollIndicator

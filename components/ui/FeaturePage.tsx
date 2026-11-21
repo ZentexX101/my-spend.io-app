@@ -1,3 +1,4 @@
+import ReadLoadingRegion from "@/components/ui/ReadLoadingRegion";
 // Shared lightweight feature shell: existing native route motion, insets and footer geometry.
 import { useCallback, useEffect, useRef, useState, type ReactNode, type ReactElement } from "react";
 import { Text, View, type RefreshControlProps } from "react-native";
@@ -28,6 +29,7 @@ export default function FeaturePage({
   scroll = true,
   refreshScopes = [],
   refreshEnabled = true,
+  refreshBody = false,
   notifications = false,
 }: {
   title: string;
@@ -36,6 +38,7 @@ export default function FeaturePage({
   scroll?: boolean;
   refreshScopes?: QueryKey[];
   refreshEnabled?: boolean;
+  refreshBody?: boolean;
   notifications?: boolean;
 }) {
   const refresh = useScreenRefresh(refreshScopes, refreshEnabled);
@@ -78,7 +81,15 @@ export default function FeaturePage({
       />
       <View className="flex-1" style={{ paddingBottom: 80 + insets.bottom }}>
         {refreshScopes.length > 0 && refresh.feedback}
-        {scroll ? <FeatureScroll refreshControl={refresh.control}>{children}</FeatureScroll> : children}
+        {scroll ? (
+          <FeatureScroll refreshControl={refresh.control}>
+            {refreshBody ? (
+              <ReadLoadingRegion loading={refresh.fetching}>
+                {children}
+              </ReadLoadingRegion>
+            ) : children}
+          </FeatureScroll>
+        ) : children}
         {!ready && (
           <View
             pointerEvents="none"

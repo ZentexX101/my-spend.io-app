@@ -3,15 +3,25 @@ import { Text, View } from "react-native";
 import { useInbox } from "@/hooks/useInbox";
 import { inboxTime } from "@/api/apis/notificationService";
 import ScalePressable from "@/components/ui/ScalePressable";
+import useReadFetching from "@/hooks/useReadFetching";
+import LoadingDots from "@/components/ui/LoadingDots";
 export default function RecentNotifications() {
   const data = useInbox();
+  const countFetching = useReadFetching([["inbox", "count"]]);
   return (
     <View className="gap-2" accessibilityState={{ busy: data.refreshing }}>
       <View className="flex-row items-center justify-between">
-        <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
-          Recent Notifications{" "}
-          {data.unread === undefined ? "" : "(" + data.unread + " unread)"}
-        </Text>
+        <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-1">
+          <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
+            Recent Notifications{" "}
+            {countFetching || data.unread === undefined
+              ? ""
+              : "(" + data.unread + " unread)"}
+          </Text>
+          {countFetching && (
+            <LoadingDots label="Loading unread count" height={20} />
+          )}
+        </View>
         <ScalePressable
           disabled={data.busy || !data.unread}
           onPress={() => {
@@ -24,7 +34,7 @@ export default function RecentNotifications() {
           </Text>
         </ScalePressable>
       </View>
-      {data.loading ? (
+      {data.loading || data.refreshing ? (
         <View
           accessibilityRole="progressbar"
           accessibilityLabel="Loading recent notifications"
@@ -47,12 +57,12 @@ export default function RecentNotifications() {
           </Text>
         </ScalePressable>
       )}
-      {!data.loading && !data.error && !data.messages.length && (
+      {!(data.loading || data.refreshing) && !data.error && !data.messages.length && (
         <Text className="font-PlusJakartaSans-Regular text-xs text-primaryGray">
           No recent notifications.
         </Text>
       )}
-      {data.messages.map((row) => (
+      {(!(data.loading || data.refreshing) ? data.messages : []).map((row) => (
         <ScalePressable
           key={row.notificationId}
           disabled={data.busy || row.isRead}

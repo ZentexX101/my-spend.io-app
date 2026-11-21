@@ -1,6 +1,6 @@
 import LoadingPulse from "@/components/ui/LoadingPulse";
 import { getErrorMessage } from "@/utils/errrorHandler";
-// Independent account/filter queries: loading/error is local to a region; cached values remain mounted.
+// Independent account/filter queries: loading/error is local to a region; initial placeholders replay for every fetch.
 import { reportRead } from "@/api/apis/reportService";
 import { useAuth } from "@/providers/AuthContexProvider";
 import { useAppActive } from "@/hooks/useAppActive";
@@ -63,7 +63,7 @@ export default function RemoteReport<T>({
   }, [summary, active, foreground, query.data, identity, mountedIdentity]);
   return (
     <View style={!summary ? { minHeight: height } : undefined}>
-      {(query.data === undefined || !renderContent) && filter && (
+      {(query.isFetching || query.data === undefined || !renderContent) && filter && (
         <View className="flex-row items-center gap-2 py-2">
           <Text className="min-w-0 flex-1 font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
             {filter.title}
@@ -89,11 +89,11 @@ export default function RemoteReport<T>({
           </Text>
         </ScalePressable>
       )}
-      {query.data !== undefined && renderContent ? (
+      {!query.isFetching && query.data !== undefined && renderContent ? (
         children(query.data)
-      ) : summary && !query.isError ? (
+      ) : summary && (query.isFetching || !query.isError) ? (
         <ReportSummarySkeleton path={path} active={active} />
-      ) : !query.isError ? (
+      ) : query.isFetching || !query.isError ? (
         <LoadingPulse active={active}
           accessibilityLabel="Loading report section"
           accessibilityState={{ busy: true }}

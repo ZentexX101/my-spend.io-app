@@ -1,4 +1,4 @@
-import LoadingDots from "@/components/ui/LoadingDots";
+import LoadingPulse from "@/components/ui/LoadingPulse";
 import { Ionicons } from "@expo/vector-icons";
 import {
   PlanningBadge,
@@ -19,10 +19,10 @@ export default function HomePlanningSummary() {
   const navigate = useFeatureNavigation();
   const query = useBudgetSummary(monthKey());
   const recent = useNotesList({ page: 1, limit: 4 });
-  const notes = recent.data?.notes ?? [];
+  const notes = recent.isFetching ? [] : (recent.data?.notes ?? []);
 
   const { user } = useAuth();
-  const summary = query.data?.hasBudget ? query.data : null;
+  const summary = !query.isFetching && query.data?.hasBudget ? query.data : null;
   const [year, month] = (query.data?.month ?? monthKey())
     .split("-")
     .map(Number);
@@ -46,13 +46,8 @@ export default function HomePlanningSummary() {
           description={monthLabel}
           icon="wallet-outline"
         />
-        <View className="h-5 justify-center">
-          {query.isFetching && query.data !== undefined && (
-            <LoadingDots label="Refreshing monthly budget" height={20} />
-          )}
-        </View>
-        {query.data === undefined && !query.isError ? (
-          <View
+        {(query.isFetching || (query.data === undefined && !query.isError)) ? (
+          <LoadingPulse
             accessibilityLabel="Loading monthly Budget"
             className="h-12 rounded bg-inputField"
           />
@@ -132,7 +127,7 @@ export default function HomePlanningSummary() {
               </ScalePressable>
             </View>
           </>
-        ) : query.data?.hasBudget === false ? (
+        ) : !query.isFetching && query.data?.hasBudget === false ? (
           <>
             <View className="items-center gap-2 py-2">
               <View className="h-10 w-10 items-center justify-center rounded-full bg-lightPrimaryGreen">
@@ -195,13 +190,8 @@ export default function HomePlanningSummary() {
             />
           </ScalePressable>
         </View>
-        <View className="h-5 justify-center">
-          {recent.isFetching && recent.data !== undefined && (
-            <LoadingDots label="Refreshing recent notes" height={20} />
-          )}
-        </View>
-        {recent.data === undefined && !recent.isError && (
-          <View
+        {(recent.isFetching || (recent.data === undefined && !recent.isError)) && (
+          <LoadingPulse
             accessibilityLabel="Loading Recent Notes"
             className="h-24 rounded-lg bg-inputField"
           />
@@ -259,7 +249,7 @@ export default function HomePlanningSummary() {
             />
           </ScalePressable>
         ))}
-        {recent.data && notes.length === 0 && (
+        {!recent.isFetching && recent.data && notes.length === 0 && (
           <View className="items-center gap-2 py-2">
             <View className="h-10 w-10 items-center justify-center rounded-full bg-inputField">
               <Ionicons
@@ -277,7 +267,7 @@ export default function HomePlanningSummary() {
             </Text>
           </View>
         )}
-        {!notes.length && recent.data && (
+        {!notes.length && !recent.isFetching && recent.data && (
           <CommonButton
             size="compact"
             buttonText="Create Note"

@@ -1,3 +1,4 @@
+import useReadFetching from "@/hooks/useReadFetching";
 // Shows the latest saved expenses on Home, or the existing empty state.
 import InlineRetry from "@/components/ui/InlineRetry";
 import DataRegion from "@/components/ui/DataRegion";
@@ -10,7 +11,6 @@ import { formatIncomeAmount } from "@/utils/income";
 import { useRouter } from "expo-router";
 import { useMemo } from "react";
 import { Text, View } from "react-native";
-import HomeRefreshDots from "./HomeRefreshDots";
 
 const RECENT_EXPENSE_LIMIT = 5;
 
@@ -18,6 +18,7 @@ export default function HomeRecentExpenses() {
   const router = useRouter();
   const { entries, loading, error, refetch } = useExpensePreview();
 
+  const fetching = useReadFetching([["expenses", "collection"]]);
   const recentExpenses = useMemo(
     () =>
       [...entries]
@@ -26,8 +27,13 @@ export default function HomeRecentExpenses() {
     [entries],
   );
 
-  if (!recentExpenses.length && (loading || error))
-    return <DataRegion loading={loading} error={error} retry={refetch} />;
+  if (loading || fetching || (!recentExpenses.length && error))
+    return (
+      <View className="gap-2">
+        <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">Recent Expenses</Text>
+        <DataRegion loading={loading || fetching} error={error} retry={refetch} />
+      </View>
+    );
   if (!recentExpenses.length) {
     return (
       <HomeRecentExpensesEmpty
@@ -48,10 +54,6 @@ export default function HomeRecentExpenses() {
           <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
             Recent Expenses
           </Text>
-          <HomeRefreshDots
-            source="expenses"
-            label="Refreshing recent expenses"
-          />
         </View>
 
         <ScalePressable

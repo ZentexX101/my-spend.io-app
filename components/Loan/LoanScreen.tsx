@@ -1,3 +1,5 @@
+import LoadingPulse from "@/components/ui/LoadingPulse";
+import useReadFetching from "@/hooks/useReadFetching";
 import DataRegion from "@/components/ui/DataRegion";
 // Composes the shared history shell with Loan-specific progress cards and type groups.
 import LoanCard from "@/components/Loan/LoanCard";
@@ -28,7 +30,9 @@ import { Text, View } from "react-native";
 const onLogChange = () => {};
 export default function LoanScreen() {
   const router = useRouter();
-  const { entries, deleteLoan, loading, error, refetch } = useLoanPreview();
+  const { entries, deleteLoan, loading: initialLoading, error, refetch } = useLoanPreview();
+  const fetching = useReadFetching([["loans", "collection"], ["loanAlarms"]]);
+  const loading = initialLoading || fetching;
   const { showInfo } = useAlertDialog();
   const [today, setToday] = useState(() => toDateOnly(new Date()));
   const [collapsed, setCollapsed] = useState<LoanType[]>([]);
@@ -69,7 +73,7 @@ export default function LoanScreen() {
         entries={entries}
         remote={{
           filterLocally: true,
-          loading: loading && !entries.length,
+          loading,
           error: !entries.length ? error : undefined,
           retry: refetch,
           onChange: onLogChange,
@@ -130,12 +134,14 @@ export default function LoanScreen() {
               onAdd={add}
             />
             <DataRegion
-              loading={loading && !entries.length}
+              loading={loading}
+              keepContentWhileLoading
               error={!entries.length ? error : undefined}
               retry={refetch}
             >
               <View className="gap-2 rounded-xl bg-inputField p-2">
                 <TransactionMetricCards
+                  loading={loading}
                   metrics={[
                     {
                       label: "Total Loan",
@@ -155,7 +161,12 @@ export default function LoanScreen() {
                   <Text className="mb-2 font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
                     Upcoming Installment
                   </Text>
-                  {stats.upcoming ? (
+                  {loading ? (
+                    <LoadingPulse
+                      accessibilityLabel="Loading upcoming installment"
+                      className="h-20 rounded-lg bg-inputField"
+                    />
+                  ) : stats.upcoming ? (
                     <LoanCard
                       entry={stats.upcoming}
                       upcoming

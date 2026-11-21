@@ -175,7 +175,7 @@ test("independent query failure does not block a sibling and does not keep sched
   assert.equal(ready.calls.length, 1);
   assert.equal(failed.calls.length, 0);
 });
-test("new filter/account never reveals a queued old response; ready region is retained on blur/refetch", () => {
+test("new filter/account never reveals a queued old response; cached data remains available after an error", () => {
   const h = regionHarness();
   h.render();
   h.setProps({ params: { days: "30" } });
@@ -196,6 +196,32 @@ test("new filter/account never reveals a queued old response; ready region is re
   h.render();
   assert.equal(h.calls.at(-1).amount, 30);
   assert.equal(h.pending(), 0);
+});
+
+test("cached summary and chart replay loaders independently until their own fetch settles", () => {
+  const summary = regionHarness({ path: "/meta-for-income/summary" });
+  const chart = regionHarness();
+  summary.render();
+  chart.render();
+  chart.tick();
+  chart.render();
+  summary.setQuery({ data: { amount: 10 }, isFetching: true, isError: false });
+  chart.setQuery({ data: { amount: 10 }, isFetching: true, isError: false });
+  const summaryCalls = summary.calls.length;
+  const chartCalls = chart.calls.length;
+  summary.render();
+  chart.render();
+  assert.equal(summary.calls.length, summaryCalls);
+  assert.equal(chart.calls.length, chartCalls);
+  summary.setQuery({ data: { amount: 12 }, isFetching: false, isError: false });
+  summary.render();
+  chart.render();
+  assert.equal(summary.calls.at(-1).amount, 12);
+  assert.equal(chart.calls.length, chartCalls);
+  chart.setQuery({ data: { amount: 10 }, isFetching: false, isError: true });
+  chart.render();
+  assert.equal(chart.calls.at(-1).amount, 10);
+  assert.equal(chart.pending(), 0);
 });
 test("a loading section mounts its empty result normally rather than remaining in a loader", () => {
   const h = regionHarness();

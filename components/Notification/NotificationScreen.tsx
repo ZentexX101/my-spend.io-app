@@ -1,3 +1,5 @@
+import useReadFetching from "@/hooks/useReadFetching";
+import DataRegion from "@/components/ui/DataRegion";
 import Pagination from "@/components/ui/Pagination";
 import usePaginationBack from "@/hooks/usePaginationBack";
 import useLogParams from "@/hooks/useLogParams";
@@ -58,7 +60,12 @@ export default function NotificationScreen() {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
   const { showInfo, showAlert, showError, isVisible } = useAlertDialog();
-  const { entries, owners, changeReminder, loading } = useNotificationPreview();
+  const { entries, owners, changeReminder, loading: initialLoading } = useNotificationPreview();
+  const managerFetching = useReadFetching([
+    ...["expenses", "products", "loans", "subscriptions"].map(family => [family, "collection"]),
+    ...["expenseAlarms", "productAlarms", "loanAlarms", "subscriptionAlarms"].map(family => [family]),
+  ]);
+  const loading = initialLoading || managerFetching;
   const refresh = useScreenRefresh([
     ...["expenses", "products", "loans", "subscriptions"].map((family) => [
       family,
@@ -331,7 +338,7 @@ export default function NotificationScreen() {
             <View style={{ height: position.extraBottomSpace }} />
           </View>
         }
-        sections={sections}
+        sections={loading ? [] : sections}
         keyExtractor={(entry) => entry.id}
         stickySectionHeadersEnabled={false}
         showsVerticalScrollIndicator={false}
@@ -482,6 +489,7 @@ export default function NotificationScreen() {
                 </View>
               )}
             </View>
+            {loading && <DataRegion loading retry={() => {}} />}
           </View>
         }
         renderSectionHeader={({ section }) => (

@@ -1,3 +1,4 @@
+import ReadLoadingRegion from "@/components/ui/ReadLoadingRegion";
 import useScreenRefresh from "@/hooks/useScreenRefresh";
 // Read-only warranty details; exports originals or a PNG of the summary/previews.
 import CommonButton from "@/components/CommonButton";
@@ -122,7 +123,7 @@ export default function ProductDetailsScreen({
     documents.every(({ kind }) => settled[kind] === entry.documents[kind]!.uri);
 
   const download = async (kind: ProductDocumentKind | "summary") => {
-    if (exportLock.current || (kind === "summary" && !ready)) return;
+    if (exportLock.current || (kind === "summary" && (!ready || refresh.fetching))) return;
     exportLock.current = true;
     setBusy(kind);
     let capturedUri: string | undefined;
@@ -219,63 +220,65 @@ export default function ProductDetailsScreen({
           scrollEventThrottle={16}
           removeClippedSubviews={false}
         >
-          {/* Capture this laid-out content only: no header, actions or bottom navigation. */}
-          <View
-            ref={captureTarget}
-            collapsable={false}
-            onLayout={() => setLaidOut(true)}
-            className={`bg-white px-5 pb-1.5 ${compact ? "gap-2 pt-3" : "gap-3 pt-6"}`}
-          >
-            <ProductSummary
-              title="Warranty Summary"
-              draft={productEntryToDraft(entry)}
-              alertKind={entry.alert.kind}
-              alert={entry.alert}
-              compact={compact}
-            />
-            <ProductDocumentPreviews
-              documents={entry.documents}
-              onSettled={onImageSettled}
-            />
-          </View>
-          {documents.length > 0 && (
-            <View className="flex-row gap-1.5 px-5">
-              {documents.map(({ kind, label }) => (
-                <ScalePressable
-                  key={kind}
-                  wrapperStyle={{ flex: 1, minWidth: 0 }}
-                  disabled={busy !== null}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Download original ${label.toLowerCase()}`}
-                  accessibilityState={{
-                    busy: busy === kind,
-                    disabled: busy !== null,
-                  }}
-                  onPress={() => {
-                    void download(kind);
-                  }}
-                  className="min-h-11 flex-row items-center justify-center gap-1 web:cursor-pointer"
-                >
-                  {({ pressed }) => (
-                    <>
-                      <IncomeIcon
-                        name="download-outline"
-                        size={17}
-                        className={
-                          pressed ? "text-primaryGreen" : "text-primaryBlack"
-                        }
-                      />
-                      <Text
-                        className={`font-PlusJakartaSans-medium-500 text-[10px] underline ${pressed ? "text-primaryGreen" : "text-primaryBlack"}`}
-                      >
-                        {busy === kind ? "Exporting..." : "Download"}
-                      </Text>
-                    </>
-                  )}
-                </ScalePressable>
-              ))}
+          <ReadLoadingRegion loading={refresh.fetching}>
+            {/* Capture this laid-out content only: no header, actions or bottom navigation. */}
+            <View
+              ref={captureTarget}
+              collapsable={false}
+              onLayout={() => setLaidOut(true)}
+              className={`bg-white px-5 pb-1.5 ${compact ? "gap-2 pt-3" : "gap-3 pt-6"}`}
+            >
+              <ProductSummary
+                title="Warranty Summary"
+                draft={productEntryToDraft(entry)}
+                alertKind={entry.alert.kind}
+                alert={entry.alert}
+                compact={compact}
+              />
+              <ProductDocumentPreviews
+                documents={entry.documents}
+                onSettled={onImageSettled}
+              />
             </View>
-          )}
+            {documents.length > 0 && (
+              <View className="flex-row gap-1.5 px-5">
+                {documents.map(({ kind, label }) => (
+                  <ScalePressable
+                    key={kind}
+                    wrapperStyle={{ flex: 1, minWidth: 0 }}
+                    disabled={busy !== null}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Download original ${label.toLowerCase()}`}
+                    accessibilityState={{
+                      busy: busy === kind,
+                      disabled: busy !== null,
+                    }}
+                    onPress={() => {
+                      void download(kind);
+                    }}
+                    className="min-h-11 flex-row items-center justify-center gap-1 web:cursor-pointer"
+                  >
+                    {({ pressed }) => (
+                      <>
+                        <IncomeIcon
+                          name="download-outline"
+                          size={17}
+                          className={
+                            pressed ? "text-primaryGreen" : "text-primaryBlack"
+                          }
+                        />
+                        <Text
+                          className={`font-PlusJakartaSans-medium-500 text-[10px] underline ${pressed ? "text-primaryGreen" : "text-primaryBlack"}`}
+                        >
+                          {busy === kind ? "Exporting..." : "Download"}
+                        </Text>
+                      </>
+                    )}
+                  </ScalePressable>
+                ))}
+              </View>
+            )}
+          </ReadLoadingRegion>
         </Animated.ScrollView>
         {layoutReady && (
           <ScrollIndicator
@@ -299,7 +302,7 @@ export default function ProductDetailsScreen({
           }
           condition={busy === "summary"}
           showLoadingIndicator
-          disabledCondition1={!ready || busy !== null}
+          disabledCondition1={!ready || busy !== null || refresh.fetching}
           onPressFunc={() => {
             void download("summary");
           }}

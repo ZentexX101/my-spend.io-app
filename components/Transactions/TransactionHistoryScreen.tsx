@@ -370,7 +370,7 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
         ref={listRef}
         refreshControl={refresh.control}
         alwaysBounceVertical
-        sections={sections}
+        sections={remote?.loading ? [] : sections}
         keyExtractor={(item) => item.id}
         onLayout={filterPosition.onListLayout}
         onContentSizeChange={filterPosition.onContentSizeChange}

@@ -1,3 +1,4 @@
+import useReadFetching from "@/hooks/useReadFetching";
 import useLogParams from "@/hooks/useLogParams";
 import { useSubscriptionLog } from "@/hooks/useSubscriptionData";
 import {
@@ -37,11 +38,13 @@ export default function SubscriptionScreen() {
   const {
     entries,
     deleteSubscription,
-    dataLoading,
+    dataLoading: initialDataLoading,
     dataError,
     hasData,
     refetchData,
   } = useSubscriptionPreview();
+  const fetching = useReadFetching([["subscriptions", "collection"]]);
+  const dataLoading = initialDataLoading || fetching;
   const [params, setParams] = useLogParams<SubscriptionParams>({ page: 1 });
   const log = useSubscriptionLog(params);
   const [range, setRange] = useState({ startDate: "", endDate: "" });
@@ -110,7 +113,7 @@ export default function SubscriptionScreen() {
         entries={rows}
         remote={{
           refreshScope: ["subscriptions", "log", log.request],
-          loading: log.isPending,
+          loading: log.isPending || log.isFetching,
           error: log.error,
           retry: () => {
             void log.refetch();

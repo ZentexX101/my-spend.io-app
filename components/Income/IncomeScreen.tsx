@@ -1,3 +1,4 @@
+import useReadFetching from "@/hooks/useReadFetching";
 import useLogParams from "@/hooks/useLogParams";
 // Server-backed Income log; overview range stays independent from log filters.
 import TransactionHistoryScreen from "@/components/Transactions/TransactionHistoryScreen";
@@ -18,7 +19,9 @@ import { useRouter } from "expo-router";
 export default function IncomeScreen() {
   const router = useRouter();
   const sources = useCatalogOptions("Income", INCOME_SOURCE_OPTIONS);
-  const { entries, deleteIncome, loading, error, refetch } = useIncomePreview();
+  const { entries, deleteIncome, loading: initialLoading, error, refetch } = useIncomePreview();
+  const fetching = useReadFetching([["incomes", "collection"]]);
+  const loading = initialLoading || fetching;
   const [params, setParams] = useLogParams<IncomeParams>({ page: 1 });
   const log = useIncomeLog(params);
   const [range, setRange] = useState({ startDate: "", endDate: "" });
@@ -121,7 +124,7 @@ export default function IncomeScreen() {
         onDelete={deleteIncome}
         remote={{
           refreshScope: ["incomes", "log", log.request],
-          loading: log.isPending,
+          loading: log.isPending || log.isFetching,
           error: log.error,
           retry: () => {
             void log.refetch();

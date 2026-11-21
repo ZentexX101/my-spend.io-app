@@ -1,4 +1,3 @@
-import LoadingDots from "@/components/ui/LoadingDots";
 import LoadingPulse from "@/components/ui/LoadingPulse";
 // Home reads the nearest future configured reminder; default Email has no invented date.
 import UpcomingAlertSection from "@/components/Transactions/UpcomingAlertSection";
@@ -15,7 +14,7 @@ export const HomeUpcomingAlert = () => {
   const query = useLatestAlarm();
   const nearest = query.data;
   const router = useRouter();
-  if (query.data === null && !query.isError) return null;
+  if (query.data === null && !query.isError && !query.isFetching) return null;
   return (
     <View className="gap-2">
       <View className="flex-row items-center justify-between">
@@ -23,9 +22,6 @@ export const HomeUpcomingAlert = () => {
           <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
             Upcoming Alert
           </Text>
-          {query.isFetching && query.data !== undefined && (
-            <LoadingDots label="Refreshing upcoming alert" height={20} />
-          )}
         </View>
         <ScalePressable
           accessibilityRole="button"
@@ -49,7 +45,7 @@ export const HomeUpcomingAlert = () => {
           </Text>
         </ScalePressable>
       )}
-      {query.data === undefined && !query.isError ? (
+      {(query.isFetching || (query.data === undefined && !query.isError)) ? (
         <LoadingPulse
           accessibilityLabel="Loading upcoming alert"
           className="h-20 rounded-lg bg-inputField"

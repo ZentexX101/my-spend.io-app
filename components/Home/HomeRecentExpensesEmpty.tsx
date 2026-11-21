@@ -6,7 +6,6 @@ import EmptyExpenseCardMediumIcon from "@/assets/icons/home/home-empty-expense-c
 import EmptyExpenseCardSmallIcon from "@/assets/icons/home/home-empty-expense-card-small.svg";
 import RecentExpensesPattern from "@/assets/icons/home/home-recent-expenses-pattern.svg";
 import { Pressable, Text, View } from "react-native";
-import HomeRefreshDots from "./HomeRefreshDots";
 
 interface HomeRecentExpensesEmptyProps {
   onAddExpense: () => void;
@@ -21,7 +20,6 @@ export const HomeRecentExpensesEmpty = ({
         <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
           Recent Expenses
         </Text>
-        <HomeRefreshDots source="expenses" label="Refreshing recent expenses" />
       </View>
 
       <View className="h-[237px] overflow-hidden rounded-lg bg-[#FAF9F9]">

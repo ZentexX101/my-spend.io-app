@@ -1,3 +1,4 @@
+import useReadFetching from "@/hooks/useReadFetching";
 import useLogParams from "@/hooks/useLogParams";
 import { useProductLog } from "@/hooks/useProductData";
 import { productRecord, type ProductParams } from "@/api/apis/productService";
@@ -38,8 +39,10 @@ export default function ProductScreen() {
     DEFAULT_PRODUCT_CATEGORY_OPTIONS,
   );
   const router = useRouter();
-  const { entries, deleteProduct, loading, error, refetch } =
+  const { entries, deleteProduct, loading: initialLoading, error, refetch } =
     useProductPreview();
+  const fetching = useReadFetching([["products", "collection"], ["productAlarms"]]);
+  const loading = initialLoading || fetching;
   const [params, setParams] = useLogParams<ProductParams>({ page: 1 });
   const log = useProductLog(params);
   const [range, setRange] = useState({ startDate: "", endDate: "" });
@@ -132,7 +135,7 @@ export default function ProductScreen() {
         entries={rows}
         remote={{
           refreshScope: ["products", "log", log.request],
-          loading: log.isPending,
+          loading: log.isPending || log.isFetching,
           error: log.error,
           retry: () => {
             void log.refetch();
@@ -202,12 +205,14 @@ export default function ProductScreen() {
               </DataRegion>
             </View>
 
-            <UpcomingAlertSection
-              alerts={upcomingAlerts}
-              alertType="product"
-              categoryLabel="Products"
-              emptyMessage="You don't have any warranty alerts yet."
-            />
+            <DataRegion loading={loading} error={error} retry={refetch}>
+              <UpcomingAlertSection
+                alerts={upcomingAlerts}
+                alertType="product"
+                categoryLabel="Products"
+                emptyMessage="You don't have any warranty alerts yet."
+              />
+            </DataRegion>
           </>
         }
         renderEntry={(entry, onActions) => (

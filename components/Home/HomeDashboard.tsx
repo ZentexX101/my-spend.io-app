@@ -156,7 +156,7 @@ const HomeDashboard = () => {
         }}
       >
         <HomeHeader
-          balanceLoading={homeStats.isPending}
+          balanceLoading={homeStats.isPending || homeStats.isFetching}
           user={user}
           balance={
             homeStats.data
@@ -176,13 +176,13 @@ const HomeDashboard = () => {
 
         <View className="-mt-9 px-4">
           <HomeBalanceSummary
-            incomeLoading={homeStats.isPending}
+            incomeLoading={homeStats.isPending || homeStats.isFetching}
             income={
               homeStats.data
                 ? formatIncomeAmount(homeStats.data.totalIncome)
                 : "Unavailable"
             }
-            expenseLoading={homeStats.isPending}
+            expenseLoading={homeStats.isPending || homeStats.isFetching}
             expense={
               homeStats.data
                 ? formatIncomeAmount(homeStats.data.totalExpense)

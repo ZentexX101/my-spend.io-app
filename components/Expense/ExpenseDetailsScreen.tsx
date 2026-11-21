@@ -1,3 +1,4 @@
+import ReadLoadingRegion from "@/components/ui/ReadLoadingRegion";
 import useScreenRefresh from "@/hooks/useScreenRefresh";
 // Displays one existing Expense; fixed actions never cover the scrollable summary.
 import CommonButton from "@/components/CommonButton";
@@ -35,15 +36,17 @@ export default function ExpenseDetailsScreen({
         showsVerticalScrollIndicator={false}
       >
         {refresh.feedback}
-        <ExpenseSummary
-          title="Expense Summary"
-          draft={{
-            ...expenseEntryToDraft(entry),
-            image: entry.imageUrl
-              ? { uri: entry.imageUrl, name: "Receipt", width: 0, height: 0 }
-              : undefined,
-          }}
-        />
+        <ReadLoadingRegion loading={refresh.fetching}>
+          <ExpenseSummary
+            title="Expense Summary"
+            draft={{
+              ...expenseEntryToDraft(entry),
+              image: entry.imageUrl
+                ? { uri: entry.imageUrl, name: "Receipt", width: 0, height: 0 }
+                : undefined,
+            }}
+          />
+        </ReadLoadingRegion>
       </ScrollView>
       <View className="gap-3 bg-white px-5 pb-3 pt-3">
         <CommonButton buttonText="Download" onPressFunc={onDownload} />

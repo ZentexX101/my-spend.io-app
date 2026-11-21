@@ -1,4 +1,3 @@
-import LoadingDots from "@/components/ui/LoadingDots";
 import LoadingPulse from "@/components/ui/LoadingPulse";
 // Mobile server promotion images have no campaign links; autoplay runs only while focused/foreground.
 import { getPromos } from "@/api/apis/homeContentService";
@@ -63,7 +62,7 @@ export const HomePromoBanner = () => {
     }, 2000);
     return () => clearInterval(timer);
   }, [focused, active, reduced, touching, slides.length, width]);
-  if (!query.data && !query.isError)
+  if (query.isFetching || (!query.data && !query.isError))
     return (
       <LoadingPulse
         accessibilityLabel="Loading promotion"
@@ -89,14 +88,6 @@ export const HomePromoBanner = () => {
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       className="overflow-hidden rounded-lg"
     >
-      {query.isFetching && query.data !== undefined && (
-        <View
-          pointerEvents="none"
-          className="absolute right-2 top-2 z-10 rounded bg-white/90 px-1"
-        >
-          <LoadingDots label="Refreshing promotions" height={16} />
-        </View>
-      )}
       {query.isError && (
         <ScalePressable
           accessibilityRole="button"

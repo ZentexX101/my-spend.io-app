@@ -1,3 +1,4 @@
+import ReadLoadingRegion from "@/components/ui/ReadLoadingRegion";
 import useScreenRefresh from "@/hooks/useScreenRefresh";
 import type { QueryKey } from "@tanstack/react-query";
 // Reusable fixed-action summary page; optional PNG export captures content only.
@@ -79,7 +80,7 @@ export default function TransactionSummaryPage({
     };
   }, [focused]);
   const download = async () => {
-    if (lock.current || !ready || !exportName || !target.current) return;
+    if (lock.current || refresh.fetching || !ready || !exportName || !target.current) return;
     lock.current = true;
     setBusy(true);
     let uri: string | undefined;
@@ -154,7 +155,7 @@ export default function TransactionSummaryPage({
             onLayout={() => setReady(true)}
             className="bg-white px-5 py-6"
           >
-            {children}
+            <ReadLoadingRegion loading={refresh.fetching}>{children}</ReadLoadingRegion>
           </View>
         </Animated.ScrollView>
         <ScrollIndicator
@@ -171,7 +172,7 @@ export default function TransactionSummaryPage({
           buttonText={primaryLabel}
           condition={busy}
           showLoadingIndicator
-          disabledCondition1={disabled || Boolean(exportName && !ready)}
+          disabledCondition1={disabled || Boolean(exportName && (!ready || refresh.fetching))}
           onPressFunc={
             exportName
               ? () => {

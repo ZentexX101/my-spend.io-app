@@ -193,11 +193,11 @@ export default function NotesScreen() {
         )}
         <NoteList
           ref={listRef}
-          data={results}
+          data={remote.isFetching ? [] : results}
           refreshControl={refresh.control}
           alwaysBounceVertical
           ListHeaderComponent={
-            remote.isPending ? (
+            (remote.isPending || remote.isFetching) ? (
               <LoadingPulse
                 accessibilityLabel="Loading Notes"
                 className="h-40 rounded-lg bg-inputField"
@@ -215,7 +215,7 @@ export default function NotesScreen() {
           maintainVisibleContentPosition={{ disabled: true }}
           ListEmptyComponent={
             <Text className="rounded-2xl border border-inputFieldBorder bg-subtleSurface p-4 text-center text-sm leading-6 text-primaryGray">
-              {remote.isPending
+              {(remote.isPending || remote.isFetching)
                 ? "Loading Notes..."
                 : remote.isError
                   ? "Notes could not load."

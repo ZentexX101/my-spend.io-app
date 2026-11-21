@@ -1,3 +1,4 @@
+import useReadFetching from "@/hooks/useReadFetching";
 import useLogParams from "@/hooks/useLogParams";
 // Expense log uses server filters; Overview uses its independent aggregate range.
 import { useMemo, useState, useCallback } from "react";
@@ -43,8 +44,10 @@ export default function ExpenseScreen() {
   }, [budgetMonth, budgetCategory]);
   const router = useRouter();
   const categories = useCatalogOptions("Expense", EXPENSE_CATEGORY_OPTIONS);
-  const { entries, deleteExpense, loading, error, refetch } =
+  const { entries, deleteExpense, loading: initialLoading, error, refetch } =
     useExpensePreview();
+  const fetching = useReadFetching([["expenses", "collection"], ["expenseAlarms"]]);
+  const loading = initialLoading || fetching;
   const [params, setParams] = useLogParams<ExpenseParams>({ page: 1 });
   const log = useExpenseLog(params);
   const [range, setRange] = useState({ startDate: "", endDate: "" });
@@ -132,7 +135,7 @@ export default function ExpenseScreen() {
         overview={
           <>
             <DataRegion
-              loading={stats.isPending}
+              loading={stats.isPending || stats.isFetching}
               keepContentWhileLoading
               error={stats.error}
               retry={() => {
@@ -140,7 +143,7 @@ export default function ExpenseScreen() {
               }}
             >
               <ExpenseOverview
-                loading={stats.isPending}
+                loading={stats.isPending || stats.isFetching}
                 onBalanceInfo={() =>
                   showInfo(
                     "Income minus expenses in the selected overview period. Log filters do not change this balance.",
@@ -182,7 +185,7 @@ export default function ExpenseScreen() {
         remote={{
           refreshScope: ["expenses", "log", log.request],
           refreshScopes: [["homeStats", range.startDate, range.endDate]],
-          loading: log.isPending,
+          loading: log.isPending || log.isFetching,
           error: log.error,
           retry: () => {
             void log.refetch();

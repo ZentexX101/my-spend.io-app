@@ -167,6 +167,7 @@ function NoteDetails({
   return (
     <FeaturePage
       notifications={!shopping && !uncertain}
+      refreshBody
       title={shopping ? "Shopping mode" : "Note details"}
       refreshScopes={[["notes", "detail", note.id]]}
       refreshEnabled={!shopping && !busy && !uncertain}

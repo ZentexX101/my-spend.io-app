@@ -1,3 +1,4 @@
+import ReadLoadingRegion from "@/components/ui/ReadLoadingRegion";
 import useScreenRefresh from "@/hooks/useScreenRefresh";
 // Displays one existing Income; fixed actions never cover the scrollable summary.
 import CommonButton from "@/components/CommonButton";
@@ -41,15 +42,17 @@ export default function IncomeDetailsScreen({
         showsVerticalScrollIndicator={false}
       >
         {refresh.feedback}
-        <IncomeSummary
-          title="Income Summary"
-          dateLabel="Date Received:"
-          amount={formatIncomeAmount(entry.amount)}
-          date={entry.date}
-          source={entry.source.name}
-          paymentMethod={entry.paymentMethod}
-          notes={entry.notes}
-        />
+        <ReadLoadingRegion loading={refresh.fetching}>
+          <IncomeSummary
+            title="Income Summary"
+            dateLabel="Date Received:"
+            amount={formatIncomeAmount(entry.amount)}
+            date={entry.date}
+            source={entry.source.name}
+            paymentMethod={entry.paymentMethod}
+            notes={entry.notes}
+          />
+        </ReadLoadingRegion>
       </ScrollView>
       <View className="gap-3 bg-white px-5 pb-3 pt-3">
         <CommonButton buttonText="Download" onPressFunc={onDownload} />
