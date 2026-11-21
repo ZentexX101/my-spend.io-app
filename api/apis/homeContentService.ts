@@ -13,7 +13,9 @@ export async function getPromos(signal?: AbortSignal) {
 }
 export async function getLatestAlarm(account: string, signal?: AbortSignal) {
   const data = await reportRead("/alarm/get-latest-alarm", {}, signal);
-  const rows = Array.isArray(data) ? array(data) : array(object(data).alarm);
+  // Empty backend matches serialize as data:{} rather than alarm:[].
+  const alarms = Array.isArray(data) ? data : object(data).alarm;
+  const rows = alarms == null ? [] : array(alarms);
   if (!rows.length) return null;
   const row = object(rows[0]);
   if (row.userId !== account) throw Error("Invalid reminder owner.");

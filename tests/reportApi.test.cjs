@@ -145,6 +145,12 @@ test("latest alarm handles empty unions, Loan casing, remote-only parent and for
     reportRead: async () => data,
   }));
   assert.equal(await home.getLatestAlarm("A"), null);
+  for (const empty of [{}, { alarm: null }, { alarm: undefined }]) {
+    data = empty;
+    assert.equal(await home.getLatestAlarm("A"), null);
+  }
+  data = { alarm: "malformed" };
+  await assert.rejects(home.getLatestAlarm("A"), /Invalid report list/);
   data = { alarm: [] };
   assert.equal(await home.getLatestAlarm("A"), null);
   data = {

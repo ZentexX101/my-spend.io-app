@@ -4,7 +4,8 @@ import {
   type SubscriptionParams,
 } from "@/api/apis/subscriptionService";
 import type { IncomeLogFilters } from "@/types/Income";
-import DataRegion from "@/components/ui/DataRegion";
+import InlineRetry from "@/components/ui/InlineRetry";
+import LoadingPulse from "@/components/ui/LoadingPulse";
 import OverviewRangePicker from "@/components/ui/OverviewRangePicker";
 import { getAlertRowTimestamp } from "@/utils/alert";
 import { useCatalogOptions } from "@/providers/CatalogProvider";
@@ -30,8 +31,18 @@ export default function SubscriptionScreen() {
     DEFAULT_SUBSCRIPTION_CATEGORY_OPTIONS,
   );
   const router = useRouter();
-  const { entries, deleteSubscription, loading, error, refetch } =
-    useSubscriptionPreview();
+  const {
+    entries,
+    deleteSubscription,
+    dataLoading,
+    dataError,
+    hasData,
+    remindersLoading,
+    remindersError,
+    hasReminderData,
+    refetchData,
+    refetchReminders,
+  } = useSubscriptionPreview();
   const [params, setParams] = useState<SubscriptionParams>({});
   const log = useSubscriptionLog(params);
   const [range, setRange] = useState({ startDate: "", endDate: "" });
@@ -147,38 +158,63 @@ export default function SubscriptionScreen() {
                 }
                 onDateRange={() => setPicker(true)}
               />
-              <DataRegion loading={loading} keepContentWhileLoading error={error} retry={refetch}>
-                <View className="rounded-xl bg-inputField p-2">
-                  <TransactionMetricCards
-                    loading={loading}
-                    valueSize="xs"
-                    metrics={[
-                      {
-                        label: "Total Subscriptions",
-                        value: String(stats.total).padStart(2, "0"),
-                        background: "bg-incomeTotalBackground",
-                        foreground: "text-incomeTotalText",
-                      },
-                      {
-                        label: "Alerts Enabled",
-                        value: String(stats.alertsEnabled).padStart(2, "0"),
-                        background: "bg-subscriptionAlertBackground",
-                        foreground: "text-subscriptionAlertText",
-                      },
-                    ]}
+              <>
+                {!!dataError && (
+                  <InlineRetry
+                    message="Could not refresh subscriptions."
+                    onRetry={refetchData}
                   />
-                </View>
-              </DataRegion>
+                )}
+                {(!dataError || hasData) && (
+                  <View className="rounded-xl bg-inputField p-2">
+                    <TransactionMetricCards
+                      loading={dataLoading}
+                      valueSize="xs"
+                      metrics={[
+                        {
+                          label: "Total Subscriptions",
+                          value: String(stats.total).padStart(2, "0"),
+                          background: "bg-incomeTotalBackground",
+                          foreground: "text-incomeTotalText",
+                        },
+                        {
+                          label: "Alerts Enabled",
+                          value: String(stats.alertsEnabled).padStart(2, "0"),
+                          background: "bg-subscriptionAlertBackground",
+                          foreground: "text-subscriptionAlertText",
+                        },
+                      ]}
+                    />
+                  </View>
+                )}
+              </>
             </View>
-            <DataRegion loading={loading} error={error} retry={refetch}>
-              <UpcomingAlertSection
-                title="Next Renewal Alert"
-                alertType="subscription"
-                categoryLabel="Subscription"
-                alerts={renewals}
-                emptyMessage="You don't have any saved subscription reminders yet."
-              />
-            </DataRegion>
+            {(!dataError || hasData) && (
+              <View>
+                {!!remindersError && (
+                  <InlineRetry
+                    message="Could not refresh subscription reminders."
+                    onRetry={refetchReminders}
+                  />
+                )}
+                {remindersLoading ? (
+                  <LoadingPulse
+                    accessibilityLabel="Loading subscription reminders"
+                    className="h-20 rounded-lg bg-inputField"
+                  />
+                ) : (
+                  (!remindersError || hasReminderData) && (
+                    <UpcomingAlertSection
+                      title="Next Renewal Alert"
+                      alertType="subscription"
+                      categoryLabel="Subscription"
+                      alerts={renewals}
+                      emptyMessage="You don't have any saved subscription reminders yet."
+                    />
+                  )
+                )}
+              </View>
+            )}
           </>
         }
         renderEntry={(entry, onActions) => (

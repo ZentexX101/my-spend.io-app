@@ -1,6 +1,6 @@
 import LoadingPulse from "@/components/ui/LoadingPulse";
 import SubscriptionCategoryIcon from "@/components/Transactions/SubscriptionCategoryIcon";
-import DataRegion from "@/components/ui/DataRegion";
+import InlineRetry from "@/components/ui/InlineRetry";
 // Shows horizontally scrollable upcoming subscription payments on Home.
 import type { HomeSubscription } from "@/types/Home";
 import { Pressable, ScrollView, Text, View } from "react-native";
@@ -22,6 +22,7 @@ export const HomeSubscriptionTracking = ({
   error,
   retry,
 }: HomeSubscriptionTrackingProps) => {
+  if (!loading && !error && subscriptions.length === 0) return null;
   return (
     <View className="gap-2">
       <View className="flex-row items-center justify-between">
@@ -51,11 +52,12 @@ export const HomeSubscriptionTracking = ({
           <View className="w-[186px] rounded-lg bg-inputField" />
         </LoadingPulse>
       ) : (
-        <DataRegion error={error} retry={retry}>
-          {subscriptions.length === 0 && (
-            <Text className="font-PlusJakartaSans-Regular text-xs text-gray-500">
-              No upcoming subscriptions.
-            </Text>
+        <>
+          {!!error && (
+            <InlineRetry
+              message="Could not refresh subscriptions."
+              onRetry={retry}
+            />
           )}
           <ScrollView
             horizontal
@@ -105,7 +107,7 @@ export const HomeSubscriptionTracking = ({
               );
             })}
           </ScrollView>
-        </DataRegion>
+        </>
       )}
     </View>
   );

@@ -8,7 +8,14 @@ import ScalePressable from "@/components/ui/ScalePressable";
 import { Image } from "expo-image";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
+import Animated, {
+  LinearTransition,
+  ReduceMotion,
+  useReducedMotion,
+} from "react-native-reanimated";
+const BANNER_LAYOUT = LinearTransition.duration(180).reduceMotion(
+  ReduceMotion.System,
+);
 export const HomePromoBanner = () => {
   const focused = useIsFocused(),
     active = useAppActive(),
@@ -25,6 +32,10 @@ export const HomePromoBanner = () => {
     [index, setIndex] = useState(0),
     [touching, setTouching] = useState(false),
     [failed, setFailed] = useState<Record<string, boolean>>({});
+  const [ratios, setRatios] = useState<Record<string, number>>({});
+  const selectedRatio = ratios[slides[index]?.url];
+  const bannerHeight =
+    width > 0 && selectedRatio > 0 ? width / selectedRatio : 86;
   const ref = useRef<ScrollView>(null),
     position = useRef(0);
   const signature = slides.map((s) => s.id).join("|");
@@ -72,7 +83,8 @@ export const HomePromoBanner = () => {
     );
   if (!slides.length) return null;
   return (
-    <View
+    <Animated.View
+      layout={BANNER_LAYOUT}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       className="overflow-hidden rounded-lg"
     >
@@ -113,13 +125,13 @@ export const HomePromoBanner = () => {
         {slides.map((slide, i) => (
           <View
             key={slide.id}
-            style={{ width: Math.max(1, width), height: 86 }}
+            style={{ width: Math.max(1, width), height: bannerHeight }}
           >
-            {failed[slide.id] ? (
+            {failed[slide.url] ? (
               <ScalePressable
                 accessibilityRole="button"
                 onPress={() =>
-                  setFailed((current) => ({ ...current, [slide.id]: false }))
+                  setFailed((current) => ({ ...current, [slide.url]: false }))
                 }
                 className="h-full justify-center bg-inputField px-3"
               >
@@ -133,8 +145,22 @@ export const HomePromoBanner = () => {
                 accessibilityLabel={"Promotion " + (i + 1)}
                 style={{ width: "100%", height: "100%" }}
                 contentFit="contain"
+                onLoad={({ source }) => {
+                  if (
+                    source.width > 0 &&
+                    source.height > 0 &&
+                    Number.isFinite(source.width / source.height)
+                  ) {
+                    const ratio = source.width / source.height;
+                    setRatios((current) =>
+                      current[slide.url] === ratio
+                        ? current
+                        : { ...current, [slide.url]: ratio },
+                    );
+                  }
+                }}
                 onError={() =>
-                  setFailed((current) => ({ ...current, [slide.id]: true }))
+                  setFailed((current) => ({ ...current, [slide.url]: true }))
                 }
               />
             )}
@@ -149,6 +175,6 @@ export const HomePromoBanner = () => {
           {index + 1} / {slides.length}
         </Text>
       )}
-    </View>
+    </Animated.View>
   );
 };

@@ -50,14 +50,14 @@ test('Overview upcoming-renewal count and Home cards are independent of configur
  const upcoming=helpers.getUpcomingSubscriptions([past,future,outside],'2026-11-20');assert.deepEqual(Array.from(upcoming,e=>e.id),['outside','SUB1']);
  assert.equal(future.alert.kind,null); // A future nextPaymentDate is not a saved alarm.
 });
-function providerHarness() {
- let account='USER1', creates=0, requests=0, reminders=0, cache=[], finish;
+function providerHarness({alarmError, collectionError, initialRows=[]}={}) {
+ let account='USER1', creates=0, requests=0, reminders=0, cache=initialRows, finish;
  let wait=false;
  const slots=[];let cursor=0;
  const react={createContext:()=>({Provider:'Provider'}),useMemo:fn=>fn(),useRef:value=>{const i=cursor++;return slots[i] || (slots[i]={current:value});}};
  const calls=[];
  const client={invalidateQueries:async()=>{},removeQueries:()=>{},setQueryData:(key,value)=>{calls.push(key);if(key[2]==='collection')cache=typeof value==='function'?value(cache):value;}};
- const query={useQuery:options=>({data:options.queryKey[0]==='subscriptions'?cache:[],isPending:false}),useQueryClient:()=>client,useMutation:()=>({mutateAsync:fn=>fn(),isPending:false})};
+ const query={useQuery:options=>({data:options.queryKey[0]==='subscriptions'?cache:[],isPending:false,error:options.queryKey[0]==='subscriptions'?collectionError:alarmError,refetch:()=>{calls.push(['refetch',options.queryKey[0]]);}}),useQueryClient:()=>client,useMutation:()=>({mutateAsync:fn=>fn(),isPending:false})};
  const wire={subscriptionRecord:row=>({id:row.subscriptionId,alert:{kind:null}}),saveSubscription:async()=>{requests++;if(wait)await new Promise(resolve=>{finish=resolve;});creates++;return record;}};
  const alarm={alarmSetup:()=>({kind:null}),alarmInput:()=>({category:'expense'}),sendReminder:async attempt=>{reminders++;attempt.status='missing';attempt.error='Rejected reminder';}};
  const p=load('providers/SubscriptionPreviewProvider.tsx',name=>name==='react'?react:name==='react/jsx-runtime'?{jsx:(type,props)=>({type,props})}:name==='@tanstack/react-query'?query:name.endsWith('AuthContexProvider')?{useAuth:()=>({user:{userId:account,userTimeZone:'Asia/Dhaka'},isLoading:false})}:name.endsWith('CatalogProvider')?{useCatalogOptions:()=>[]}:name.endsWith('subscriptionService')?wire:name.endsWith('alarmService')?alarm:name.endsWith('/reminder')?{applyReminderChange:(_,change)=>change.setup}:name.endsWith('/subscription')?{assertValidSubscription:()=>{}}:{});
@@ -83,4 +83,25 @@ test('Subscription reminder retry reconciles delivered history and does not blin
  const s=load('api/apis/alarmService.ts',name=>name.endsWith('/api')?{default:api}:name.endsWith('errrorHandler')?{getErrorMessage:(_,message)=>message}:{unpack});
  const attempts=[{input,status:'unknown'},{input:{...input,description:'Unknown other'},status:'unknown'}];await s.retryReminders(attempts,()=>true,'subscription');
  assert.deepEqual(paths,['/alarm/get-alarm-by-category/subscription']);assert.equal(attempts[0].status,'confirmed');assert.equal(attempts[1].status,'unknown');assert.equal(writes,0);
+});
+
+// Backend schema permits missing category/renewal dates; readers must not reject valid old rows.
+test('optional legacy Subscription fields do not discard the collection or invent renewal dates',async()=>{
+ const legacy={...record,category:null,nextPaymentDate:null,endDate:null};
+ const api=service({get:async()=>({data:{success:true,data:{subscription:[legacy],subscriptionWithoutLimit:[legacy],totalSubscriptions:1}}})});
+ const rows=await api.getSubscriptionCollection('USER1');assert.equal(rows.length,1);
+ const entry=api.subscriptionRecord(rows[0],[]);assert.equal(entry.id,'SUB1');assert.equal(entry.amount,123.45);assert.equal(entry.nextBillingDate,'');assert.equal(entry.category.name,'');
+ assert.equal(helpers.getUpcomingSubscriptions([entry],'2026-11-20').length,0);
+ assert.throws(()=>api.subscriptionRecord({...record,nextPaymentDate:'bad-date'},[]),/Invalid Subscription/);
+ assert.throws(()=>api.subscriptionRecord({...record,subscriptionFee:'123.45'},[]),/Invalid Subscription/);
+ assert.throws(()=>api.subscriptionPayload({...input,draft:{...input.draft,nextBillingDate:''}}),/Invalid Subscription/);
+});
+
+test('reminder failure is independent from loaded Subscription collection and each retry targets its own query',()=>{
+ const alarmError=Error('alarm unavailable'),h=providerHarness({alarmError,initialRows:[record]}),store=h.render();
+ assert.equal(store.entries.length,1);assert.equal(store.dataError,undefined);assert.equal(store.dataLoading,false);assert.equal(store.remindersError,alarmError);
+ store.refetchData();assert.deepEqual(h.calls.at(-1),['refetch','subscriptions']);
+ store.refetchReminders();assert.deepEqual(h.calls.at(-1),['refetch','subscriptionAlarms']);
+ const collectionError=Error('collection unavailable'),broken=providerHarness({collectionError}).render();
+ assert.equal(broken.dataError,collectionError);assert.equal(broken.remindersError,undefined);
 });

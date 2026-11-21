@@ -6,7 +6,8 @@ import { formatDateOnly, toDateOnly } from "@/utils/date";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 export default function HomeSubscriptionTrackingSection() {
-  const { entries, loading, error, refetch } = useSubscriptionPreview();
+  const { entries, dataLoading, dataError, refetchData } =
+    useSubscriptionPreview();
   const router = useRouter();
   const [today, setToday] = useState(() => toDateOnly(new Date()));
   useFocusEffect(
@@ -24,9 +25,9 @@ export default function HomeSubscriptionTrackingSection() {
   return (
     <HomeSubscriptionTracking
       subscriptions={subscriptions}
-      loading={loading && !entries.length}
-      error={!entries.length ? error : undefined}
-      retry={refetch}
+      loading={dataLoading && !entries.length}
+      error={dataError}
+      retry={refetchData}
       onSeeAll={() => router.push("/subscription")}
       onSubscriptionPress={(e) =>
         router.push({ pathname: "/subscription-details", params: { id: e.id } })

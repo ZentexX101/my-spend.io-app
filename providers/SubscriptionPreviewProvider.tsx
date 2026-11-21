@@ -36,6 +36,14 @@ interface SubscriptionPreviewValue {
   entries: SubscriptionEntry[];
   loading: boolean;
   error: unknown;
+  dataLoading: boolean;
+  dataError: unknown;
+  hasData: boolean;
+  remindersLoading: boolean;
+  remindersError: unknown;
+  hasReminderData: boolean;
+  refetchData: () => void;
+  refetchReminders: () => void;
   pending: boolean;
   refetch: () => void;
   addSubscription: (
@@ -236,6 +244,18 @@ export function SubscriptionPreviewProvider({
     entries,
     loading: !!account && (query.isPending || alarms.isPending),
     error: query.error || alarms.error,
+    dataLoading: !!account && query.isPending,
+    dataError: query.error,
+    hasData: query.data !== undefined,
+    remindersLoading: !!account && alarms.isPending,
+    remindersError: alarms.error,
+    hasReminderData: alarms.data !== undefined,
+    refetchData: () => {
+      void query.refetch();
+    },
+    refetchReminders: () => {
+      void alarms.refetch();
+    },
     pending: mutation.isPending,
     refetch: () => {
       void query.refetch();

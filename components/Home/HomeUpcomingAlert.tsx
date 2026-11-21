@@ -1,7 +1,6 @@
 import LoadingPulse from "@/components/ui/LoadingPulse";
 // Home reads the nearest future configured reminder; default Email has no invented date.
 import UpcomingAlertSection from "@/components/Transactions/UpcomingAlertSection";
-import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
 import ScalePressable from "@/components/ui/ScalePressable";
 import { useLatestAlarm } from "@/hooks/useLatestAlarm";
 import {
@@ -15,6 +14,7 @@ export const HomeUpcomingAlert = () => {
   const query = useLatestAlarm();
   const nearest = query.data;
   const router = useRouter();
+  if (query.data === null && !query.isError) return null;
   return (
     <View className="gap-2">
       <View className="flex-row items-center justify-between">
@@ -77,8 +77,6 @@ export const HomeUpcomingAlert = () => {
             ]}
           />
         </ScalePressable>
-      ) : query.data === null ? (
-        <TransactionEmptyState message="You don't have any upcoming reminders." />
       ) : null}
     </View>
   );

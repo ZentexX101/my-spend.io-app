@@ -12,11 +12,11 @@ export interface SubscriptionRecord {
   platformName: string;
   subscriptionFee: number;
   paymentCycle: string;
-  category: string;
+  category?: string | null;
   paymentMethod: string;
   lastThreeDigitsOfCard?: string;
   startDate: string;
-  nextPaymentDate: string;
+  nextPaymentDate?: string | null;
   endDate?: string;
   isAutoRenewal?: boolean;
   createdAt?: string;
@@ -39,33 +39,39 @@ function validateRecord(row: SubscriptionRecord) {
   if (
     !row?.subscriptionId ||
     !row.platformName ||
-    !row.category ||
     !row.paymentCycle ||
     !Number.isFinite(row.subscriptionFee) ||
     !parseDateOnly(row.startDate?.slice(0, 10)) ||
-    !parseDateOnly(row.nextPaymentDate?.slice(0, 10)) ||
+    (row.category != null && typeof row.category !== "string") ||
+    (!!row.nextPaymentDate &&
+      !parseDateOnly(row.nextPaymentDate.slice(0, 10))) ||
     (!!row.endDate && !parseDateOnly(row.endDate.slice(0, 10)))
   )
     throw Error("Invalid Subscription response.");
-  return row;
+  // Optional read fields may be absent in older records; never fabricate a renewal date.
+  return {
+    ...row,
+    category: row.category || "",
+    nextPaymentDate: row.nextPaymentDate || "",
+  };
 }
 export function subscriptionRecord(
   row: SubscriptionRecord,
   categories: SubscriptionCategoryOption[],
 ): SubscriptionEntry {
-  validateRecord(row);
+  const record = validateRecord(row);
   return {
     id: row.subscriptionId,
     serviceName: row.platformName,
     amount: row.subscriptionFee,
     category: categories.find(
-      (c) => c.name.toLowerCase() === row.category.toLowerCase(),
-    ) || { id: row.category, name: row.category },
+      (c) => c.name.toLowerCase() === record.category.toLowerCase(),
+    ) || { id: record.category, name: record.category },
     billingFrequency: row.paymentCycle,
     paymentMethod: row.paymentMethod || "",
     cardLastDigits: row.lastThreeDigitsOfCard || "",
     startDate: row.startDate.slice(0, 10),
-    nextBillingDate: row.nextPaymentDate.slice(0, 10),
+    nextBillingDate: record.nextPaymentDate.slice(0, 10),
     endDate: row.endDate?.slice(0, 10) || "",
     isAutoRenewal: !!row.isAutoRenewal,
     createdAt: Date.parse(row.createdAt || row.startDate),
@@ -92,7 +98,7 @@ export async function getSubscriptions(
     !Number.isFinite(data.totalSubscriptions)
   )
     throw Error("Invalid Subscription list.");
-  data.subscription.forEach(validateRecord);
+  data.subscription = data.subscription.map(validateRecord);
   return data;
 }
 // subscriptionWithoutLimit is also paginated: Overview/Home need the complete counted collection, independent of Log filters.
