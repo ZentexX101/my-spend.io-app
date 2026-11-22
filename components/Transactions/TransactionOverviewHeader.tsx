@@ -60,7 +60,7 @@ export default function TransactionOverviewHeader({
 
   return (
     <View>
-      <View className="flex-row items-center justify-between">
+      <View className="flex-row items-center justify-between gap-2">
         <View className="min-w-0 flex-1 flex-row items-center">
           <Text className="shrink font-PlusJakartaSans-SemiBold text-base text-primaryBlack">
             {title ?? `${entity} Overview`}

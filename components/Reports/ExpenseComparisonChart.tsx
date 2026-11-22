@@ -307,7 +307,7 @@ function ComparisonCanvas({
             nestedScrollEnabled
             bounces={false}
             overScrollMode="never"
-            showScrollIndicator={canScroll}
+            showScrollIndicator={false}
             scrollEventThrottle={16}
             onScroll={onScroll}
             areaChart

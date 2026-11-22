@@ -447,7 +447,7 @@ function ChartCanvas({
           nestedScrollEnabled
           bounces={false}
           overScrollMode="never"
-          showScrollIndicator={canScrollChart}
+          showScrollIndicator={false}
           scrollEventThrottle={16}
           onScroll={handleChartScroll}
           areaChart

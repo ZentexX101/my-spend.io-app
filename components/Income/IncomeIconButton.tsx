@@ -30,7 +30,7 @@ export default function IncomeIconButton({
   onPress,
   tone = "default",
   appearance = "framed",
-  iconSize = 17,
+  iconSize = 20,
 }: IncomeIconButtonProps) {
   return (
     <ScalePressable
@@ -42,7 +42,7 @@ export default function IncomeIconButton({
       {({ pressed }) => (
         <View
           pointerEvents="none"
-          className={`h-6 w-6 items-center justify-center rounded ${
+          className={`h-11 w-11 items-center justify-center rounded ${
             appearance === "plain"
               ? ""
               : tone === "solid"

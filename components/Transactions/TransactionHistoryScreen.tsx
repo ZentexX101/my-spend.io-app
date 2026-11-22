@@ -422,7 +422,7 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
               <View
                 ref={toolbarRef}
                 collapsable={false}
-                className="flex-row items-center"
+                className="flex-row items-center gap-2"
               >
                 <View className="min-h-11 min-w-0 flex-1 flex-row items-center gap-2 rounded border border-inputFieldBorder px-2">
                   <IncomeIcon
