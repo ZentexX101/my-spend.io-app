@@ -1,6 +1,9 @@
 // First-run welcome cover only; ordinary routes never mount this component.
 import { Image } from "expo-image";
 import { SplashScreen } from "expo-router";
+import { useIsFocused } from "@react-navigation/native";
+import { useLoadingProgress } from "@/hooks/useLoadingPulse";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import {
   createContext,
   useCallback,
@@ -21,6 +24,9 @@ export default function AppStartup({ children }: { children: ReactNode }) {
   const [pageReady, setPageReady] = useState(false);
   const [nativeHidden, setNativeHidden] = useState(false);
   const [finished, setFinished] = useState(false);
+  const focused = useIsFocused();
+  const pulse = useLoadingProgress(!finished && nativeHidden && focused);
+  const logoPulse = useAnimatedStyle(() => ({ opacity: 0.8 + pulse.value * 0.2 }));
   const hiding = useRef(false);
   const markReady = useCallback(() => setPageReady(true), []);
   useEffect(() => {
@@ -74,14 +80,16 @@ export default function AppStartup({ children }: { children: ReactNode }) {
             accessibilityLabel="Starting MySpend"
             accessibilityRole="progressbar"
           >
-            <Image
-              source={require("@/assets/images/branding/splash-logo.png")}
-              style={styles.logo}
-              contentFit="contain"
-              transition={0}
-              onDisplay={() => setLogoReady(true)}
-              onError={() => setLogoReady(true)}
-            />
+            <Animated.View style={[styles.logo, logoPulse]}>
+              <Image
+                source={require("@/assets/images/branding/splash-logo.png")}
+                style={StyleSheet.absoluteFill}
+                contentFit="contain"
+                transition={0}
+                onDisplay={() => setLogoReady(true)}
+                onError={() => setLogoReady(true)}
+              />
+            </Animated.View>
           </View>
         )}
       </View>

@@ -29,7 +29,7 @@ export default function SessionNavigator() {
       }}
     >
       <Stack.Protected guard={!isAuthenticated}>
-        <Stack.Screen name="welcome" />
+        <Stack.Screen name="welcome" options={{ animation: "none" }} />
 
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="sign-up" />
