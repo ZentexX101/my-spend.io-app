@@ -48,7 +48,7 @@ export function PaymentMethodIcon({ method }: PaymentMethodIconProps) {
       ) : Icon ? (
         <Icon />
       ) : (
-        <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryGray">
+        <Text className="font-PlusJakartaSans-medium-500 text-xs text-white">
           {method.name.charAt(0).toUpperCase()}
         </Text>
       )}

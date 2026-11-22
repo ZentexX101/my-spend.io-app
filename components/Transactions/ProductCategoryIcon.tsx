@@ -124,7 +124,7 @@ export default function ProductCategoryIcon({
           <Icon />
         </View>
       ) : (
-        <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryGray">
+        <Text className="font-PlusJakartaSans-medium-500 text-xs text-white">
           {category.name.charAt(0).toUpperCase()}
         </Text>
       )}
