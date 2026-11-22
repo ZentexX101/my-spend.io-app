@@ -1,4 +1,5 @@
 // Stores display data for the add transaction type selector.
+import { toDateOnly } from "@/utils/date";
 import type {
   ExpenseDraft,
   IncomeDraft,
@@ -27,6 +28,11 @@ export const INITIAL_EXPENSE_DRAFT: ExpenseDraft = {
   notes: "",
   transactionId: "",
 };
+
+// Resolve today when a new draft opens, rather than when this module is loaded.
+export function createInitialExpenseDraft(): ExpenseDraft {
+  return { ...INITIAL_EXPENSE_DRAFT, date: toDateOnly(new Date()) };
+}
 
 export const INITIAL_INCOME_DRAFT: IncomeDraft = {
   amount: "",

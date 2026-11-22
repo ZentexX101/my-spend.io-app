@@ -514,7 +514,7 @@ export const ExpenseDetailsForm = ({
     Keyboard.dismiss();
 
     const frame = requestAnimationFrame(() => {
-      const first = (["name", "amount", "date", "category"] as const).find(
+      const first = (["name", "amount", "category", "date"] as const).find(
         (field) => errors[field],
       );
 
@@ -645,19 +645,6 @@ export const ExpenseDetailsForm = ({
 
         <TransactionSelectField
           isEditing={isEditing}
-          label="Date *"
-          value={formatDateOnly(draft.date)}
-          placeholder="dd-mm-yyyy"
-          isDate
-          errorMessage={errors.date}
-          onLayout={measure("date")}
-          onPress={() => {
-            void openPicker("date");
-          }}
-        />
-
-        <TransactionSelectField
-          isEditing={isEditing}
           label="Category *"
           value={draft.category}
           placeholder="Select category"
@@ -670,6 +657,19 @@ export const ExpenseDetailsForm = ({
           onLayout={measure("category")}
           onPress={() => {
             void openPicker("category");
+          }}
+        />
+
+        <TransactionSelectField
+          isEditing={isEditing}
+          label="Date"
+          value={formatDateOnly(draft.date)}
+          placeholder="dd-mm-yyyy"
+          isDate
+          errorMessage={errors.date}
+          onLayout={measure("date")}
+          onPress={() => {
+            void openPicker("date");
           }}
         />
 
@@ -719,7 +719,7 @@ export const ExpenseDetailsForm = ({
           <ExpenseInput
             isEditing={isEditing}
             label="Notes"
-            placeholder="Optional"
+            placeholder="Write notes"
             value={draft.notes}
             onFieldLayout={measure("notes")}
             onChangeText={(value) => onChange("notes", value)}
@@ -733,7 +733,7 @@ export const ExpenseDetailsForm = ({
         {!isEditing && (
           <ScalePressable
             accessibilityRole="button"
-            accessibilityLabel={showNotes ? "Hide Notes" : "Add Notes"}
+            accessibilityLabel={showNotes ? "Hide" : "Show more"}
             accessibilityState={{ expanded: showNotes }}
             className="min-h-11 items-end justify-center web:cursor-pointer"
             onPress={() => {
@@ -747,12 +747,12 @@ export const ExpenseDetailsForm = ({
             }}
           >
             <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack underline">
-              {showNotes ? "Hide Notes" : "Add Notes"}
+              {showNotes ? "Hide" : "Show more"}
             </Text>
           </ScalePressable>
         )}
 
-        {attachmentFlow && (
+        {showNotes && attachmentFlow && (
           <ProductDocumentsForm flow={attachmentFlow} expense />
         )}
         {children}

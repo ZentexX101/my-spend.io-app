@@ -126,7 +126,7 @@ export default function ProductDocumentsForm({
     <>
       <Text className="font-PlusJakartaSans-SemiBold text-base text-primaryBlack">
         {expense
-          ? "Receipt (optional)"
+          ? "Receipt"
           : isEditing
             ? "Documents"
             : "Upload Documents"}
@@ -363,7 +363,8 @@ export default function ProductDocumentsForm({
       </View>
     </>
   );
-  return isEditing ? (
+  // Expense already lives inside its form's padded scroll container.
+  return isEditing || expense ? (
     <View className="mt-4">{content}</View>
   ) : (
     <ScrollView

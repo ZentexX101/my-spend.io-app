@@ -36,7 +36,7 @@ import type {
 } from "@/types/Transaction";
 import { createInitialProductDraft } from "@/utils/constants/product";
 import {
-  INITIAL_EXPENSE_DRAFT,
+  createInitialExpenseDraft,
   INITIAL_INCOME_DRAFT,
 } from "@/utils/constants/transaction";
 import { validateProductDraft } from "@/utils/validators/productValidator";
@@ -133,7 +133,7 @@ export default function AddTransactionModal() {
   const [incomeDraft, setIncomeDraft] =
     useState<IncomeDraft>(INITIAL_INCOME_DRAFT);
   const [expenseDraft, setExpenseDraft] = useState<ExpenseDraft>(
-    INITIAL_EXPENSE_DRAFT,
+    createInitialExpenseDraft,
   );
   const [productDraft, setProductDraft] = useState(createInitialProductDraft);
   const [loanDraft, setLoanDraft] = useState(createInitialLoanDraft);
