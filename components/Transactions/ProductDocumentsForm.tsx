@@ -367,7 +367,7 @@ export default function ProductDocumentsForm({
   );
   // Expense already lives inside its form's padded scroll container.
   return isEditing || expense ? (
-    <View className="mt-4">{content}</View>
+    <View className={expense ? undefined : "mt-4"}>{content}</View>
   ) : (
     <ScrollView
       className="flex-1"
