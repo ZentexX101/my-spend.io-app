@@ -48,3 +48,7 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+# New Windows PC setup
+
+Android Studio, JDK/SDK, Gradle Wrapper, development build এবং release test APK-এর ধাপে ধাপে guide: [ANDROID_WINDOWS_SETUP.md](ANDROID_WINDOWS_SETUP.md).
