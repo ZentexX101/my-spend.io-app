@@ -36,7 +36,11 @@
           "image": "./assets/images/branding/splash-logo.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFFFF"
+          "backgroundColor": "#FFFFFF",
+          "dark": {
+            "image": "./assets/images/branding/splash-logo.png",
+            "backgroundColor": "#FFFFFF"
+          }
         }
       ],
       "expo-font",
