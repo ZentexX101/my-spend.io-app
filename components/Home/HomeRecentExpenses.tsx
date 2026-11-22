@@ -7,7 +7,8 @@ import ExpenseCategoryIcon from "@/components/Transactions/ExpenseCategoryIcon";
 import ScalePressable from "@/components/ui/ScalePressable";
 import { useExpensePreview } from "@/hooks/useExpensePreview";
 import { parseDateOnly } from "@/utils/date";
-import { formatIncomeAmount } from "@/utils/income";
+import { formatLocalMoney } from "@/utils/budget";
+import { useAuth } from "@/providers/AuthContexProvider";
 import { useRouter } from "expo-router";
 import { useMemo } from "react";
 import { Text, View } from "react-native";
@@ -15,6 +16,7 @@ import { Text, View } from "react-native";
 const RECENT_EXPENSE_LIMIT = 5;
 
 export default function HomeRecentExpenses() {
+  const { user } = useAuth();
   const router = useRouter();
   const { entries, loading, error, refetch } = useExpensePreview();
 
@@ -79,7 +81,7 @@ export default function HomeRecentExpenses() {
         <ScalePressable
           key={entry.id}
           accessibilityRole="button"
-          accessibilityLabel={`View ${entry.name}, ${formatIncomeAmount(entry.amount)}`}
+          accessibilityLabel={`View ${entry.name}, ${formatLocalMoney(entry.amount, user?.currency)}`}
           onPress={() =>
             router.push({
               pathname: "/expense-details",
@@ -105,7 +107,7 @@ export default function HomeRecentExpenses() {
           </View>
 
           <Text className="max-w-[45%] shrink font-PlusJakartaSans-medium-500 text-sm text-validationError">
-            {formatIncomeAmount(entry.amount)}
+            {formatLocalMoney(entry.amount, user?.currency)}
           </Text>
         </ScalePressable>
       ))}

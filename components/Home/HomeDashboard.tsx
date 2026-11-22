@@ -1,8 +1,7 @@
 import { useHomeStats } from "@/hooks/useHomeStats";
 import usePullToRefresh from "@/hooks/usePullToRefresh";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { monthKey } from "@/utils/budget";
-import { formatIncomeAmount } from "@/utils/income";
+import { formatLocalMoney, monthKey } from "@/utils/budget";
 import HomePlanningSummary from "@/components/Home/HomePlanningSummary";
 // Composes Home sections and opens implemented feature routes.
 import { useFocusEffect, useRouter } from "expo-router";
@@ -160,7 +159,7 @@ const HomeDashboard = () => {
           user={user}
           balance={
             homeStats.data
-              ? formatIncomeAmount(homeStats.data.remainingBalance)
+              ? formatLocalMoney(homeStats.data.remainingBalance, user?.currency)
               : homeStats.isPending
                 ? "Loading..."
                 : "Unavailable"
@@ -179,13 +178,13 @@ const HomeDashboard = () => {
             incomeLoading={homeStats.isPending || homeStats.isFetching}
             income={
               homeStats.data
-                ? formatIncomeAmount(homeStats.data.totalIncome)
+                ? formatLocalMoney(homeStats.data.totalIncome, user?.currency)
                 : "Unavailable"
             }
             expenseLoading={homeStats.isPending || homeStats.isFetching}
             expense={
               homeStats.data
-                ? formatIncomeAmount(homeStats.data.totalExpense)
+                ? formatLocalMoney(homeStats.data.totalExpense, user?.currency)
                 : "Unavailable"
             }
           />
