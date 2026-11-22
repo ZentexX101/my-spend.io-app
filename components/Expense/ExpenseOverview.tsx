@@ -4,7 +4,7 @@ import TransactionEmptyState from "@/components/Transactions/TransactionEmptySta
 import ExpenseCategoryIcon from "@/components/Transactions/ExpenseCategoryIcon";
 import IncomeIconButton from "@/components/Income/IncomeIconButton";
 import type { ExpenseOverviewData } from "@/types/Expense";
-import { formatIncomeAmount as money } from "@/utils/income";
+import { useAccountMoney } from "@/hooks/useAccountMoney";
 import { Text, View } from "react-native";
 import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
 import LoadingDots from "@/components/ui/LoadingDots";
@@ -25,6 +25,7 @@ export default function ExpenseOverview({
   onBalanceInfo: () => void;
   loading?: boolean;
 }) {
+  const money = useAccountMoney();
   const positive = data.balance >= 0;
   return (
     <View className="gap-3">

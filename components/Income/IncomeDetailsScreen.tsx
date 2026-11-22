@@ -6,7 +6,7 @@ import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import IncomePageHeader from "@/components/Income/IncomePageHeader";
 import IncomeSummary from "@/components/Income/IncomeSummary";
 import type { IncomeEntry } from "@/types/Income";
-import { formatIncomeAmount } from "@/utils/income";
+import { useAccountMoney } from "@/hooks/useAccountMoney";
 import { ScrollView, View } from "react-native";
 
 interface IncomeDetailsScreenProps {
@@ -26,6 +26,7 @@ export default function IncomeDetailsScreen({
   onHome,
   onAddExpense,
 }: IncomeDetailsScreenProps) {
+  const formatIncomeAmount = useAccountMoney();
   const refresh = useScreenRefresh([["incomes", "detail", entry.id]], true, true);
   return (
     <View className="flex-1 bg-white">

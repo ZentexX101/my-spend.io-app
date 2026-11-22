@@ -1,7 +1,7 @@
 // Shared log layout and measured actions; feature adapters supply data and badges.
 import IncomeIconButton from "@/components/Income/IncomeIconButton";
 import { parseDateOnly } from "@/utils/date";
-import { formatIncomeAmount } from "@/utils/income";
+import { useAccountMoney } from "@/hooks/useAccountMoney";
 import { useRef, type ReactNode } from "react";
 import { Text, View, type LayoutRectangle } from "react-native";
 
@@ -26,6 +26,7 @@ export default function TransactionLogRow({
   dateLabel?: string;
   onActions: (anchor: LayoutRectangle) => void;
 }) {
+  const formatIncomeAmount = useAccountMoney();
   const actionRef = useRef<View>(null);
   const isProduct = entity === "Product" || entity === "Subscription";
 

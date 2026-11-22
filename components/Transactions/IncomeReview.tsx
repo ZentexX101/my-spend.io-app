@@ -4,6 +4,7 @@ import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import IncomeSummary from "@/components/Income/IncomeSummary";
 import ScalePressable from "@/components/ui/ScalePressable";
 import type { IncomeDraft } from "@/types/Transaction";
+import { useFormCurrency } from "@/hooks/useFormCurrency";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { StatusBar } from "expo-status-bar";
 import { ScrollView, Text, View } from "react-native";
@@ -21,11 +22,12 @@ interface IncomeReviewProps {
 export default function IncomeReview({
   draft,
   submitting = false,
-  currencySymbol = "$",
+  currencySymbol,
   onBack,
   onSubmit,
   onAddExpense,
 }: IncomeReviewProps) {
+  const { prefix } = useFormCurrency();
   return (
     <SafeAreaView className="flex-1 bg-white" edges={["top", "left", "right"]}>
       <StatusBar style="dark" />
@@ -51,7 +53,7 @@ export default function IncomeReview({
       >
         <IncomeSummary
           title="Income Review"
-          amount={currencySymbol + draft.amount.trim()}
+          amount={(currencySymbol ?? prefix) + draft.amount.trim()}
           date={draft.date}
           source={draft.source}
           paymentMethod={draft.paymentMethod}

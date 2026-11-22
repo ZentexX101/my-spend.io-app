@@ -17,7 +17,7 @@ import { useLoanPreview } from "@/hooks/useLoanPreview";
 import type { LoanEntry, LoanType } from "@/types/Loan";
 import { LOAN_TYPE_OPTIONS } from "@/utils/constants/loan";
 import { toDateOnly } from "@/utils/date";
-import { formatIncomeAmount } from "@/utils/income";
+import { useAccountMoney } from "@/hooks/useAccountMoney";
 import {
   buildLoanOverview,
   filterLoanEntries,
@@ -29,6 +29,7 @@ import { Text, View } from "react-native";
 
 const onLogChange = () => {};
 export default function LoanScreen() {
+  const formatIncomeAmount = useAccountMoney();
   const router = useRouter();
   const { entries, deleteLoan, loading: initialLoading, error, refetch } = useLoanPreview();
   const fetching = useReadFetching([["loans", "collection"], ["loanAlarms"]]);

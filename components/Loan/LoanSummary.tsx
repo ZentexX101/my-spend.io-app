@@ -2,7 +2,7 @@
 import type { LoanAlertSetup, LoanDraft } from "@/types/Loan";
 import { LOAN_CYCLE_OPTIONS, LOAN_TYPE_OPTIONS } from "@/utils/constants/loan";
 import { parseDateOnly } from "@/utils/date";
-import { formatIncomeAmount } from "@/utils/income";
+import { useAccountMoney } from "@/hooks/useAccountMoney";
 import { getLoanAlertLabel } from "@/utils/loan";
 import { Text, View } from "react-native";
 
@@ -22,6 +22,7 @@ export default function LoanSummary({
   alert: LoanAlertSetup;
   title?: string;
 }) {
+  const formatIncomeAmount = useAccountMoney();
   const rows = [
     { label: "Loan Name:", value: draft.loanName },
     // Figma repeats Loan Name for this row; use the actual Loan Type label.

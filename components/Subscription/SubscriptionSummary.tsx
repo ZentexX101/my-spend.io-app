@@ -5,7 +5,7 @@ import type {
 } from "@/types/Subscription";
 import { BILLING_FREQUENCY_OPTIONS } from "@/utils/constants/subscription";
 import { parseDateOnly } from "@/utils/date";
-import { formatIncomeAmount } from "@/utils/income";
+import { useAccountMoney } from "@/hooks/useAccountMoney";
 import { getReminderChannels } from "@/utils/reminder";
 import { Text, View } from "react-native";
 const formatDate = (value: string) =>
@@ -23,6 +23,7 @@ export default function SubscriptionSummary({
   alert: SubscriptionAlertSetup;
   title?: string;
 }) {
+  const formatIncomeAmount = useAccountMoney();
   const rows = [
     { label: "Service Name:", value: draft.serviceName },
     {

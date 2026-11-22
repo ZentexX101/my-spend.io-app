@@ -14,7 +14,7 @@ import { useLoanPreview } from "@/hooks/useLoanPreview";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import type { LoanEntry } from "@/types/Loan";
 import { parseDateOnly } from "@/utils/date";
-import { formatIncomeAmount } from "@/utils/income";
+import { useAccountMoney } from "@/hooks/useAccountMoney";
 import { getLoanChannels } from "@/utils/loan";
 import { hasLoanScheduleChanges } from "@/utils/loanSchedulePreview";
 import { useEffect, useRef, useState } from "react";
@@ -76,6 +76,7 @@ export default function LoanScheduleSheet({
   entry: LoanEntry;
   onClose: () => void;
 }) {
+  const formatIncomeAmount = useAccountMoney();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const { updateSchedule } = useLoanPreview();

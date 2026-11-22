@@ -11,12 +11,14 @@ import { useIncomeLog } from "@/hooks/useIncomeData";
 import { useCatalogOptions } from "@/providers/CatalogProvider";
 import { INCOME_SOURCE_OPTIONS } from "@/utils/constants/transaction";
 import { incomeRecord } from "@/utils/incomeApi";
-import { formatIncomeAmount, formatIncomeDateRange } from "@/utils/income";
+import { useAccountMoney } from "@/hooks/useAccountMoney";
+import { formatIncomeDateRange } from "@/utils/income";
 import type { IncomeLogFilters } from "@/types/Income";
 import type { IncomeParams } from "@/api/apis/incomeService";
 import { useMemo, useState, useCallback } from "react";
 import { useRouter } from "expo-router";
 export default function IncomeScreen() {
+  const formatIncomeAmount = useAccountMoney();
   const router = useRouter();
   const sources = useCatalogOptions("Income", INCOME_SOURCE_OPTIONS);
   const { entries, deleteIncome, loading: initialLoading, error, refetch } = useIncomePreview();

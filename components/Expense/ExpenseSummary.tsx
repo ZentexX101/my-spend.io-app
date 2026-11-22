@@ -3,6 +3,7 @@ import { View } from "react-native";
 // Adapts Expense fields to the accepted reusable Review/Details summary layout.
 import IncomeSummary from "@/components/Income/IncomeSummary";
 import type { ExpenseDraft } from "@/types/Transaction";
+import { useFormCurrency } from "@/hooks/useFormCurrency";
 export default function ExpenseSummary({
   title,
   draft,
@@ -10,12 +11,13 @@ export default function ExpenseSummary({
   title: string;
   draft: ExpenseDraft;
 }) {
+  const { prefix } = useFormCurrency();
   return (
     <View>
       <IncomeSummary
         title={title}
         name={draft.name}
-        amount={`$${draft.amount.trim()}`}
+        amount={`${prefix}${draft.amount.trim()}`}
         date={draft.date}
         sourceLabel="Categories:"
         source={draft.category}

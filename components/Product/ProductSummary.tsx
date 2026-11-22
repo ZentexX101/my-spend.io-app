@@ -3,7 +3,7 @@ import type { AlertDeliveryKind } from "@/types/Alert";
 import type { ProductDraft } from "@/types/Product";
 import { getReminderChannels, type ReminderSetup } from "@/utils/reminder";
 import { parseDateOnly } from "@/utils/date";
-import { formatIncomeAmount } from "@/utils/income";
+import { useAccountMoney } from "@/hooks/useAccountMoney";
 import { isProductCardMethod } from "@/utils/validators/productValidator";
 import { Text, View } from "react-native";
 
@@ -30,6 +30,7 @@ export default function ProductSummary({
   alert?: ReminderSetup;
   compact?: boolean;
 }) {
+  const formatIncomeAmount = useAccountMoney();
   const rows = [
     { label: "Product Name:", value: draft.name },
     {

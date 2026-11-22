@@ -3,7 +3,7 @@ import IncomeIconButton from "@/components/Income/IncomeIconButton";
 import type { LoanEntry } from "@/types/Loan";
 import { LOAN_CYCLE_OPTIONS, LOAN_TYPE_OPTIONS } from "@/utils/constants/loan";
 import { parseDateOnly } from "@/utils/date";
-import { formatIncomeAmount } from "@/utils/income";
+import { useAccountMoney } from "@/hooks/useAccountMoney";
 import {
   getLoanChannels,
   getLoanNextPaymentAmount,
@@ -22,6 +22,7 @@ export default function LoanCard({
   onActions: (anchor: LayoutRectangle) => void;
   upcoming?: boolean;
 }) {
+  const formatIncomeAmount = useAccountMoney();
   const action = useRef<View>(null);
   const completed = isLoanCompleted(entry);
   const progress = getLoanPaidPercent(entry);
