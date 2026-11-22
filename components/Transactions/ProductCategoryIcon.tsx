@@ -1,3 +1,4 @@
+import { customInitialBackground } from "@/utils/customInitial";
 // Product dropdown artwork: reuse existing symbols and build backgrounds in code.
 import ElectronicsIcon from "@/assets/icons/transactions/product-category-electronics.svg";
 import FurnitureIcon from "@/assets/icons/transactions/product-category-furniture.svg";
@@ -89,7 +90,12 @@ export default function ProductCategoryIcon({
   return (
     <View
       className={`h-6 w-6 items-center justify-center overflow-hidden rounded-full ${background?.className ?? "bg-inputField"}`}
-      style={{ boxShadow: background?.shadow }}
+      style={{
+        boxShadow: background?.shadow,
+        backgroundColor: !category.imageUrl && !Icon && key !== "home-appliances"
+          ? customInitialBackground(category.color)
+          : undefined,
+      }}
     >
       {category.imageUrl ? (
         <Image

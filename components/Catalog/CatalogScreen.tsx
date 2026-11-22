@@ -1,3 +1,4 @@
+import { customInitialBackground } from "@/utils/customInitial";
 import useReadFetching from "@/hooks/useReadFetching";
 // Six website catalog groups, one active list; custom edits stay session-local.
 import { useState, useEffect } from "react";
@@ -216,7 +217,7 @@ function CatalogIcon({
   name: string;
   color?: string;
 }) {
-  if (!CATALOG_DEFAULTS[type].some(row => row.id === id)) return <View className="h-8 w-8 items-center justify-center rounded-full" style={{ backgroundColor: color || "#E6F5ED" }}><Text className="text-xs text-primaryBlack">{name.charAt(0).toUpperCase()}</Text></View>;
+  if (!CATALOG_DEFAULTS[type].some(row => row.id === id)) return <View className="h-8 w-8 items-center justify-center rounded-full" style={{ backgroundColor: customInitialBackground(color) }}><Text className="text-xs text-white">{name.charAt(0).toUpperCase()}</Text></View>;
   if (type === "Income")
     return (
       <IncomeSourceIcon
@@ -264,8 +265,8 @@ function CatalogIcon({
       />
     );
   return (
-    <View className="h-6 w-6 items-center justify-center rounded-full bg-lightPrimaryGreen">
-      <Text className="text-xs text-primaryGreen">{name.charAt(0)}</Text>
+    <View className="h-6 w-6 items-center justify-center rounded-full bg-primaryGreen">
+      <Text className="text-xs text-white">{name.charAt(0)}</Text>
     </View>
   );
 }

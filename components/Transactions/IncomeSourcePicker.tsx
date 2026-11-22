@@ -1,3 +1,4 @@
+import { customInitialBackground } from "@/utils/customInitial";
 // Displays grouped income sources above the form, with a shared scroll indicator.
 import BusinessIcon from "@/assets/icons/transactions/income-source-business.svg";
 import FreelanceIcon from "@/assets/icons/transactions/income-source-freelance.svg";
@@ -37,7 +38,9 @@ export function IncomeSourceIcon({ source, size = 32 }: IncomeSourceIconProps) {
       style={{
         width: size,
         height: size,
-        backgroundColor: source.color,
+        backgroundColor: !source.imageUrl && !Icon && !useSalaryFieldIcon
+          ? customInitialBackground(source.color)
+          : source.color,
         boxShadow: source.insetShadow,
       }}
     >
@@ -60,7 +63,7 @@ export function IncomeSourceIcon({ source, size = 32 }: IncomeSourceIconProps) {
           <Icon />
         </View>
       ) : (
-        <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack">
+        <Text className="font-PlusJakartaSans-medium-500 text-xs text-white">
           {source.name.charAt(0).toUpperCase()}
         </Text>
       )}

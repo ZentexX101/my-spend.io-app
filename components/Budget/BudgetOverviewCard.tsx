@@ -77,11 +77,11 @@ export function BudgetCategoryArt({ name }: { name: string }) {
     (row) => row.name.toLowerCase() === name.toLowerCase(),
   );
   return (
-    <View className="h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-inputField">
+    <View className={`h-10 w-10 items-center justify-center overflow-hidden rounded-xl ${category ? "bg-inputField" : "bg-primaryGreen"}`}>
       {category ? (
         <ExpenseCategoryIcon category={category} />
       ) : (
-        <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryGreen">
+        <Text className="font-PlusJakartaSans-SemiBold text-sm text-white">
           {name.charAt(0).toUpperCase()}
         </Text>
       )}

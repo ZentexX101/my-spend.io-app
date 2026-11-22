@@ -1,3 +1,4 @@
+import { customInitialBackground } from "@/utils/customInitial";
 // Reuses category artwork; only standalone symbols get code-built circle backgrounds.
 import EducationIcon from "@/assets/icons/home/subscription-coursera.svg";
 import DigitalIcon from "@/assets/icons/transactions/subscription-category-digital.svg";
@@ -72,7 +73,12 @@ export default function SubscriptionCategoryIcon({
   return (
     <View
       className={`h-6 w-6 items-center justify-center overflow-hidden rounded-full ${category.imageUrl ? "bg-inputField" : (surface?.className ?? "bg-inputField")}`}
-      style={{ boxShadow: category.imageUrl ? undefined : surface?.shadow }}
+      style={{
+        boxShadow: category.imageUrl ? undefined : surface?.shadow,
+        backgroundColor: !category.imageUrl && !Icon && key !== "education"
+          ? customInitialBackground(category.color)
+          : undefined,
+      }}
     >
       {category.imageUrl ? (
         <Image
@@ -89,7 +95,7 @@ export default function SubscriptionCategoryIcon({
           <Icon />
         </View>
       ) : (
-        <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryGray">
+        <Text className="font-PlusJakartaSans-medium-500 text-xs text-white">
           {category.name.charAt(0)}
         </Text>
       )}

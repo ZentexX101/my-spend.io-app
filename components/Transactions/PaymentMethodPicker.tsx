@@ -1,3 +1,4 @@
+import { customInitialBackground } from "@/utils/customInitial";
 // Displays payment methods in an anchored dropdown and updates the form selection.
 import BankIcon from "@/assets/icons/transactions/payment-method-bank.svg";
 import CashIcon from "@/assets/icons/transactions/payment-method-cash-list.svg";
@@ -37,7 +38,7 @@ export function PaymentMethodIcon({ method }: PaymentMethodIconProps) {
   const Icon = method.iconKey ? LOCAL_ICONS[method.iconKey] : undefined;
 
   return (
-    <View className="h-5 w-5 items-center justify-center rounded-full" style={{ backgroundColor: !Icon ? method.color : undefined }}>
+    <View className="h-5 w-5 items-center justify-center rounded-full" style={{ backgroundColor: !Icon && !method.imageUrl ? customInitialBackground(method.color) : undefined }}>
       {method.imageUrl ? (
         <Image
           source={{ uri: method.imageUrl }}
