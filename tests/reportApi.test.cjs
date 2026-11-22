@@ -198,6 +198,7 @@ function pdfHarness({
     EncodingType: { Base64: "base64" },
   };
   const s = load("utils/reportPdf.ts", (name) => {
+    if (name === "./money") return load("utils/money.ts", require);
     if (name.includes("reportService"))
       return {
         ...svc,

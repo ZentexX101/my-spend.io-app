@@ -1,3 +1,4 @@
+import { createMoneyFormatter } from "./money";
 // Fetch-confirmed JSON becomes a native PDF only on explicit export; preserve optional date-only bounds.
 import {
   pdfData,
@@ -36,12 +37,8 @@ export function reportHtml(
   logo: string,
 ) {
   const text = escapeReportText;
-  const money = (value: number) =>
-    text(
-      new Intl.NumberFormat("en-US", { style: "currency", currency }).format(
-        value,
-      ),
-    );
+  const formatMoney = createMoneyFormatter(currency);
+  const money = (value: number) => text(formatMoney(value));
   return `<!doctype html><html><head><meta charset="utf-8"><style>@page{margin:36px}body{font:13px sans-serif;color:#222}img{width:180px}h1{font-size:22px}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{padding:10px;border:1px solid #ddd;overflow-wrap:anywhere;text-align:left}thead{display:table-header-group}tr{break-inside:avoid}td:last-child{width:35%;text-align:right}</style></head><body><img alt="MySpend" src="${logo}"><h1>Income &amp; Expense Report</h1><p>Period: ${text(start || "First recorded date")} – ${text(end || "Unbounded")}</p><p>Total Income: ${money(data.totalIncome)}</p><h2>Expenses by Category</h2><table><thead><tr><th>Category</th><th>Expense</th></tr></thead><tbody>${data.expensesByCategory.map((r) => `<tr><td>${text(r.category)}</td><td>${money(r.totalExpense)}</td></tr>`).join("")}</tbody></table><p>Total Expense: ${money(data.expensesByCategory.reduce((sum, row) => sum + row.totalExpense, 0))}</p></body></html>`;
 }
 export async function exportReport(

@@ -1,3 +1,4 @@
+import { createMoneyFormatter } from "./money";
 // Month-based local planning math; allocations never create or move financial transactions.
 export type BudgetAllocation = {
   id: string;
@@ -183,15 +184,5 @@ export function copyBudget(budget: LocalBudget, month: string): LocalBudget {
   };
 }
 export function formatLocalMoney(amount: number, currency = "USD") {
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-    }).format(amount);
-  } catch {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(amount);
-  }
+  return createMoneyFormatter(currency)(amount);
 }
