@@ -75,7 +75,7 @@ export default function AppStartup({ children }: { children: ReactNode }) {
             accessibilityRole="progressbar"
           >
             <Image
-              source={require("@/assets/images/office-splash.png")}
+              source={require("@/assets/images/branding/splash-logo.png")}
               style={styles.logo}
               contentFit="contain"
               transition={0}
@@ -89,13 +89,14 @@ export default function AppStartup({ children }: { children: ReactNode }) {
   );
 }
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#0A3A3C" },
+  root: { flex: 1, backgroundColor: "white" },
   content: { flex: 1, backgroundColor: "white" },
   cover: {
-    backgroundColor: "#0A3A3C",
+    backgroundColor: "white",
     alignItems: "center",
     justifyContent: "center",
     zIndex: 100,
   },
-  logo: { width: 200, height: 200, maxWidth: "100%" },
+  // Match native imageWidth while preserving the supplied PNG's 777:184 geometry.
+  logo: { width: 200, aspectRatio: 777 / 184, maxWidth: "100%" },
 });
