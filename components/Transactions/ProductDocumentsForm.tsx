@@ -124,14 +124,16 @@ export default function ProductDocumentsForm({
 
   const content = (
     <>
-      <Text className="font-PlusJakartaSans-SemiBold text-base text-primaryBlack">
-        {expense
-          ? "Receipt"
-          : isEditing
-            ? "Documents"
-            : "Upload Documents"}
-      </Text>
-      <View className={isEditing ? "mt-2 flex-row gap-2" : "mt-4 gap-4"}>
+      {!expense && (
+        <Text className="font-PlusJakartaSans-SemiBold text-base text-primaryBlack">
+          {isEditing ? "Documents" : "Upload Documents"}
+        </Text>
+      )}
+      <View
+        className={
+          expense ? "gap-4" : isEditing ? "mt-2 flex-row gap-2" : "mt-4 gap-4"
+        }
+      >
         {DOCUMENT_FIELDS.filter(
           (row) => !expense || row.kind === "product",
         ).map(({ kind, label: originalLabel, action: originalAction }) => {
@@ -146,7 +148,7 @@ export default function ProductDocumentsForm({
               className="gap-1.5"
               style={isEditing ? { flex: 1, minWidth: 0 } : undefined}
             >
-              {!isEditing && (
+              {!isEditing && !expense && (
                 <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
                   {label}
                 </Text>

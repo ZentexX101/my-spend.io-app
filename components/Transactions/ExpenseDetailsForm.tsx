@@ -730,10 +730,14 @@ export const ExpenseDetailsForm = ({
           />
         )}
 
+        {showNotes && attachmentFlow && (
+          <ProductDocumentsForm flow={attachmentFlow} expense />
+        )}
+
         {!isEditing && (
           <ScalePressable
             accessibilityRole="button"
-            accessibilityLabel={showNotes ? "Hide" : "Show more"}
+            accessibilityLabel={showNotes ? "Hide" : "Add more"}
             accessibilityState={{ expanded: showNotes }}
             className="min-h-11 items-end justify-center web:cursor-pointer"
             onPress={() => {
@@ -747,14 +751,11 @@ export const ExpenseDetailsForm = ({
             }}
           >
             <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack underline">
-              {showNotes ? "Hide" : "Show more"}
+              {showNotes ? "Hide" : "Add more"}
             </Text>
           </ScalePressable>
         )}
 
-        {showNotes && attachmentFlow && (
-          <ProductDocumentsForm flow={attachmentFlow} expense />
-        )}
         {children}
       </Animated.ScrollView>
 
