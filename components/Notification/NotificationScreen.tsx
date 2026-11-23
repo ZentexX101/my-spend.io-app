@@ -14,14 +14,11 @@ import IncomeActionMenu, {
   type IncomeRowAction,
 } from "@/components/Income/IncomeActionMenu";
 import IncomeFilterPanel from "@/components/Income/IncomeFilterPanel";
-import CalendarDatePicker from "@/components/ui/CalendarDatePicker";
-import FilterOptionPicker from "@/components/ui/FilterOptionPicker";
 import IncomeIconButton, {
   IncomeIcon,
 } from "@/components/Income/IncomeIconButton";
 import NotificationRow from "@/components/Notification/NotificationRow";
 import TransactionMetricCards from "@/components/Transactions/TransactionMetricCards";
-import TransactionOverviewHeader from "@/components/Transactions/TransactionOverviewHeader";
 import ScalePressable from "@/components/ui/ScalePressable";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useNotificationPreview } from "@/hooks/useNotificationPreview";
@@ -60,7 +57,7 @@ export default function NotificationScreen() {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
   const { showInfo, showAlert, showError, isVisible } = useAlertDialog();
-  const { entries, owners, changeReminder, loading: initialLoading } = useNotificationPreview();
+  const { entries, changeReminder, loading: initialLoading } = useNotificationPreview();
   const managerFetching = useReadFetching([
     ...["expenses", "products", "loans", "subscriptions"].map(family => [family, "collection"]),
     ...["expenseAlarms", "productAlarms", "loanAlarms", "subscriptionAlarms"].map(family => [family]),
@@ -81,12 +78,6 @@ export default function NotificationScreen() {
     ["inbox", "count"],
   ]);
   const [filters, setFilters] = useState(createNotificationFilters);
-  const [overviewRange, setOverviewRange] = useState({
-    startDate: "",
-    endDate: "",
-  });
-  const [calendarOpen, setCalendarOpen] = useState(false);
-  const [ownerPicker, setOwnerPicker] = useState(false);
   const [rowMenu, setRowMenu] = useState<{
     id: string;
     anchor: LayoutRectangle;
@@ -110,27 +101,14 @@ export default function NotificationScreen() {
       () => () => {
         cancelOverlay();
         setRowMenu(null);
-        setCalendarOpen(false);
-        setOwnerPicker(false);
       },
       [cancelOverlay],
     ),
   );
   useEffect(() => {
     setRowMenu(null);
-    setCalendarOpen(false);
-    setOwnerPicker(false);
   }, [viewport.width, viewport.height]);
-  const stats = useMemo(
-    () =>
-      getNotificationStats(
-        filterNotificationEntries(entries, {
-          ...createNotificationFilters(),
-          ...overviewRange,
-        }),
-      ),
-    [entries, overviewRange],
-  );
+  const stats = useMemo(() => getNotificationStats(entries), [entries]);
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<NotificationSource[]>([]);
   const [collapsed, setCollapsed] = useState<NotificationSource[]>([]);
@@ -172,7 +150,7 @@ export default function NotificationScreen() {
       }
       return false;
     },
-    isVisible || calendarOpen || ownerPicker,
+    isVisible,
   );
   const previousPage = useRef(page);
   useEffect(() => {
@@ -290,11 +268,6 @@ export default function NotificationScreen() {
       exporting.current = false;
     }
   };
-  const pending = (feature: string) =>
-    showInfo(
-      `${feature} will be connected in a following checkpoint. No reminders have been changed.`,
-      feature,
-    );
   const add = () => router.push("/add-transaction");
   const toggleGroup = (key: NotificationSource) =>
     setCollapsed((current) =>
@@ -311,7 +284,6 @@ export default function NotificationScreen() {
       onLayout={position.onRootLayout}
     >
       <IncomePageHeader
-        notifications
         title="Notification"
         titleSize="base"
         onBack={() =>
@@ -353,31 +325,13 @@ export default function NotificationScreen() {
         ListHeaderComponent={
           <View className="gap-5 pb-3">
             {refresh.feedback}
-            <RecentNotifications />
             <View className="gap-3">
-              <TransactionOverviewHeader
-                entity="Notification"
-                periodLabel={
-                  formatIncomeDateRange(overviewRange) ||
-                  "All session reminders"
-                }
-                onAdd={add}
-                onDateRange={() => reveal(() => setCalendarOpen(true))}
-                onReports={() => pending("Notification reports")}
-              />
-              {!!overviewRange.startDate && (
-                <ScalePressable
-                  accessibilityRole="button"
-                  onPress={() =>
-                    setOverviewRange({ startDate: "", endDate: "" })
-                  }
-                  className="min-h-11 justify-center"
-                >
-                  <Text className="font-PlusJakartaSans-Regular text-xs text-primaryGreen">
-                    Clear overview range · Default schedules have no date
-                  </Text>
-                </ScalePressable>
-              )}
+              <Text
+                accessibilityRole="header"
+                className="font-PlusJakartaSans-SemiBold text-base text-primaryBlack"
+              >
+                Notification Overview
+              </Text>
               <View className="gap-1 rounded-xl bg-inputField p-2">
                 <TransactionMetricCards
                   loading={loading}
@@ -417,6 +371,7 @@ export default function NotificationScreen() {
                 />
               </View>
             </View>
+            <RecentNotifications />
             <View>
               <Text className="mb-2 font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
                 Alert &amp; Notifications
@@ -451,18 +406,6 @@ export default function NotificationScreen() {
                   icon="download-outline"
                   label="Export reminders"
                   onPress={download}
-                />
-                <IncomeIconButton
-                  icon="add"
-                  tone="solid"
-                  label="Add transaction with reminder"
-                  onPress={add}
-                />
-                <IncomeIconButton
-                  icon="notifications-outline"
-                  tone="solid"
-                  label="Manage reminders"
-                  onPress={() => reveal(() => setOwnerPicker(true))}
                 />
               </View>
               {hasFilters && (
@@ -615,45 +558,6 @@ export default function NotificationScreen() {
           bottomClearance={bottom + 96}
           onClose={() => setRowMenu(null)}
           onAction={rowAction}
-        />
-      )}
-      {calendarOpen && (
-        <CalendarDatePicker
-          mode="range"
-          value={overviewRange}
-          maximumDate={null}
-          viewportHeight={viewport.height}
-          viewportWidth={viewport.width}
-          bottomClearance={bottom + 96}
-          anchor={{ x: 20, y: 60, width: viewport.width - 40, height: 44 }}
-          onClose={() => setCalendarOpen(false)}
-          onApply={(range) => {
-            setOverviewRange(range);
-            setCalendarOpen(false);
-          }}
-        />
-      )}
-      {ownerPicker && (
-        <FilterOptionPicker
-          title="Choose an item to manage alerts"
-          options={owners.map((owner) => ({
-            id: JSON.stringify([owner.source, owner.id]),
-            value: JSON.stringify([owner.source, owner.id]),
-            label: `${owner.title} · ${NOTIFICATION_GROUPS.find((group) => group.key === owner.source)?.label}`,
-          }))}
-          selectedValues={[]}
-          multiple={false}
-          anchor={{ x: 20, y: 80, width: viewport.width - 40, height: 44 }}
-          viewport={viewport}
-          bottomClearance={bottom + 96}
-          onClose={() => setOwnerPicker(false)}
-          onSelect={(value) => {
-            const owner = owners.find(
-              (item) => JSON.stringify([item.source, item.id]) === value,
-            );
-            setOwnerPicker(false);
-            if (owner) openEditor(owner.source, owner.id);
-          }}
         />
       )}
     </View>
