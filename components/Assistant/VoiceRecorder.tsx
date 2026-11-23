@@ -11,6 +11,7 @@ import { AppState, Linking, Text, View } from "react-native";
 import ScalePressable from "@/components/ui/ScalePressable";
 import { transcribeAiAudio } from "@/api/apis/assistantService";
 import { getErrorMessage } from "@/utils/errrorHandler";
+import { voiceFailureDiagnostic } from "@/utils/voiceDiagnostics";
 
 // Temporary development diagnostics: never include audio, transcript or account data.
 const voiceLog = (event: string, details = {}) => {
@@ -193,6 +194,7 @@ export default function VoiceRecorder({
     if (sending.current || !started.current) return;
     sending.current = true;
     setPhase("Transcribing...");
+    let stage = "stop_recording";
     try {
       sessionGuard.current();
       await recorder.stop();
@@ -201,16 +203,21 @@ export default function VoiceRecorder({
       if (!alive.current) return;
       if (!recorder.uri) throw Error("No recording was saved. Record again.");
       controller.current = new AbortController();
+      stage = "transcription_request";
+      voiceLog("transcription request started");
       const transcript = await transcribeAiAudio(
         recorder.uri,
         sessionGuard.current,
         controller.current.signal,
       );
+      voiceLog("transcription request succeeded");
+      stage = "deliver_transcript";
       if (alive.current) {
         sessionGuard.current();
         callbacks.current.onTranscribed(transcript);
       }
     } catch (failure) {
+      voiceLog("send failed", { stage, ...voiceFailureDiagnostic(failure) });
       if (alive.current) {
         setError(getErrorMessage(failure));
         setPhase("");
