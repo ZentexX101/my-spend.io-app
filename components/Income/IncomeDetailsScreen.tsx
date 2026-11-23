@@ -12,7 +12,6 @@ import { ScrollView, View } from "react-native";
 interface IncomeDetailsScreenProps {
   entry: IncomeEntry;
   onBack: () => void;
-  onOptions: () => void;
   onDownload: () => void;
   onHome: () => void;
   onAddExpense: () => void;
@@ -21,7 +20,6 @@ interface IncomeDetailsScreenProps {
 export default function IncomeDetailsScreen({
   entry,
   onBack,
-  onOptions,
   onDownload,
   onHome,
   onAddExpense,
@@ -33,7 +31,6 @@ export default function IncomeDetailsScreen({
       <IncomePageHeader notifications
         title="Income Details"
         onBack={onBack}
-        onOptions={onOptions}
       />
       <ScrollView
         refreshControl={refresh.control}

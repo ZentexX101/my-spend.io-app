@@ -30,12 +30,6 @@ export default function IncomeDetailsRoute() {
       <IncomeDetailsScreen
         entry={entry}
         onBack={goBack}
-        onOptions={() =>
-          showInfo(
-            "Use the Income Log row menu to edit or delete this entry.",
-            "Income options",
-          )
-        }
         onDownload={() =>
           showInfo(
             "Income export is not connected yet. No file has been saved. We will choose PNG or PDF before implementing export.",
