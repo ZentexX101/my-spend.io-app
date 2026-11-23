@@ -1,6 +1,7 @@
 import DataRegion from "@/components/ui/DataRegion";
+import TransactionDetailsLoading from "@/components/Transactions/TransactionDetailsLoading";
 import { useSavedLoan } from "@/hooks/useLoanData";
-// Displays the latest saved Loan and exports its content-only summary as PNG.
+// Displays the latest saved Loan and exports its saved fields as PDF.
 import CommonButton from "@/components/CommonButton";
 import LoanSummary from "@/components/Loan/LoanSummary";
 import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
@@ -19,12 +20,20 @@ export default function LoanDetailsRoute() {
   );
   const back = () =>
     router.canGoBack() ? router.back() : router.replace("/loan");
-  if ((!entry || (error as { response?: { status?: number } } | null)?.response?.status === 404) && (loading || error))
+  if (
+    (!entry ||
+      (error as { response?: { status?: number } } | null)?.response?.status ===
+        404) &&
+    (loading || error)
+  )
     return (
-      <View className="flex-1 bg-white p-5" style={{ paddingTop: insets.top }}>
-        <CommonButton buttonText="Back to Loans" onPressFunc={back} />
-        <DataRegion loading={loading} error={error} retry={refetch} />
-      </View>
+      <TransactionDetailsLoading
+        title="Loan Details"
+        onBack={back}
+        loading={loading}
+        error={error}
+        retry={refetch}
+      />
     );
   if (!entry)
     return (
@@ -48,7 +57,7 @@ export default function LoanDetailsRoute() {
       title="Loan Details"
       primaryLabel="Download"
       secondaryLabel="Done"
-      exportName={`${entry.loanName}_Loan_Summary`}
+      pdf={{ kind: "Loan", entry }}
       onBack={back}
       onHome={() => router.dismissTo("/(tabs)/home")}
       onAddExpense={() => router.push("/add-transaction")}

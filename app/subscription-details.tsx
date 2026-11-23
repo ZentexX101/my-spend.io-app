@@ -1,6 +1,7 @@
 import DataRegion from "@/components/ui/DataRegion";
+import TransactionDetailsLoading from "@/components/Transactions/TransactionDetailsLoading";
 import { useSavedSubscription } from "@/hooks/useSubscriptionData";
-// Resolves a server record by ID and exports the shared summary as PNG.
+// Resolves a server record by ID and exports its saved fields as PDF.
 import CommonButton from "@/components/CommonButton";
 import SubscriptionSummary from "@/components/Subscription/SubscriptionSummary";
 import TransactionEmptyState from "@/components/Transactions/TransactionEmptyState";
@@ -18,12 +19,20 @@ export default function SubscriptionDetailsRoute() {
   );
   const back = () =>
     router.canGoBack() ? router.back() : router.replace("/subscription");
-  if ((!entry || (error as { response?: { status?: number } } | null)?.response?.status === 404) && (loading || error))
+  if (
+    (!entry ||
+      (error as { response?: { status?: number } } | null)?.response?.status ===
+        404) &&
+    (loading || error)
+  )
     return (
-      <View className="flex-1 bg-white p-5" style={{ paddingTop: insets.top }}>
-        <CommonButton buttonText="Back to Subscriptions" onPressFunc={back} />
-        <DataRegion loading={loading} error={error} retry={refetch} />
-      </View>
+      <TransactionDetailsLoading
+        title="Subscription Details"
+        onBack={back}
+        loading={loading}
+        error={error}
+        retry={refetch}
+      />
     );
   if (!entry)
     return (
@@ -43,11 +52,14 @@ export default function SubscriptionDetailsRoute() {
   return (
     <TransactionSummaryPage
       notifications
-      refreshScopes={[["subscriptions", "detail", entry.id], ["subscriptionAlarms"]]}
+      refreshScopes={[
+        ["subscriptions", "detail", entry.id],
+        ["subscriptionAlarms"],
+      ]}
       title="Subscription Details"
       primaryLabel="Download"
       secondaryLabel="Done"
-      exportName={`${entry.serviceName}_Subscription_Summary`}
+      pdf={{ kind: "Subscription", entry }}
       onBack={back}
       onHome={() => router.dismissTo("/(tabs)/home")}
       onAddExpense={() => router.push("/add-transaction")}

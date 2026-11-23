@@ -1,4 +1,4 @@
-import DataRegion from "@/components/ui/DataRegion";
+import TransactionDetailsLoading from "@/components/Transactions/TransactionDetailsLoading";
 import { useIncomeDetail } from "@/hooks/useIncomeData";
 import { incomeRecord } from "@/utils/incomeApi";
 import { useCatalogOptions } from "@/providers/CatalogProvider";
@@ -6,7 +6,6 @@ import { INCOME_SOURCE_OPTIONS } from "@/utils/constants/transaction";
 // Looks up an Income by ID; no financial fields are serialized into the URL.
 import IncomeDetailsScreen from "@/components/Income/IncomeDetailsScreen";
 import IncomeMissingState from "@/components/Income/IncomeMissingState";
-import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useIsFocused } from "@react-navigation/native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -16,13 +15,28 @@ export default function IncomeDetailsRoute() {
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
   const router = useRouter();
   const focused = useIsFocused();
-  const query=useIncomeDetail(Array.isArray(id)?id[0]:id);
-  const sources=useCatalogOptions("Income",INCOME_SOURCE_OPTIONS);
-  const entry=query.data?incomeRecord(query.data,sources):null;
-  const { showInfo } = useAlertDialog();
+  const query = useIncomeDetail(Array.isArray(id) ? id[0] : id);
+  const sources = useCatalogOptions("Income", INCOME_SOURCE_OPTIONS);
+  const entry = query.data ? incomeRecord(query.data, sources) : null;
   const goBack = () =>
     router.canGoBack() ? router.back() : router.replace("/income");
-  if((!entry||(query.error as {response?:{status?:number}}|null)?.response?.status===404)&&(query.isPending||query.error))return <DataRegion loading={query.isPending} error={query.error} retry={()=>{void query.refetch();}}/>;
+  if (
+    (!entry ||
+      (query.error as { response?: { status?: number } } | null)?.response
+        ?.status === 404) &&
+    (query.isPending || query.error)
+  )
+    return (
+      <TransactionDetailsLoading
+        title="Income Details"
+        onBack={goBack}
+        loading={query.isPending}
+        error={query.error}
+        retry={() => {
+          void query.refetch();
+        }}
+      />
+    );
   if (!entry) return <IncomeMissingState onBack={goBack} />;
   return (
     <SafeAreaView className="flex-1 bg-white" edges={["top", "left", "right"]}>
@@ -30,12 +44,6 @@ export default function IncomeDetailsRoute() {
       <IncomeDetailsScreen
         entry={entry}
         onBack={goBack}
-        onDownload={() =>
-          showInfo(
-            "Income export is not connected yet. No file has been saved. We will choose PNG or PDF before implementing export.",
-            "Export coming next",
-          )
-        }
         onHome={() => router.dismissTo("/(tabs)/home")}
         onAddExpense={() => router.push("/add-transaction")}
       />

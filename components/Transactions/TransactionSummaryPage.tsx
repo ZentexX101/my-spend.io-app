@@ -1,4 +1,6 @@
 import ReadLoadingRegion from "@/components/ui/ReadLoadingRegion";
+import DetailPdfButton from "./DetailPdfButton";
+import type { DetailRecord } from "@/utils/detailPdf";
 import useScreenRefresh from "@/hooks/useScreenRefresh";
 import type { QueryKey } from "@tanstack/react-query";
 // Reusable fixed-action summary page; optional PNG export captures content only.
@@ -35,6 +37,7 @@ export default function TransactionSummaryPage({
   disabled = false,
   refreshScopes = [],
   notifications = false,
+  pdf,
 }: {
   title: string;
   children: ReactNode;
@@ -48,6 +51,7 @@ export default function TransactionSummaryPage({
   disabled?: boolean;
   refreshScopes?: QueryKey[];
   notifications?: boolean;
+  pdf?: DetailRecord;
 }) {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
@@ -80,7 +84,14 @@ export default function TransactionSummaryPage({
     };
   }, [focused]);
   const download = async () => {
-    if (lock.current || refresh.fetching || !ready || !exportName || !target.current) return;
+    if (
+      lock.current ||
+      refresh.fetching ||
+      !ready ||
+      !exportName ||
+      !target.current
+    )
+      return;
     lock.current = true;
     setBusy(true);
     let uri: string | undefined;
@@ -133,7 +144,11 @@ export default function TransactionSummaryPage({
       }}
     >
       {focused && <StatusBar style="dark" />}
-      <IncomePageHeader notifications={notifications} title={title} onBack={onBack} />
+      <IncomePageHeader
+        notifications={notifications}
+        title={title}
+        onBack={onBack}
+      />
       <View
         className="relative flex-1"
         onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
@@ -155,7 +170,9 @@ export default function TransactionSummaryPage({
             onLayout={() => setReady(true)}
             className="bg-white px-5 py-6"
           >
-            <ReadLoadingRegion loading={refresh.fetching}>{children}</ReadLoadingRegion>
+            <ReadLoadingRegion loading={refresh.fetching}>
+              {children}
+            </ReadLoadingRegion>
           </View>
         </Animated.ScrollView>
         <ScrollIndicator
@@ -168,19 +185,29 @@ export default function TransactionSummaryPage({
         />
       </View>
       <View className="gap-3 bg-white px-5 pb-3 pt-3">
-        <CommonButton
-          buttonText={primaryLabel}
-          condition={busy}
-          showLoadingIndicator
-          disabledCondition1={disabled || Boolean(exportName && (!ready || refresh.fetching))}
-          onPressFunc={
-            exportName
-              ? () => {
-                  void download();
-                }
-              : () => onPrimary?.()
-          }
-        />
+        {pdf ? (
+          <DetailPdfButton
+            record={pdf}
+            disabled={disabled || refresh.fetching}
+            onBusy={setBusy}
+          />
+        ) : (
+          <CommonButton
+            buttonText={primaryLabel}
+            condition={busy}
+            showLoadingIndicator
+            disabledCondition1={
+              disabled || Boolean(exportName && (!ready || refresh.fetching))
+            }
+            onPressFunc={
+              exportName
+                ? () => {
+                    void download();
+                  }
+                : () => onPrimary?.()
+            }
+          />
+        )}
         {secondaryLabel && (
           <CommonButton
             buttonText={secondaryLabel}

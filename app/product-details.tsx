@@ -1,4 +1,4 @@
-import DataRegion from "@/components/ui/DataRegion";
+import TransactionDetailsLoading from "@/components/Transactions/TransactionDetailsLoading";
 import { useSavedProduct } from "@/hooks/useProductData";
 // Loads a server Product by ID; route params never contain financial data or files.
 import CommonButton from "@/components/CommonButton";
@@ -22,18 +22,22 @@ export default function ProductDetailsRoute() {
   const goBack = () =>
     router.canGoBack() ? router.back() : router.replace("/product");
 
-  if ((!entry || (error as { response?: { status?: number } } | null)?.response?.status === 404) && (loading || error))
+  if (
+    (!entry ||
+      (error as { response?: { status?: number } } | null)?.response?.status ===
+        404) &&
+    (loading || error)
+  )
     return (
-      <View className="flex-1 bg-white p-5" style={{ paddingTop: insets.top }}>
-        <CommonButton buttonText="Back to Products" onPressFunc={goBack} />
-        <DataRegion
-          loading={loading}
-          error={error}
-          retry={() => {
-            refetch();
-          }}
-        />
-      </View>
+      <TransactionDetailsLoading
+        title="Warranty Details"
+        onBack={goBack}
+        loading={loading}
+        error={error}
+        retry={() => {
+          refetch();
+        }}
+      />
     );
   return (
     <View

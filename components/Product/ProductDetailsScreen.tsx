@@ -1,6 +1,7 @@
 import ReadLoadingRegion from "@/components/ui/ReadLoadingRegion";
 import useScreenRefresh from "@/hooks/useScreenRefresh";
-// Read-only warranty details; exports originals or a PNG of the summary/previews.
+// Valid warranty data stays visible independently of document/layout readiness.
+import DetailPdfButton from "@/components/Transactions/DetailPdfButton";
 import CommonButton from "@/components/CommonButton";
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import { IncomeIcon } from "@/components/Income/IncomeIconButton";
@@ -19,16 +20,12 @@ import {
   productEntryToDraft,
 } from "@/utils/product";
 import { useIsFocused } from "@react-navigation/native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import Animated, {
-  ReduceMotion,
-  useAnimatedStyle,
   useAnimatedScrollHandler,
   useSharedValue,
-  withTiming,
 } from "react-native-reanimated";
-import { captureRef, releaseCapture } from "react-native-view-shot";
 
 export default function ProductDetailsScreen({
   entry,
@@ -43,18 +40,17 @@ export default function ProductDetailsScreen({
 }) {
   const { showAlert, showInfo } = useAlertDialog();
   const focused = useIsFocused();
-  const captureTarget = useRef<View>(null);
   const exportLock = useRef(false);
   const active = useRef(false);
   const mounted = useRef(true);
   const [busy, setBusy] = useState<ProductDocumentKind | "summary" | null>(
     null,
   );
-  const refresh = useScreenRefresh([["products", "detail", entry.id], ["productAlarms"]], !busy, true);
-  const [laidOut, setLaidOut] = useState(false);
-  const [settled, setSettled] = useState<
-    Partial<Record<ProductDocumentKind, string>>
-  >({});
+  const refresh = useScreenRefresh(
+    [["products", "detail", entry.id], ["productAlarms"]],
+    !busy,
+    true,
+  );
   const { width, fontScale } = useWindowDimensions();
   const layoutKey = useMemo(
     () => JSON.stringify([width, fontScale, entry]),
@@ -72,21 +68,9 @@ export default function ProductDetailsScreen({
     key: string;
     height: number;
   } | null>(null);
-  const [measuredLayout, setMeasuredLayout] = useState("");
   // Never replace this baseline with the smaller compact height: that would toggle forever.
   const hasMeasurement = normalContent?.key === layoutKey && viewportHeight > 0;
   const compact = hasMeasurement && normalContent.height > viewportHeight + 1;
-  const expectedLayout = `${layoutKey}:${compact}`;
-  const layoutReady = hasMeasurement && measuredLayout === expectedLayout;
-  const bodyStyle = useAnimatedStyle(
-    () => ({
-      opacity: withTiming(layoutReady ? 1 : 0, {
-        duration: 120,
-        reduceMotion: ReduceMotion.System,
-      }),
-    }),
-    [layoutReady],
-  );
 
   useEffect(() => {
     scrollOffset.value = 0;
@@ -106,61 +90,27 @@ export default function ProductDetailsScreen({
     };
   }, [focused]);
 
-  const onImageSettled = useCallback(
-    (kind: ProductDocumentKind, uri: string) => {
-      setSettled((current) =>
-        current[kind] === uri ? current : { ...current, [kind]: uri },
-      );
-    },
-    [],
-  );
   const documents = PRODUCT_DOCUMENT_LABELS.filter(
     ({ kind }) => entry.documents[kind],
   );
-  const ready =
-    layoutReady &&
-    laidOut &&
-    documents.every(({ kind }) => settled[kind] === entry.documents[kind]!.uri);
-
-  const download = async (kind: ProductDocumentKind | "summary") => {
-    if (exportLock.current || (kind === "summary" && (!ready || refresh.fetching))) return;
+  const download = async (kind: ProductDocumentKind) => {
+    if (exportLock.current || busy !== null) return;
     exportLock.current = true;
     setBusy(kind);
-    let capturedUri: string | undefined;
     try {
       let uri: string;
       let name: string;
       let mimeType: string;
-      if (kind === "summary") {
-        // Let any preview-error fallback commit before taking its native snapshot.
-        await new Promise<void>((resolve) =>
-          requestAnimationFrame(() => resolve()),
-        );
-        if (!active.current || !captureTarget.current) return;
-        capturedUri = await captureRef(captureTarget, {
-          format: "png",
-          result: "tmpfile",
-        });
-        uri = capturedUri;
-        const safeName =
-          entry.name.replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "") ||
-          "Product";
-        name = `${safeName}_Warranty_Summary_${Date.now()}.png`;
-        mimeType = "image/png";
-      } else {
-        const document = entry.documents[kind];
-        if (!document) return;
-        uri = document.uri;
-        ({ name, mimeType } = getProductDocumentExportInfo(document));
-      }
+      const document = entry.documents[kind];
+      if (!document) return;
+      uri = document.uri;
+      ({ name, mimeType } = getProductDocumentExportInfo(document));
       if (!active.current) return;
       const result = await exportFile(uri, name, mimeType);
       if (active.current && result === "saved") {
         showInfo(
-          kind === "summary"
-            ? "The warranty summary PNG was saved to your chosen folder."
-            : "The original document was saved to your chosen folder.",
-          kind === "summary" ? "Summary saved" : "Document saved",
+          "The original document was saved to your chosen folder.",
+          "Document saved",
         );
       }
     } catch (error) {
@@ -174,14 +124,6 @@ export default function ProductDetailsScreen({
               : "Please try again. Your Product has not been changed.",
         });
     } finally {
-      // Release only view-shot's temporary capture, never a selected source image.
-      if (capturedUri) {
-        try {
-          releaseCapture(capturedUri);
-        } catch {
-          /* Native cache may already be cleared. */
-        }
-      }
       exportLock.current = false;
       if (mounted.current) setBusy(null);
     }
@@ -189,7 +131,11 @@ export default function ProductDetailsScreen({
 
   return (
     <View className="flex-1 bg-white">
-      <IncomePageHeader notifications title="Warranty Details" onBack={onBack} />
+      <IncomePageHeader
+        notifications
+        title="Warranty Details"
+        onBack={onBack}
+      />
       <View className="relative flex-1">
         {refresh.feedback}
         <Animated.ScrollView
@@ -197,8 +143,6 @@ export default function ProductDetailsScreen({
           alwaysBounceVertical
           key={layoutKey}
           className="flex-1"
-          style={bodyStyle}
-          pointerEvents={layoutReady ? "auto" : "none"}
           onLayout={({ nativeEvent }) =>
             setViewportHeight(nativeEvent.layout.height)
           }
@@ -212,7 +156,6 @@ export default function ProductDetailsScreen({
                   ? current
                   : { key: layoutKey, height },
               );
-            setMeasuredLayout(expectedLayout);
           }}
           contentContainerClassName="pb-3"
           showsVerticalScrollIndicator={false}
@@ -221,11 +164,7 @@ export default function ProductDetailsScreen({
           removeClippedSubviews={false}
         >
           <ReadLoadingRegion loading={refresh.fetching}>
-            {/* Capture this laid-out content only: no header, actions or bottom navigation. */}
             <View
-              ref={captureTarget}
-              collapsable={false}
-              onLayout={() => setLaidOut(true)}
               className={`bg-white px-5 pb-1.5 ${compact ? "gap-2 pt-3" : "gap-3 pt-6"}`}
             >
               <ProductSummary
@@ -235,10 +174,7 @@ export default function ProductDetailsScreen({
                 alert={entry.alert}
                 compact={compact}
               />
-              <ProductDocumentPreviews
-                documents={entry.documents}
-                onSettled={onImageSettled}
-              />
+              <ProductDocumentPreviews documents={entry.documents} />
             </View>
             {documents.length > 0 && (
               <View className="flex-row gap-1.5 px-5">
@@ -280,32 +216,20 @@ export default function ProductDetailsScreen({
             )}
           </ReadLoadingRegion>
         </Animated.ScrollView>
-        {layoutReady && (
-          <ScrollIndicator
-            contentHeight={contentHeight}
-            viewportHeight={viewportHeight}
-            scrollOffset={0}
-            animatedScrollOffset={scrollOffset}
-            proportional
-            trackStyle={{ right: 5 }}
-          />
-        )}
+        <ScrollIndicator
+          contentHeight={contentHeight}
+          viewportHeight={viewportHeight}
+          scrollOffset={0}
+          animatedScrollOffset={scrollOffset}
+          proportional
+          trackStyle={{ right: 5 }}
+        />
       </View>
       <View className="gap-3 bg-white px-5 pb-3 pt-3">
-        <CommonButton
-          buttonText={
-            !ready
-              ? "Loading previews..."
-              : busy === "summary"
-                ? "Exporting..."
-                : "Download"
-          }
-          condition={busy === "summary"}
-          showLoadingIndicator
-          disabledCondition1={!ready || busy !== null || refresh.fetching}
-          onPressFunc={() => {
-            void download("summary");
-          }}
+        <DetailPdfButton
+          record={{ kind: "Product", entry }}
+          disabled={busy !== null || refresh.fetching}
+          onBusy={(pending) => setBusy(pending ? "summary" : null)}
         />
         <CommonButton
           buttonText="Done"

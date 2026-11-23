@@ -1,4 +1,5 @@
 import ReadLoadingRegion from "@/components/ui/ReadLoadingRegion";
+import DetailPdfButton from "@/components/Transactions/DetailPdfButton";
 import useScreenRefresh from "@/hooks/useScreenRefresh";
 // Displays one existing Expense; fixed actions never cover the scrollable summary.
 import CommonButton from "@/components/CommonButton";
@@ -12,7 +13,6 @@ import { ScrollView, View } from "react-native";
 interface ExpenseDetailsScreenProps {
   entry: ExpenseEntry;
   onBack: () => void;
-  onDownload: () => void;
   onHome: () => void;
   onAddExpense: () => void;
 }
@@ -20,11 +20,14 @@ interface ExpenseDetailsScreenProps {
 export default function ExpenseDetailsScreen({
   entry,
   onBack,
-  onDownload,
   onHome,
   onAddExpense,
 }: ExpenseDetailsScreenProps) {
-  const refresh = useScreenRefresh([["expenses", "detail", entry.id]], true, true);
+  const refresh = useScreenRefresh(
+    [["expenses", "detail", entry.id]],
+    true,
+    true,
+  );
   return (
     <View className="flex-1 bg-white">
       <IncomePageHeader notifications title="Expense Details" onBack={onBack} />
@@ -49,7 +52,10 @@ export default function ExpenseDetailsScreen({
         </ReadLoadingRegion>
       </ScrollView>
       <View className="gap-3 bg-white px-5 pb-3 pt-3">
-        <CommonButton buttonText="Download" onPressFunc={onDownload} />
+        <DetailPdfButton
+          record={{ kind: "Expense", entry }}
+          disabled={refresh.fetching}
+        />
         <CommonButton
           buttonText="Done"
           variant="secondary"

@@ -403,13 +403,6 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
             {refresh.feedback}
             {typeof overview === "function" ? overview(openRowMenu) : overview}
 
-            {remote && (
-              <DataRegion
-                loading={remote.loading}
-                error={remote.error}
-                retry={remote.retry}
-              />
-            )}
             <View
               onLayout={(event) => {
                 logTop.current = event.nativeEvent.layout.y;
@@ -483,6 +476,13 @@ export default function TransactionHistoryScreen<T extends { id: string }>({
                 </View>
               )}
             </View>
+            {remote && (
+              <DataRegion
+                loading={remote.loading}
+                error={remote.error}
+                retry={remote.retry}
+              />
+            )}
           </View>
         }
         renderItem={({ item }) => renderEntry(item, openRowMenu)}
