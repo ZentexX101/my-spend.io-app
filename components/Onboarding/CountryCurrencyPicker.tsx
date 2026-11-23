@@ -1,4 +1,3 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import ScrollIndicator from "@/components/ui/ScrollIndicator";
 import React, { useEffect, useState } from "react";
 import {
@@ -8,7 +7,6 @@ import {
   StatusBar,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
 
@@ -100,42 +98,32 @@ const CountryCurrencyPicker = ({
                 const isSelected = item.value === selectedValue;
 
                 return (
-                  <TouchableOpacity
-                    activeOpacity={0.8}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected }}
+                    pressRetentionOffset={0}
                     onPress={() => {
                       onSelect(item);
                       onClose();
                     }}
-                    className={`${
-                      index < data.length - 1 ? "mb-1" : ""
-                    } min-h-10 flex-row items-center justify-between rounded-md px-5 py-3 ${
-                      isSelected ? "bg-primaryGreen" : "bg-inputField"
-                    }`}
+                    className={`${index < data.length - 1 ? "mb-1" : ""} min-h-10 rounded-md`}
                   >
-                    <View className="flex-1">
-                      <Text
-                        className={`font-PlusJakartaSans-Regular text-xs ${
-                          isSelected ? "text-white" : "text-primaryBlack"
+                    {({ pressed }) => (
+                      <View
+                        className={`min-h-10 flex-row items-center justify-between rounded-md px-5 py-3 ${
+                          isSelected || pressed ? "bg-primaryGreen" : "bg-inputField"
                         }`}
                       >
-                        {item.label}
-                      </Text>
-
-                      {/* {item.subLabel && (
                         <Text
-                          className={`mt-1 font-PlusJakartaSans-Regular text-[10px] ${
-                            isSelected ? "text-white" : "text-primaryGray"
+                          className={`flex-1 font-PlusJakartaSans-Regular text-xs ${
+                            isSelected || pressed ? "text-white" : "text-primaryBlack"
                           }`}
                         >
-                          {item.subLabel}
+                          {item.label}
                         </Text>
-                      )} */}
-                    </View>
-
-                    {/* {isSelected && (
-                      <Ionicons name="checkmark" size={16} color="#FFFFFF" />
-                    )} */}
-                  </TouchableOpacity>
+                      </View>
+                    )}
+                  </Pressable>
                 );
               }}
             />
