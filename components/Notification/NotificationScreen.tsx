@@ -313,6 +313,7 @@ export default function NotificationScreen() {
         sections={loading ? [] : sections}
         keyExtractor={(entry) => entry.id}
         stickySectionHeadersEnabled={false}
+        nestedScrollEnabled
         showsVerticalScrollIndicator={false}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
