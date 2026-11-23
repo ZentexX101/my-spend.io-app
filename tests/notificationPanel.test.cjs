@@ -260,6 +260,7 @@ test("failed mark-all reports the error, releases the lock and retains unread re
 function bellHarness(path = "/expense") {
   const r = runtime(),
     pushes = [],
+    params = [],
     marks = [],
     listeners = new Map();
   let account = "A",
@@ -287,7 +288,7 @@ function bellHarness(path = "/expense") {
     if (name === "expo-router")
       return {
         usePathname: () => path,
-        useRouter: () => ({ push: (route) => pushes.push(route) }),
+        useRouter: () => ({ push: (route) => pushes.push(route), setParams: (value) => params.push(value) }),
       };
     if (name === "react-native-safe-area-context")
       return {
@@ -331,6 +332,7 @@ function bellHarness(path = "/expense") {
     panel,
     open,
     pushes,
+    params,
     marks,
     listeners,
     runtime: r,
@@ -352,7 +354,7 @@ test("panel row marks unread and navigates once; read row navigates without anot
   p.props.onMessage(message);
   p.props.onMessage(message);
   assert.equal(h.marks.length, 1);
-  assert.deepEqual(h.pushes, ["/notification"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.pushes)), [{ pathname: "/notification", params: { expandRecent: "1" } }]);
   assert.equal(h.panel(h.render()), false);
   h.runtime.unmount();
   const read = bellHarness();
@@ -363,7 +365,62 @@ test("panel row marks unread and navigates once; read row navigates without anot
   const inbox = bellHarness("/notification");
   inbox.open().props.onViewAll();
   assert.equal(inbox.pushes.length, 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(inbox.params)), [{ expandRecent: "1" }]);
   inbox.runtime.unmount();
+});
+
+function recentHarness(initialIntent) {
+  const r = runtime(), marks = [], consumed = [];
+  let intent = initialIntent, focused = true;
+  const jsx = (type, props) => ({ type, props });
+  const router = { setParams: (value) => { consumed.push(value); intent = value.expandRecent; } };
+  const Recent = load("components/Notification/RecentNotifications.tsx", (name) => {
+    if (name === "react") return r.react;
+    if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "fragment" };
+    if (name === "expo-router") return { useLocalSearchParams: () => ({ expandRecent: intent }), useRouter: () => router };
+    if (name === "@react-navigation/native") return { useIsFocused: () => focused };
+    if (name === "react-native") return { View: "view", Text: "text", useWindowDimensions: () => ({ height: 800 }) };
+    if (name === "react-native-safe-area-context") return { useSafeAreaInsets: () => ({ top: 24, bottom: 24 }) };
+    if (name === "react-native-reanimated") return { default: { ScrollView: "scroll" }, useSharedValue: () => ({ value: 0 }), useAnimatedScrollHandler: (callback) => callback };
+    if (name.endsWith("useInbox")) return { useInbox: () => ({ messages: [message], unread: 1, mark: (row) => marks.push(row) }) };
+    if (name.endsWith("useReadFetching")) return { default: () => false };
+    if (name.endsWith("notificationService")) return { inboxTime: () => "Just now" };
+    return { default: "component", Ionicons: "chevron" };
+  }).default;
+  const flatten = (node) => !node ? [] : Array.isArray(node) ? node.flatMap(flatten) : typeof node === "object" ? [node, ...flatten(node.props.children)] : [];
+  return {
+    render: () => flatten(r.render(() => Recent())), marks, consumed,
+    intent: (value) => { intent = value; }, focus: (value) => { focused = value; },
+  };
+}
+
+test("Recent defaults collapsed, toggles without marking read, and collapses on ordinary re-entry", () => {
+  const h = recentHarness();
+  const toggle = (tree) => tree.find((node) => node.props.accessibilityLabel === "Recent Notifications");
+  let tree = h.render();
+  assert.equal(toggle(tree).props.accessibilityState.expanded, false);
+  assert.equal(tree.some((node) => node.type === "scroll"), false);
+  toggle(tree).props.onPress(); tree = h.render();
+  assert.equal(tree.some((node) => node.type === "scroll"), true);
+  assert.equal(tree.some((node) => node.props.accessibilityLabel === "Mark all recent notifications read"), true);
+  assert.equal(h.marks.length, 0);
+  h.focus(false); h.render(); h.focus(true); tree = h.render();
+  assert.equal(toggle(tree).props.accessibilityState.expanded, false);
+});
+
+test("View all intent expands once, clears route flag, respects manual collapse and supports another same-page intent", () => {
+  const h = recentHarness("1");
+  h.render(); let tree = h.render();
+  const toggle = () => tree.find((node) => node.props.accessibilityLabel === "Recent Notifications");
+  assert.equal(toggle().props.accessibilityState.expanded, true);
+  assert.equal(h.consumed.length, 1);
+  assert.equal(h.consumed[0].expandRecent, undefined);
+  toggle().props.onPress(); tree = h.render(); h.render();
+  assert.equal(toggle().props.accessibilityState.expanded, false);
+  h.intent("1"); h.render(); tree = h.render();
+  assert.equal(toggle().props.accessibilityState.expanded, true);
+  assert.equal(h.consumed.length, 2);
+  assert.equal(h.marks.length, 0);
 });
 test("blur/background, keyboard, rotation and account change close panel and invalidate late measurement; cleanup removes listeners", () => {
   const h = bellHarness();

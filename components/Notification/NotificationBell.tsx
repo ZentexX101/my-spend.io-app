@@ -84,7 +84,9 @@ export default function NotificationBell({
     if (navigating.current) return;
     navigating.current = true;
     close();
-    if (pathname !== "/notification") router.push("/notification");
+    if (pathname === "/notification") router.setParams({ expandRecent: "1" });
+    else
+      router.push({ pathname: "/notification", params: { expandRecent: "1" } });
   };
   return (
     <View ref={trigger} collapsable={false}>
