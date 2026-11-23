@@ -1,4 +1,5 @@
 import CommonButton from "@/components/CommonButton";
+import DownloadSkeleton from "./DownloadSkeleton";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { useAuth } from "@/providers/AuthContexProvider";
 import { exportDetailPdf, type DetailRecord } from "@/utils/detailPdf";
@@ -8,10 +9,12 @@ import { useEffect, useRef, useState } from "react";
 export default function DetailPdfButton({
   record,
   disabled = false,
+  loading = false,
   onBusy,
 }: {
   record: DetailRecord;
   disabled?: boolean;
+  loading?: boolean;
   onBusy?: (busy: boolean) => void;
 }) {
   const { user, userToken } = useAuth();
@@ -39,7 +42,7 @@ export default function DetailPdfButton({
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
   const run = async () => {
-    if (lock.current || disabled || !focused || !user?.userId) return;
+    if (lock.current || disabled || loading || !focused || !user?.userId) return;
     lock.current = true;
     setBusy(true);
     onBusy?.(true);
@@ -86,6 +89,7 @@ export default function DetailPdfButton({
       }
     }
   };
+  if (loading && !busy) return <DownloadSkeleton />;
   return (
     <CommonButton
       buttonText={busy ? "Preparing PDF…" : "Download"}

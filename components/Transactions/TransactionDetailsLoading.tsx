@@ -3,6 +3,7 @@ import CommonButton from "@/components/CommonButton";
 import { HomeBottomNavigation } from "@/components/Home/HomeBottomNavigation";
 import IncomePageHeader from "@/components/Income/IncomePageHeader";
 import DataRegion from "@/components/ui/DataRegion";
+import DownloadSkeleton from "./DownloadSkeleton";
 import { useIsFocused } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -43,11 +44,15 @@ export default function TransactionDetailsLoading({
         <DataRegion loading={loading} error={error} retry={retry} />
       </ScrollView>
       <View className="gap-3 bg-white px-5 pb-3 pt-3">
-        <CommonButton
-          buttonText="Download"
-          disabledCondition1
-          onPressFunc={() => {}}
-        />
+        {loading ? (
+          <DownloadSkeleton />
+        ) : (
+          <CommonButton
+            buttonText="Download"
+            disabledCondition1
+            onPressFunc={() => {}}
+          />
+        )}
         <CommonButton
           buttonText="Done"
           variant="secondary"

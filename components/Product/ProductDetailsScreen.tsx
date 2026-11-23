@@ -227,6 +227,7 @@ export default function ProductDetailsScreen({
       </View>
       <View className="gap-3 bg-white px-5 pb-3 pt-3">
         <DetailPdfButton
+          loading={refresh.fetching}
           record={{ kind: "Product", entry }}
           disabled={busy !== null || refresh.fetching}
           onBusy={(pending) => setBusy(pending ? "summary" : null)}

@@ -53,6 +53,7 @@ export default function ExpenseDetailsScreen({
       </ScrollView>
       <View className="gap-3 bg-white px-5 pb-3 pt-3">
         <DetailPdfButton
+          loading={refresh.fetching}
           record={{ kind: "Expense", entry }}
           disabled={refresh.fetching}
         />

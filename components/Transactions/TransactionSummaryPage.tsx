@@ -187,6 +187,7 @@ export default function TransactionSummaryPage({
       <View className="gap-3 bg-white px-5 pb-3 pt-3">
         {pdf ? (
           <DetailPdfButton
+            loading={refresh.fetching}
             record={pdf}
             disabled={disabled || refresh.fetching}
             onBusy={setBusy}
