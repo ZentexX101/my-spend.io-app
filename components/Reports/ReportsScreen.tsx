@@ -201,9 +201,9 @@ export default function ReportsScreen() {
         title="Report"
         titleSize="base"
         onBack={goBack}
+        rightAccessory={<ReportExport active={isFocused} />}
       />
 
-      <ReportExport active={isFocused} />
       <ReportTabs
         selectedIndex={selectedIndex}
         progress={progress}

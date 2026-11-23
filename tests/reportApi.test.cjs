@@ -188,6 +188,7 @@ function pdfHarness({
   output = "cancelled",
   current = () => true,
   writeError = false,
+  beforeSave = () => {},
 } = {}) {
   const calls = [];
   const svc = report();
@@ -213,7 +214,9 @@ function pdfHarness({
     if (name === "./date") return date;
     if (name === "./exportFile")
       return {
-        exportFile: async () => {
+        exportFile: async (_uri, _name, _mime, assertCurrent) => {
+          beforeSave();
+          assertCurrent();
           calls.push(["export"]);
           return output;
         },
@@ -299,6 +302,18 @@ test("account/cancellation gates prevent PDF sharing; native print failure is no
     h.calls.some((c) => c[0] === "export"),
     false,
   );
+});
+test("PDF save rechecks account after native handoff and retains safe stage diagnostics", async () => {
+  let current = true;
+  const { s, calls } = pdfHarness({ beforeSave: () => { current = false; } });
+  const stages = [];
+  await assert.rejects(
+    s.exportReport("", "", "BDT", new AbortController().signal, () => current, (stage) => stages.push(stage)),
+    /cancelled/,
+  );
+  assert.deepEqual(stages, ["report_request", "logo_load", "native_module_load", "pdf_generation", "file_save"]);
+  assert.equal(calls.some((call) => call[0] === "export"), false);
+  assert.ok(calls.some((call) => call[0] === "delete" && call[1] === "file:///generated.pdf"));
 });
 test("report queries separate accounts and rapid reversed periods; pending is not fabricated empty content", async () => {
   const { QueryClient } = require("@tanstack/react-query");

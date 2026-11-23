@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "react-native-reanimated";
+import { Ionicons } from "@expo/vector-icons";
 export default function ReportExport({ active }: { active: boolean }) {
   const { user } = useAuth(),
     { showError, showInfo } = useAlertDialog(),
@@ -58,6 +59,11 @@ export default function ReportExport({ active }: { active: boolean }) {
     const account = user.userId;
     const abort = new AbortController();
     controller.current = abort;
+    let stage = "starting";
+    const reportStage = (next: string) => {
+      stage = next;
+      if (__DEV__) console.log("[ReportPdfDebug] stage", { stage });
+    };
     try {
       const result = await exportReport(
         dates.startDate,
@@ -65,6 +71,7 @@ export default function ReportExport({ active }: { active: boolean }) {
         user.currency || "USD",
         abort.signal,
         () => mounted.current && owner.current === account,
+        reportStage,
       );
       if (
         !abort.signal.aborted &&
@@ -74,13 +81,18 @@ export default function ReportExport({ active }: { active: boolean }) {
         setOpen(false);
         if (result === "saved")
           showInfo(
-            "Report saved",
             "Your PDF was saved to the selected folder.",
+            "Report saved",
           );
       }
     } catch (error) {
+      if (__DEV__)
+        console.log("[ReportPdfDebug] failed", {
+          stage,
+          cancelled: abort.signal.aborted || owner.current !== account,
+        });
       if (!abort.signal.aborted && mounted.current && owner.current === account)
-        showError("Could not export report", getErrorMessage(error));
+        showError(getErrorMessage(error), "Could not export report");
     } finally {
       lock.current = false;
       if (mounted.current) setBusy(false);
@@ -92,10 +104,17 @@ export default function ReportExport({ active }: { active: boolean }) {
         disabled={!active}
         accessibilityRole="button"
         accessibilityLabel="Download Income and Expense report PDF"
+        accessibilityState={{ disabled: !active, expanded: open }}
         onPress={() => setOpen(true)}
-        className="min-h-11 items-center justify-center px-4"
+        className="h-11 w-11 items-center justify-center rounded-full"
       >
-        <Text className="text-xs text-primaryGreen">Download PDF</Text>
+        {({ pressed }) => (
+          <Ionicons
+            name="download-outline"
+            size={24}
+            color={pressed || open ? "#00A46B" : "#545454"}
+          />
+        )}
       </ScalePressable>
       <Modal
         visible={open && active}

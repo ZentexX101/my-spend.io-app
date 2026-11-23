@@ -47,7 +47,9 @@ export async function exportReport(
   currency: string,
   signal: AbortSignal,
   isCurrent: () => boolean,
+  onStage: (stage: string) => void = () => {},
 ) {
+  onStage("report_request");
   const params = reportDates(start, end),
     data = pdfData(
       await reportRead("/user/income-expense-report-download", params, signal),
@@ -57,16 +59,19 @@ export async function exportReport(
       throw Error("Report export cancelled: account or screen changed.");
   };
   check();
+  onStage("logo_load");
   const [asset] = await Asset.loadAsync(require("@/assets/logo2.png"));
   check();
   if (!asset.localUri) throw Error("Report logo could not load.");
   const base64 = await FileSystem.readAsStringAsync(asset.localUri, {
     encoding: FileSystem.EncodingType.Base64,
   });
+  onStage("native_module_load");
   const Print = await import("expo-print");
   check();
   let uri: string | undefined;
   try {
+    onStage("pdf_generation");
     uri = (
       await Print.printToFileAsync({
         html: reportHtml(
@@ -80,11 +85,15 @@ export async function exportReport(
       })
     ).uri;
     check();
-    return await exportFile(
+    onStage("file_save");
+    const result = await exportFile(
       uri,
       "Income-Expense-Report.pdf",
       "application/pdf",
+      check,
     );
+    onStage(result);
+    return result;
   } finally {
     if (uri)
       await FileSystem.deleteAsync(uri, { idempotent: true }).catch(
