@@ -21,15 +21,30 @@ export default function SecurityScreen() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const leaving = useRef(false);
+  const navigationFrame = useRef<number | null>(null);
   useFocusEffect(
     useCallback(() => {
       leaving.current = false;
+      return () => {
+        if (navigationFrame.current !== null)
+          cancelAnimationFrame(navigationFrame.current);
+        navigationFrame.current = null;
+        leaving.current = false;
+      };
     }, []),
   );
   const navigate = (action: () => void) => {
-    if (leaving.current) return;
+    if (!focused || leaving.current) return;
     leaving.current = true;
-    action();
+    try {
+      action();
+    } finally {
+      // Suppress same-frame taps without locking Back after an ignored navigation.
+      navigationFrame.current = requestAnimationFrame(() => {
+        navigationFrame.current = null;
+        leaving.current = false;
+      });
+    }
   };
   useEffect(() => {
     const frame = requestAnimationFrame(() => setReady(true));

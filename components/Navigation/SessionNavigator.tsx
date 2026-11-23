@@ -33,11 +33,12 @@ export default function SessionNavigator() {
 
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="sign-up" />
-        <Stack.Screen name="forgot-password" />
-        <Stack.Screen name="otp" />
         <Stack.Screen name="verify-email" />
-        <Stack.Screen name="reset-password" />
       </Stack.Protected>
+      {/* Recovery also starts from signed-in Security; OTP/token validation stays in the flow. */}
+      <Stack.Screen name="forgot-password" />
+      <Stack.Screen name="otp" />
+      <Stack.Screen name="reset-password" />
       <Stack.Screen name="index" />
       <Stack.Screen name="privacy-policy" />
       <Stack.Screen name="terms-conditions" />
