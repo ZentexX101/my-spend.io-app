@@ -1,3 +1,4 @@
+import ReportTooltipAmount from "@/components/Reports/ReportTooltipAmount";
 import ReportChartScrollCue from "@/components/Reports/ReportChartScrollCue";
 import useChartScrollCue from "@/hooks/useChartScrollCue";
 // One server Expense series retains the accepted date-tap, scroll and reveal UX.
@@ -80,9 +81,7 @@ function PeriodDetails({
             <Text className="min-w-0 flex-1 font-PlusJakartaSans-Regular text-[9px] text-primaryGray">
               {row.name}
             </Text>
-            <Text className="max-w-[45%] text-right font-PlusJakartaSans-Regular text-[9px] text-primaryBlack">
-              {formatIncomeAmount(row.amount)}
-            </Text>
+            <ReportTooltipAmount value={formatIncomeAmount(row.amount)} />
           </View>
         ))
       ) : (
@@ -94,9 +93,7 @@ function PeriodDetails({
         <Text className="min-w-0 flex-1 font-PlusJakartaSans-medium-500 text-[9px] text-primaryGray">
           Total Expense
         </Text>
-        <Text className="max-w-[45%] text-right font-PlusJakartaSans-medium-500 text-[9px] text-primaryBlack">
-          {formatIncomeAmount(point.value)}
-        </Text>
+        <ReportTooltipAmount value={formatIncomeAmount(point.value)} total />
       </View>
     </View>
   );

@@ -1,3 +1,4 @@
+import ReportTooltipAmount from "@/components/Reports/ReportTooltipAmount";
 import ReportChartScrollCue from "@/components/Reports/ReportChartScrollCue";
 import useChartScrollCue from "@/hooks/useChartScrollCue";
 import LoadingPulse from "@/components/ui/LoadingPulse";
@@ -107,13 +108,7 @@ function BreakdownRow({
         {name}
       </Text>
 
-      <Text className="font-PlusJakartaSans-Regular text-[9px] text-primaryGray">
-        -
-      </Text>
-
-      <Text className="max-w-[45%] text-right font-PlusJakartaSans-Regular text-[9px] text-primaryGray">
-        {formatIncomeAmount(amount)}
-      </Text>
+      <ReportTooltipAmount value={formatIncomeAmount(amount)} muted />
     </View>
   );
 }
@@ -162,13 +157,7 @@ function IncomePointerLabel({ point }: { point: IncomeReportPoint }) {
           Total Income
         </Text>
 
-        <Text className="font-PlusJakartaSans-Regular text-[9px] text-primaryGray">
-          -
-        </Text>
-
-        <Text className="max-w-[45%] text-right font-PlusJakartaSans-medium-500 text-[9px] text-primaryBlack">
-          {formatIncomeAmount(point.value)}
-        </Text>
+        <ReportTooltipAmount value={formatIncomeAmount(point.value)} total />
       </View>
     </View>
   );
