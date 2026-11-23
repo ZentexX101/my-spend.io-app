@@ -5,7 +5,6 @@ import CalendarDatePicker from "@/components/ui/CalendarDatePicker";
 import { useAuth } from "@/providers/AuthContexProvider";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import { exportReport } from "@/utils/reportPdf";
-import { getErrorMessage } from "@/utils/errrorHandler";
 import { useEffect, useRef, useState } from "react";
 import {
   Modal,
@@ -85,14 +84,21 @@ export default function ReportExport({ active }: { active: boolean }) {
             "Report saved",
           );
       }
-    } catch (error) {
+    } catch {
       if (__DEV__)
         console.log("[ReportPdfDebug] failed", {
           stage,
           cancelled: abort.signal.aborted || owner.current !== account,
         });
       if (!abort.signal.aborted && mounted.current && owner.current === account)
-        showError(getErrorMessage(error), "Could not export report");
+        showError(
+          stage === "report_request"
+            ? "Couldn't load report data. Please check your connection and try again."
+            : stage === "file_save"
+              ? "Couldn't save or share the PDF. Please try again."
+              : "Couldn't create the PDF. Please try again.",
+          "Could not export report",
+        );
     } finally {
       lock.current = false;
       if (mounted.current) setBusy(false);
