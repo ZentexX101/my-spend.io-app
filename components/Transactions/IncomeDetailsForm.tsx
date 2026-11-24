@@ -157,10 +157,10 @@ export default function IncomeDetailsForm({
     const frame = requestAnimationFrame(() => {
       const firstInvalidLayout = errors.amount
         ? amountLayoutRef.current
-        : errors.date
-          ? dateLayoutRef.current
-          : errors.source
-            ? sourceLayoutRef.current
+        : errors.source
+          ? sourceLayoutRef.current
+          : errors.date
+            ? dateLayoutRef.current
             : null;
 
       if (firstInvalidLayout) {
@@ -298,19 +298,6 @@ export default function IncomeDetailsForm({
 
         <TransactionSelectField
           isEditing={isEditing}
-          label="Date *"
-          value={formatDateOnly(draft.date)}
-          placeholder="dd-mm-yyyy"
-          isDate
-          onLayout={(event) => {
-            dateLayoutRef.current = event.nativeEvent.layout;
-          }}
-          onPress={() => openPicker("date")}
-          errorMessage={errors.date}
-        />
-
-        <TransactionSelectField
-          isEditing={isEditing}
           label="Source *"
           value={draft.source}
           placeholder="Select source"
@@ -324,6 +311,19 @@ export default function IncomeDetailsForm({
             ) : undefined
           }
           errorMessage={errors.source}
+        />
+
+        <TransactionSelectField
+          isEditing={isEditing}
+          label="Date"
+          value={formatDateOnly(draft.date)}
+          placeholder="dd-mm-yyyy"
+          isDate
+          onLayout={(event) => {
+            dateLayoutRef.current = event.nativeEvent.layout;
+          }}
+          onPress={() => openPicker("date")}
+          errorMessage={errors.date}
         />
 
         <TransactionSelectField

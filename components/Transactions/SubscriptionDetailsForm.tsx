@@ -65,8 +65,8 @@ const DATE_FIELDS: { field: DateField; label: string }[] = [
 const FIELD_ORDER: (keyof SubscriptionFormErrors)[] = [
   "serviceName",
   "category",
-  "billingFrequency",
   "amount",
+  "billingFrequency",
   "startDate",
   "nextBillingDate",
   "endDate",
@@ -353,6 +353,7 @@ export default function SubscriptionDetailsForm({
           onLayout={measure("category")}
           onPress={() => open("category")}
         />
+        {input("amount", "Subscription Amount *", currencyHint.placeholder)}
         <TransactionSelectField
           label="Billing Frequency *"
           isEditing={isEditing}
@@ -366,7 +367,6 @@ export default function SubscriptionDetailsForm({
           onLayout={measure("billingFrequency")}
           onPress={() => open("billingFrequency")}
         />
-        {input("amount", "Subscription Amount *", currencyHint.placeholder)}
         {DATE_FIELDS.map(({ field, label }) => (
           <TransactionSelectField
             key={field}

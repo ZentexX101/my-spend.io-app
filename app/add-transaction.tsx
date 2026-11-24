@@ -37,7 +37,7 @@ import type {
 import { createInitialProductDraft } from "@/utils/constants/product";
 import {
   createInitialExpenseDraft,
-  INITIAL_INCOME_DRAFT,
+  createInitialIncomeDraft,
 } from "@/utils/constants/transaction";
 import { validateProductDraft } from "@/utils/validators/productValidator";
 import { usePreventRemove } from "@react-navigation/native";
@@ -131,7 +131,7 @@ export default function AddTransactionModal() {
   }, [selectedType]);
 
   const [incomeDraft, setIncomeDraft] =
-    useState<IncomeDraft>(INITIAL_INCOME_DRAFT);
+    useState<IncomeDraft>(createInitialIncomeDraft);
   const [expenseDraft, setExpenseDraft] = useState<ExpenseDraft>(
     createInitialExpenseDraft,
   );

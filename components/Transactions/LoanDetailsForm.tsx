@@ -49,11 +49,11 @@ type Action =
   | { kind: "error"; field: Field };
 const FIELD_ORDER: Field[] = [
   "loanName",
-  "loanType",
   "totalLoanAmount",
-  "paidAmount",
   "instalmentAmount",
   "interestPercentage",
+  "loanType",
+  "paidAmount",
   "nextPaymentDate",
   "installmentCycle",
   "endDate",
@@ -319,6 +319,10 @@ export default function LoanDetailsForm({
             Loan Details
           </Text>
           {input("loanName", "Loan Name *", "Loan name")}
+          {input("totalLoanAmount", "Loan Amount *", currencyHint.placeholder)}
+          {draft.loanType === "instalment"
+            ? input("instalmentAmount", "Installment Amount *", currencyHint.placeholder)
+            : input("interestPercentage", "Interest Percentage *", "0%")}
           <TransactionSelectField
             label="Loan Type *"
             isEditing={isEditing}
@@ -332,15 +336,8 @@ export default function LoanDetailsForm({
             onLayout={measure("loanType")}
             onPress={() => request({ kind: "picker", field: "loanType" })}
           />
-          {input("totalLoanAmount", "Loan Amount *", currencyHint.placeholder)}
-          {draft.loanType === "instalment" ? (
-            <>
-              {input("paidAmount", "Paid (If any)", "Optional")}
-              {input("instalmentAmount", "Installment Amount *", currencyHint.placeholder)}
-            </>
-          ) : (
-            input("interestPercentage", "Interest Percentage *", "0%")
-          )}
+          {draft.loanType === "instalment" &&
+            input("paidAmount", "Paid (If any)", "Optional")}
           <TransactionSelectField
             label="Next Installment Date *"
             isEditing={isEditing}

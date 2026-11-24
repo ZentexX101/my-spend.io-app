@@ -42,6 +42,10 @@ export const INITIAL_INCOME_DRAFT: IncomeDraft = {
   notes: "",
 };
 
+export function createInitialIncomeDraft(): IncomeDraft {
+  return { ...INITIAL_INCOME_DRAFT, date: toDateOnly(new Date()) };
+}
+
 // Dummy categories for the Source selector's visual/interaction checkpoint.
 export const INCOME_SOURCE_OPTIONS: IncomeSourceOption[] = [
   {

@@ -715,25 +715,6 @@ export const ExpenseDetailsForm = ({
           />
         )}
 
-        {showNotes && (
-          <ExpenseInput
-            isEditing={isEditing}
-            label="Notes"
-            placeholder="Write notes"
-            value={draft.notes}
-            onFieldLayout={measure("notes")}
-            onChangeText={(value) => onChange("notes", value)}
-            onFocus={focus("notes")}
-            onBlur={blur}
-            multiline
-            textAlignVertical="top"
-          />
-        )}
-
-        {showNotes && attachmentFlow && (
-          <ProductDocumentsForm flow={attachmentFlow} expense />
-        )}
-
         {!isEditing && (
           <ScalePressable
             accessibilityRole="button"
@@ -754,6 +735,25 @@ export const ExpenseDetailsForm = ({
               {showNotes ? "Hide" : "Add more"}
             </Text>
           </ScalePressable>
+        )}
+
+        {showNotes && (
+          <ExpenseInput
+            isEditing={isEditing}
+            label="Notes"
+            placeholder="Write notes"
+            value={draft.notes}
+            onFieldLayout={measure("notes")}
+            onChangeText={(value) => onChange("notes", value)}
+            onFocus={focus("notes")}
+            onBlur={blur}
+            multiline
+            textAlignVertical="top"
+          />
+        )}
+
+        {showNotes && attachmentFlow && (
+          <ProductDocumentsForm flow={attachmentFlow} expense />
         )}
 
         {children}
