@@ -57,10 +57,22 @@ export default function NotificationScreen() {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
   const { showInfo, showAlert, showError, isVisible } = useAlertDialog();
-  const { entries, changeReminder, loading: initialLoading } = useNotificationPreview();
+  const {
+    entries,
+    changeReminder,
+    loading: initialLoading,
+  } = useNotificationPreview();
   const managerFetching = useReadFetching([
-    ...["expenses", "products", "loans", "subscriptions"].map(family => [family, "collection"]),
-    ...["expenseAlarms", "productAlarms", "loanAlarms", "subscriptionAlarms"].map(family => [family]),
+    ...["expenses", "products", "loans", "subscriptions"].map((family) => [
+      family,
+      "collection",
+    ]),
+    ...[
+      "expenseAlarms",
+      "productAlarms",
+      "loanAlarms",
+      "subscriptionAlarms",
+    ].map((family) => [family]),
   ]);
   const loading = initialLoading || managerFetching;
   const refresh = useScreenRefresh([
@@ -380,7 +392,7 @@ export default function NotificationScreen() {
               <View
                 ref={toolbarRef}
                 collapsable={false}
-                className="flex-row flex-wrap items-center"
+                className="flex-row flex-wrap items-center gap-2"
               >
                 <View className="min-h-11 min-w-0 flex-1 flex-row items-center gap-1 rounded border border-inputFieldBorder px-2">
                   <IncomeIcon
