@@ -1,4 +1,4 @@
-import { customInitialBackground } from "@/utils/customInitial";
+import { useCustomInitialBackground } from "@/hooks/useCustomInitialBackground";
 // Reuses category artwork at its original size, clipping export backgrounds to a circle.
 import FoodFieldIcon from "@/assets/icons/transactions/expense-category-food-field.svg";
 import FoodIcon from "@/assets/icons/transactions/expense-category-food-list.svg";
@@ -41,11 +41,21 @@ export default function ExpenseCategoryIcon({
   category: ExpenseCategoryOption;
   size?: 20 | 32;
 }) {
+  const initialBackground = useCustomInitialBackground(
+    "Expense",
+    category,
+    !category.imageUrl && !category.iconKey,
+  );
   const Icon = category.iconKey ? LOCAL_ICONS[category.iconKey] : undefined;
   return (
     <View
       className="items-center justify-center overflow-hidden rounded-full"
-      style={{ width: size, height: size, backgroundColor: !Icon && !category.imageUrl ? customInitialBackground(category.color) : undefined }}
+      style={{
+        width: size,
+        height: size,
+        backgroundColor:
+          !Icon && !category.imageUrl ? initialBackground : undefined,
+      }}
     >
       {category.imageUrl ? (
         <Image

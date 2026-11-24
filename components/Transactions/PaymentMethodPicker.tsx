@@ -1,4 +1,4 @@
-import { customInitialBackground } from "@/utils/customInitial";
+import { useCustomInitialBackground } from "@/hooks/useCustomInitialBackground";
 // Displays payment methods in an anchored dropdown and updates the form selection.
 import BankIcon from "@/assets/icons/transactions/payment-method-bank.svg";
 import CashIcon from "@/assets/icons/transactions/payment-method-cash-list.svg";
@@ -35,10 +35,21 @@ interface PaymentMethodIconProps {
 
 // API images take priority; local SVGs keep their original 20×20 dimensions.
 export function PaymentMethodIcon({ method }: PaymentMethodIconProps) {
+  const initialBackground = useCustomInitialBackground(
+    "Transaction",
+    method,
+    !method.imageUrl && !method.iconKey,
+  );
   const Icon = method.iconKey ? LOCAL_ICONS[method.iconKey] : undefined;
 
   return (
-    <View className="h-5 w-5 items-center justify-center rounded-full" style={{ backgroundColor: !Icon && !method.imageUrl ? customInitialBackground(method.color) : undefined }}>
+    <View
+      className="h-5 w-5 items-center justify-center rounded-full"
+      style={{
+        backgroundColor:
+          !Icon && !method.imageUrl ? initialBackground : undefined,
+      }}
+    >
       {method.imageUrl ? (
         <Image
           source={{ uri: method.imageUrl }}

@@ -1,4 +1,4 @@
-import { customInitialBackground } from "@/utils/customInitial";
+import { useCustomInitialBackground } from "@/hooks/useCustomInitialBackground";
 // Horizontal upcoming renewals; data and ordering belong to the caller.
 import EducationIcon from "@/assets/icons/home/subscription-coursera.svg";
 import DigitalIcon from "@/assets/icons/home/subscription-figma.svg";
@@ -81,6 +81,11 @@ function SubscriptionLogo({
     (key === "entertainment" || key === "others");
 
   const isInitial = !hasImage && !Icon && !completeArtwork;
+  const initialBackground = useCustomInitialBackground(
+    "Subscription",
+    category ?? { name: subscription.name },
+    isInitial,
+  );
   const tint =
     category?.color && /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(category.color)
       ? category.color
@@ -95,7 +100,7 @@ function SubscriptionLogo({
             ? "bg-inputField"
             : artwork.background
       }`}
-      style={isInitial ? { backgroundColor: customInitialBackground(category?.color) } : undefined}
+      style={isInitial ? { backgroundColor: initialBackground } : undefined}
     >
       {tint && !isInitial && !completeArtwork && (hasImage || !artwork) && (
         <View

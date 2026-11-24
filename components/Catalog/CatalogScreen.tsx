@@ -1,4 +1,4 @@
-import { customInitialBackground } from "@/utils/customInitial";
+import { useCustomInitialBackground } from "@/hooks/useCustomInitialBackground";
 import useReadFetching from "@/hooks/useReadFetching";
 // Six website catalog groups, one active list; custom edits stay session-local.
 import { useState, useEffect } from "react";
@@ -217,7 +217,24 @@ function CatalogIcon({
   name: string;
   color?: string;
 }) {
-  if (!CATALOG_DEFAULTS[type].some(row => row.id === id)) return <View className="h-8 w-8 items-center justify-center rounded-full" style={{ backgroundColor: customInitialBackground(color) }}><Text className="text-xs text-white">{name.charAt(0).toUpperCase()}</Text></View>;
+  const isInitial =
+    type === "Event" || !CATALOG_DEFAULTS[type].some((row) => row.id === id);
+  const initialBackground = useCustomInitialBackground(
+    type,
+    { id, name, color },
+    isInitial,
+  );
+  if (isInitial)
+    return (
+      <View
+        className={`${CATALOG_DEFAULTS[type].some(row => row.id === id) ? "h-6 w-6" : "h-8 w-8"} items-center justify-center rounded-full`}
+        style={{ backgroundColor: initialBackground }}
+      >
+        <Text className="text-xs text-white">
+          {name.charAt(0).toUpperCase()}
+        </Text>
+      </View>
+    );
   if (type === "Income")
     return (
       <IncomeSourceIcon

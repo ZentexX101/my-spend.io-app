@@ -1,4 +1,4 @@
-import { customInitialBackground } from "@/utils/customInitial";
+import { useCustomInitialBackground } from "@/hooks/useCustomInitialBackground";
 // Displays grouped income sources above the form, with a shared scroll indicator.
 import BusinessIcon from "@/assets/icons/transactions/income-source-business.svg";
 import FreelanceIcon from "@/assets/icons/transactions/income-source-freelance.svg";
@@ -29,6 +29,11 @@ interface IncomeSourceIconProps {
 
 // Uses the same category imagery in both the field and dropdown.
 export function IncomeSourceIcon({ source, size = 32 }: IncomeSourceIconProps) {
+  const initialBackground = useCustomInitialBackground(
+    "Income",
+    source,
+    !source.imageUrl && !source.iconKey,
+  );
   const Icon = source.iconKey ? LOCAL_ICONS[source.iconKey] : undefined;
   const useSalaryFieldIcon = size === 16 && source.iconKey === "salary";
 
@@ -38,9 +43,10 @@ export function IncomeSourceIcon({ source, size = 32 }: IncomeSourceIconProps) {
       style={{
         width: size,
         height: size,
-        backgroundColor: !source.imageUrl && !Icon && !useSalaryFieldIcon
-          ? customInitialBackground(source.color)
-          : source.color,
+        backgroundColor:
+          !source.imageUrl && !Icon && !useSalaryFieldIcon
+            ? initialBackground
+            : source.color,
         boxShadow: source.insetShadow,
       }}
     >

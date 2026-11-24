@@ -1,4 +1,4 @@
-import { customInitialBackground } from "@/utils/customInitial";
+import { useCustomInitialBackground } from "@/hooks/useCustomInitialBackground";
 // Reuses category artwork; only standalone symbols get code-built circle backgrounds.
 import EducationIcon from "@/assets/icons/home/subscription-coursera.svg";
 import DigitalIcon from "@/assets/icons/transactions/subscription-category-digital.svg";
@@ -51,6 +51,11 @@ export default function SubscriptionCategoryIcon({
 }: {
   category: SubscriptionCategoryOption;
 }) {
+  const initialBackground = useCustomInitialBackground(
+    "Subscription",
+    category,
+    !category.imageUrl && !category.iconKey,
+  );
   const key = category.iconKey;
   // These existing assets already include their circles; never double their backgrounds.
   if (!category.imageUrl && (key === "entertainment" || key === "others")) {
@@ -75,9 +80,10 @@ export default function SubscriptionCategoryIcon({
       className={`h-6 w-6 items-center justify-center overflow-hidden rounded-full ${category.imageUrl ? "bg-inputField" : (surface?.className ?? "bg-inputField")}`}
       style={{
         boxShadow: category.imageUrl ? undefined : surface?.shadow,
-        backgroundColor: !category.imageUrl && !Icon && key !== "education"
-          ? customInitialBackground(category.color)
-          : undefined,
+        backgroundColor:
+          !category.imageUrl && !Icon && key !== "education"
+            ? initialBackground
+            : undefined,
       }}
     >
       {category.imageUrl ? (

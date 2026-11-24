@@ -9,6 +9,7 @@ import {
 import { ProgressBar } from "@/components/ui/FeatureControls";
 import ExpenseCategoryIcon from "@/components/Transactions/ExpenseCategoryIcon";
 import { EXPENSE_CATEGORY_OPTIONS } from "@/utils/constants/expense";
+import { useCustomInitialBackground } from "@/hooks/useCustomInitialBackground";
 import { Text, View } from "react-native";
 
 export default function BudgetOverviewCard({
@@ -76,8 +77,16 @@ export function BudgetCategoryArt({ name }: { name: string }) {
   const category = EXPENSE_CATEGORY_OPTIONS.find(
     (row) => row.name.toLowerCase() === name.toLowerCase(),
   );
+  const initialBackground = useCustomInitialBackground(
+    "Expense",
+    { id: name, name },
+    !category,
+  );
   return (
-    <View className={`h-10 w-10 items-center justify-center overflow-hidden rounded-xl ${category ? "bg-inputField" : "bg-primaryGreen"}`}>
+    <View
+      className="h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-inputField"
+      style={!category ? { backgroundColor: initialBackground } : undefined}
+    >
       {category ? (
         <ExpenseCategoryIcon category={category} />
       ) : (
