@@ -1,6 +1,6 @@
 // Compact website-parity inbox block; tapping marks read only and never opens a reminder editor.
 import { Text, View, useWindowDimensions } from "react-native";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
@@ -37,9 +37,14 @@ export default function RecentNotifications() {
   const insets = useSafeAreaInsets();
   const [contentHeight, setContentHeight] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
+  const [listReady, setListReady] = useState(false);
+  const revealList = useCallback(() => setListReady(true), []);
   const offset = useSharedValue(0);
   useEffect(() => {
-    if (!expanded) offset.value = 0;
+    if (!expanded) {
+      offset.value = 0;
+      setListReady(false);
+    }
   }, [expanded, offset]);
   const onScroll = useAnimatedScrollHandler((event) => {
     offset.value = event.contentOffset.y;
@@ -89,7 +94,15 @@ export default function RecentNotifications() {
               Mark all read
             </Text>
           </ScalePressable>
-          <View style={{ height: Math.min(contentHeight || 192, maxHeight) }}>
+          <View
+            pointerEvents={listReady ? "auto" : "none"}
+            accessibilityElementsHidden={!listReady}
+            importantForAccessibility={listReady ? "auto" : "no-hide-descendants"}
+            style={{
+              height: Math.min(contentHeight || 192, maxHeight),
+              opacity: listReady ? 1 : 0,
+            }}
+          >
             <Animated.ScrollView
               accessibilityLabel="Recent notifications list"
               nestedScrollEnabled
@@ -195,6 +208,8 @@ export default function RecentNotifications() {
               scrollOffset={0}
               animatedScrollOffset={offset}
               proportional
+              measuredTrackHeight={Math.max(0, viewportHeight - 8)}
+              onReady={revealList}
             />
           </View>
         </>

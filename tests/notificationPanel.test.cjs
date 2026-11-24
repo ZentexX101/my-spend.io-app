@@ -25,6 +25,12 @@ function runtime() {
     pending = [];
   return {
     react: {
+      useCallback(callback, deps) {
+        const i = cursor++, old = slots[i];
+        if (!old || deps.some((value, index) => value !== old.deps[index]))
+          slots[i] = { deps, callback };
+        return slots[i].callback;
+      },
       useRef(value) {
         const i = cursor++;
         return (slots[i] ??= { current: value });
@@ -406,6 +412,32 @@ test("Recent defaults collapsed, toggles without marking read, and collapses on 
   assert.equal(h.marks.length, 0);
   h.focus(false); h.render(); h.focus(true); tree = h.render();
   assert.equal(toggle(tree).props.accessibilityState.expanded, false);
+});
+
+test("Recent cards and indicator reveal together after layout readiness without a scroll event, including reopen", () => {
+  const h = recentHarness();
+  const toggle = tree => tree.find(node => node.props.accessibilityLabel === "Recent Notifications");
+  const list = tree => tree.find(node => node.props.accessibilityLabel === "Recent notifications list");
+  const container = tree => tree.find(node => node.props.importantForAccessibility !== undefined);
+  const indicator = tree => tree.find(node => node.props.measuredTrackHeight !== undefined);
+  let tree = h.render(); toggle(tree).props.onPress(); tree = h.render();
+  assert.equal(container(tree).props.style.opacity, 0);
+  assert.equal(container(tree).props.pointerEvents, "none");
+  assert.equal(container(tree).props.accessibilityElementsHidden, true);
+  list(tree).props.onLayout({ nativeEvent: { layout: { height: 192 } } });
+  list(tree).props.onContentSizeChange(320, 400); tree = h.render();
+  assert.equal(indicator(tree).props.measuredTrackHeight, 184);
+  assert.equal(container(tree).props.style.opacity, 0);
+  indicator(tree).props.onReady(); tree = h.render();
+  assert.equal(container(tree).props.style.opacity, 1);
+  assert.equal(container(tree).props.pointerEvents, "auto");
+  assert.equal(container(tree).props.accessibilityElementsHidden, false);
+  assert.equal(h.marks.length, 0);
+  toggle(tree).props.onPress(); h.render(); tree = h.render();
+  toggle(tree).props.onPress(); tree = h.render();
+  assert.equal(container(tree).props.style.opacity, 0);
+  indicator(tree).props.onReady(); tree = h.render();
+  assert.equal(container(tree).props.style.opacity, 1);
 });
 
 test("View all intent expands once, clears route flag, respects manual collapse and supports another same-page intent", () => {
