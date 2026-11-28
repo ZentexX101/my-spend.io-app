@@ -2,6 +2,23 @@
 
 Read the exact versioned docs at https://docs.expo.dev/versions/v54.0.0/ before writing any code.
 
+# Android and iOS compatibility
+
+- Review every new or changed feature for both Android and iOS compatibility.
+  Check platform-specific APIs, native dependency support, permissions, Google
+  OAuth/deep links, keyboard behaviour, safe areas, file export/sharing, and
+  native configuration relevant to the change.
+- Guard Android-only and iOS-only behaviour appropriately. Preserve existing
+  Android functionality; do not infer iOS compatibility from Android success.
+- Use documentation matching the installed SDK/library version. Report a
+  documentation/version mismatch rather than silently upgrading dependencies.
+- Distinguish source inspection, static/mock checks, native build success, and
+  real-device acceptance. Explicitly list untested iOS/device cases; never claim
+  that static checks establish iPhone behaviour.
+- Surface compatibility blockers early during development and review again
+  before release. This rule does not authorize builds, installations, downloads,
+  account changes, uploads, or unrelated fixes.
+
 # Local project instructions and handoff
 
 Local working documents are in the Git-ignored `local-notes/` folder.
