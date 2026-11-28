@@ -4,7 +4,7 @@ import { Modal, Text, TextInput, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
-import CommonButton from "@/components/CommonButton";
+import BudgetButton from "./BudgetButton";
 import { runBudgetInterview } from "@/api/apis/assistantService";
 import { applyAiBudgetPlan } from "@/utils/aiBudget";
 import type { AiObject } from "@/utils/assistantData";
@@ -139,7 +139,7 @@ export default function BudgetAiBuilder({
                 : {String(row.plannedAmount)}
               </Text>
             ))}
-            <CommonButton
+            <BudgetButton
               buttonText="Apply to draft"
               condition={busy}
               onPressFunc={() => {
@@ -169,7 +169,7 @@ export default function BudgetAiBuilder({
               placeholder="Your answer"
               className="min-h-12 rounded-xl border border-inputFieldBorder bg-subtleSurface p-3 text-sm text-primaryBlack"
             />
-            <CommonButton
+            <BudgetButton
               buttonText="Send answer"
               condition={busy || !answer.trim()}
               onPressFunc={() => {
@@ -178,7 +178,7 @@ export default function BudgetAiBuilder({
             />
           </>
         )}
-        <CommonButton
+        <BudgetButton
           variant="secondary"
           buttonText="Restart interview"
           condition={busy}
@@ -186,7 +186,7 @@ export default function BudgetAiBuilder({
             void run(true);
           }}
         />
-        <CommonButton
+        <BudgetButton
           variant="secondary"
           buttonText="Close"
           onPressFunc={onClose}

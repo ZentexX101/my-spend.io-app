@@ -25,11 +25,11 @@ export function useBudgetSummary(month: string) {
     retry: 1,
   });
 }
-export function useBudgetInsight(month: string) {
+export function useBudgetInsight(month: string, enabled = true) {
   const { user, isLoading } = useAuth();
   return useQuery({
     queryKey: ["budgets", user?.userId, month, "insight"],
-    enabled: !!user?.userId && !isLoading,
+    enabled: enabled && !!user?.userId && !isLoading,
     queryFn: ({ signal }) => getBudgetInsight(month, signal),
     retry: 1,
   });

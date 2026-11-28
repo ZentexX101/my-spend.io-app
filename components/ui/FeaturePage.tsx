@@ -1,7 +1,14 @@
 import ReadLoadingRegion from "@/components/ui/ReadLoadingRegion";
 // Shared lightweight feature shell: existing native route motion, insets and footer geometry.
-import { useCallback, useEffect, useRef, useState, type ReactNode, type ReactElement } from "react";
-import { Text, View, type RefreshControlProps } from "react-native";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type ReactElement,
+} from "react";
+import { ScrollView, Text, View, type RefreshControlProps } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -21,6 +28,7 @@ import type { QueryKey } from "@tanstack/react-query";
 const KeyboardScroll = Animated.createAnimatedComponent(
   KeyboardAwareScrollView,
 );
+const NativeScroll = Animated.createAnimatedComponent(ScrollView);
 
 export default function FeaturePage({
   title,
@@ -31,6 +39,9 @@ export default function FeaturePage({
   refreshEnabled = true,
   refreshBody = false,
   notifications = false,
+  layoutMode = "legacy",
+  keyboardAware = true,
+  scrollKey,
 }: {
   title: string;
   children: ReactNode;
@@ -40,6 +51,10 @@ export default function FeaturePage({
   refreshEnabled?: boolean;
   refreshBody?: boolean;
   notifications?: boolean;
+  // Opt in per feature; legacy screens retain their existing footer/keyboard layout.
+  layoutMode?: "legacy" | "adaptive";
+  keyboardAware?: boolean;
+  scrollKey?: string | number;
 }) {
   const refresh = useScreenRefresh(refreshScopes, refreshEnabled);
   const router = useRouter();
@@ -57,6 +72,11 @@ export default function FeaturePage({
     }
   };
   const [ready, setReady] = useState(false);
+  // The translated footer covers part of the viewport while the keyboard is open.
+  // Measure its full height (including padding/wrapped labels) for caret clearance.
+  const [actionHeight, setActionHeight] = useState(0);
+  const [navigationHeight, setNavigationHeight] = useState(72 + insets.bottom);
+  const adaptive = layoutMode === "adaptive";
   useEffect(() => {
     const frame = requestAnimationFrame(() => setReady(true));
     return () => cancelAnimationFrame(frame);
@@ -70,7 +90,8 @@ export default function FeaturePage({
         paddingRight: insets.right,
       }}
     >
-      <IncomePageHeader notifications={notifications}
+      <IncomePageHeader
+        notifications={notifications}
         title={title}
         titleSize="base"
         onBack={() =>
@@ -79,17 +100,29 @@ export default function FeaturePage({
           )
         }
       />
-      <View className="flex-1" style={{ paddingBottom: 80 + insets.bottom }}>
+      <View
+        className="flex-1"
+        style={{ paddingBottom: adaptive ? 0 : 80 + insets.bottom }}
+      >
         {refreshScopes.length > 0 && refresh.feedback}
         {scroll ? (
-          <FeatureScroll refreshControl={refresh.control}>
+          <FeatureScroll
+            key={scrollKey}
+            refreshControl={refresh.control}
+            keyboardAware={keyboardAware}
+            bottomOffset={adaptive ? (action ? actionHeight : 0) + 12 : 100}
+          >
             {refreshBody ? (
               <ReadLoadingRegion loading={refresh.fetching}>
                 {children}
               </ReadLoadingRegion>
-            ) : children}
+            ) : (
+              children
+            )}
           </FeatureScroll>
-        ) : children}
+        ) : (
+          children
+        )}
         {!ready && (
           <View
             pointerEvents="none"
@@ -103,32 +136,63 @@ export default function FeaturePage({
         )}
         {action && (
           <KeyboardStickyView
-            offset={{ closed: 0, opened: 80 + insets.bottom }}
+            offset={{
+              closed: 0,
+              opened: adaptive ? navigationHeight : 80 + insets.bottom,
+            }}
           >
-            <View className="bg-white p-4">{action}</View>
+            <View
+              className="bg-white p-4"
+              onLayout={
+                adaptive
+                  ? (event) => setActionHeight(event.nativeEvent.layout.height)
+                  : undefined
+              }
+            >
+              {action}
+            </View>
           </KeyboardStickyView>
         )}
       </View>
-      <HomeBottomNavigation
-        onHome={() => navigate(() => router.dismissTo("/(tabs)/home"))}
-        onAddExpense={() => navigate(() => router.push("/add-transaction"))}
-      />
+      <View
+        onLayout={
+          adaptive
+            ? (event) => setNavigationHeight(event.nativeEvent.layout.height)
+            : undefined
+        }
+      >
+        <HomeBottomNavigation
+          onHome={() => navigate(() => router.dismissTo("/(tabs)/home"))}
+          onAddExpense={() => navigate(() => router.push("/add-transaction"))}
+        />
+      </View>
     </View>
   );
 }
-export function FeatureScroll({ children, refreshControl }: { children: ReactNode; refreshControl?: ReactElement<RefreshControlProps> }) {
+export function FeatureScroll({
+  children,
+  refreshControl,
+  bottomOffset = 100,
+  keyboardAware = true,
+}: {
+  children: ReactNode;
+  refreshControl?: ReactElement<RefreshControlProps>;
+  bottomOffset?: number;
+  keyboardAware?: boolean;
+}) {
   const offset = useSharedValue(0);
   const [height, setHeight] = useState(0);
   const [content, setContent] = useState(0);
   const onScroll = useAnimatedScrollHandler((event) => {
     offset.value = event.contentOffset.y;
   });
+  const Scroll = keyboardAware ? KeyboardScroll : NativeScroll;
   return (
     <View className="flex-1">
-      <KeyboardScroll
+      <Scroll
         refreshControl={refreshControl}
         alwaysBounceVertical={refreshControl ? true : undefined}
-        bottomOffset={100}
+        {...(keyboardAware ? { bottomOffset } : {})}
         onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
         onContentSizeChange={(_, value) => setContent(value)}
         onScroll={onScroll}
@@ -139,7 +203,7 @@ export function FeatureScroll({ children, refreshControl }: { children: ReactNod
         contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 32 }}
       >
         {children}
-      </KeyboardScroll>
+      </Scroll>
       <ScrollIndicator
         contentHeight={content}
         viewportHeight={height}

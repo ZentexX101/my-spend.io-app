@@ -1,5 +1,11 @@
 import React from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Text,
+  View,
+  type StyleProp,
+  type TextStyle,
+} from "react-native";
 import ScalePressable from "@/components/ui/ScalePressable";
 interface CommonButtonProps {
   onPressFunc: () => void;
@@ -13,6 +19,8 @@ interface CommonButtonProps {
   size?: "default" | "compact";
   variant?: "primary" | "secondary" | "destructive";
   leadingIcon?: React.ReactNode;
+  minHeight?: number;
+  textStyle?: StyleProp<TextStyle>;
 }
 const CommonButton: React.FC<CommonButtonProps> = ({
   onPressFunc,
@@ -26,6 +34,8 @@ const CommonButton: React.FC<CommonButtonProps> = ({
   size = "default",
   variant = "primary",
   leadingIcon,
+  minHeight,
+  textStyle,
 }) => {
   const isDisabled = condition || disabledCondition1 || disabledCondition2;
   const renderContent = () => {
@@ -53,6 +63,7 @@ const CommonButton: React.FC<CommonButtonProps> = ({
         }}
         onPress={onPressFunc}
         disabled={isDisabled}
+        style={minHeight === undefined ? undefined : { minHeight }}
         className={`min-h-11 flex-row gap-2 items-center justify-center web:cursor-pointer ${
           variant === "secondary"
             ? "border border-inputFieldBorder bg-white"
@@ -68,6 +79,7 @@ const CommonButton: React.FC<CommonButtonProps> = ({
         {!(condition && showLoadingIndicator) && leadingIcon}
         {typeof content === "string" ? (
           <Text
+            style={textStyle}
             className={`${variant === "secondary" ? "text-primaryBlack" : "text-white"} ${
               size === "compact"
                 ? "font-PlusJakartaSans-medium-500 text-sm"

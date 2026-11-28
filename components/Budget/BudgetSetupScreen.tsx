@@ -18,11 +18,12 @@ import {
 } from "@/utils/budgetSuggestions";
 // Three small setup steps; the saved month changes only at the final local Save.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { Keyboard, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter, useNavigation } from "expo-router";
 import FeaturePage from "@/components/ui/FeaturePage";
 import { FeatureField } from "@/components/ui/FeatureControls";
-import CommonButton from "@/components/CommonButton";
+import BudgetButton from "./BudgetButton";
+import BudgetSkeleton from "./BudgetSkeleton";
 import ScalePressable from "@/components/ui/ScalePressable";
 import { useCatalogOptions, useCatalog } from "@/providers/CatalogProvider";
 import { EXPENSE_CATEGORY_OPTIONS } from "@/utils/constants/expense";
@@ -199,6 +200,7 @@ function BudgetSetupForm({
       if (step === 0) parseMoney(income);
       if (step === 1) validate();
       setError("");
+      Keyboard.dismiss();
       setStep(step + 1);
     } catch (failure) {
       setError((failure as Error).message);
@@ -315,44 +317,54 @@ function BudgetSetupForm({
   }, [startAi, expenseLoading, incomeLoading]);
   return (
     <FeaturePage
+      layoutMode="adaptive"
+      scrollKey={step}
       title={`${original ? "Edit" : "Create"} Budget · ${month}`}
       action={
-        <View className="gap-2">
+        <View className="flex-row gap-2">
           {step > 0 && (
-            <CommonButton
-              variant="secondary"
-              buttonText="Previous step"
-              onPressFunc={() => {
-                setStep(step - 1);
-                setError("");
-              }}
-            />
+            <View className="min-w-0 flex-1">
+              <BudgetButton
+                variant="secondary"
+                disabledCondition1={busy}
+                buttonText="Previous"
+                onPressFunc={() => {
+                  Keyboard.dismiss();
+                  setStep(step - 1);
+                  setError("");
+                }}
+              />
+            </View>
           )}
-          <CommonButton
-            disabledCondition1={busy}
-            buttonText={busy ? "Saving..." : step < 2 ? "Next" : "Save budget"}
-            onPressFunc={
-              step < 2
-                ? next
-                : async () => {
-                    if (saving.current) return;
-                    try {
-                      const budget = validate();
-                      saving.current = true;
-                      await save(budget, base);
-                      budget.allocations.forEach((row) => {
-                        if (row.amount) lock("Expense", row.name);
-                      });
-                      saving.current = true;
-                      setSaved(true);
-                    } catch (failure) {
-                      setError((failure as Error).message);
-                    } finally {
-                      saving.current = false;
+          <View className="min-w-0 flex-1">
+            <BudgetButton
+              disabledCondition1={busy}
+              buttonText={
+                busy ? "Saving..." : step < 2 ? "Next" : "Save budget"
+              }
+              onPressFunc={
+                step < 2
+                  ? next
+                  : async () => {
+                      if (saving.current) return;
+                      try {
+                        const budget = validate();
+                        saving.current = true;
+                        await save(budget, base);
+                        budget.allocations.forEach((row) => {
+                          if (row.amount) lock("Expense", row.name);
+                        });
+                        saving.current = true;
+                        setSaved(true);
+                      } catch (failure) {
+                        setError((failure as Error).message);
+                      } finally {
+                        saving.current = false;
+                      }
                     }
-                  }
-            }
-          />
+              }
+            />
+          </View>
         </View>
       }
     >
@@ -379,6 +391,7 @@ function BudgetSetupForm({
       {step === 0 ? (
         <>
           <FeatureField
+            editable={!busy}
             appearance="planning"
             label="Expected income"
             keyboardType="decimal-pad"
@@ -388,7 +401,8 @@ function BudgetSetupForm({
               setError("");
             }}
           />
-          <CommonButton
+          <BudgetButton
+            disabledCondition1={busy}
             variant="secondary"
             buttonText="Use previous 3-month income average"
             onPressFunc={() => {
@@ -409,12 +423,14 @@ function BudgetSetupForm({
             Expected income {income}. Allocate up to that amount; zero leaves a
             category unallocated.
           </Text>
-          <CommonButton
+          <BudgetButton
+            disabledCondition1={busy}
             variant="secondary"
             buttonText="Suggest from recent local spending"
             onPressFunc={suggestions}
           />
-          <CommonButton
+          <BudgetButton
+            disabledCondition1={busy}
             variant="secondary"
             buttonText={
               preparingAi ? "Preparing AI Budget..." : "AI Budget Builder"
@@ -448,6 +464,7 @@ function BudgetSetupForm({
           )}
           {options.map((row) => (
             <FeatureField
+              editable={!busy}
               appearance="planning"
               key={row.id}
               label={row.name}
@@ -464,6 +481,7 @@ function BudgetSetupForm({
       ) : (
         <>
           <ScalePressable
+            disabled={busy}
             accessibilityRole="switch"
             accessibilityState={{ checked: rollover }}
             onPress={() => {
@@ -483,6 +501,7 @@ function BudgetSetupForm({
           {[80, 100].map((value) => (
             <ScalePressable
               key={value}
+              disabled={busy}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: thresholds.includes(value) }}
               onPress={() =>
@@ -501,6 +520,7 @@ function BudgetSetupForm({
             </ScalePressable>
           ))}
           <Text className="text-xs text-primaryGray">
+            Clearing both choices restores the server defaults (80% and 100%).
             Preferences save to your Budget; delivery is not implemented here.
           </Text>
         </>
@@ -525,17 +545,18 @@ export default function BudgetSetupScreen() {
   const { user } = useAuth();
   const query = useBudgetMonth(month);
   return query.data === undefined ? (
-    <FeaturePage title="Budget setup">
+    <FeaturePage
+      title="Budget setup"
+      layoutMode="adaptive"
+      keyboardAware={false}
+    >
       {query.isError ? (
-        <CommonButton
+        <BudgetButton
           buttonText="Retry Budget"
           onPressFunc={() => void query.refetch()}
         />
       ) : (
-        <View
-          accessibilityLabel="Loading Budget"
-          className="h-32 rounded-xl bg-inputField"
-        />
+        <BudgetSkeleton setup />
       )}
     </FeaturePage>
   ) : (

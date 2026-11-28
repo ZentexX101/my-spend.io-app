@@ -6,14 +6,16 @@ import DataRegion from "./DataRegion";
 export default function ReadLoadingRegion({
   loading,
   children,
+  placeholder,
 }: {
   loading: boolean;
   children: ReactNode;
+  placeholder?: ReactNode;
 }) {
   const [height, setHeight] = useState(0);
   return (
     <View style={loading && height ? { minHeight: height } : undefined}>
-      {loading && <DataRegion loading retry={() => {}} />}
+      {loading && (placeholder ?? <DataRegion loading retry={() => {}} />)}
       <View
         style={loading ? { display: "none" } : undefined}
         accessibilityElementsHidden={loading}
