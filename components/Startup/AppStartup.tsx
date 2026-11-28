@@ -30,8 +30,8 @@ export default function AppStartup({ children }: { children: ReactNode }) {
   const [nativeHidden, setNativeHidden] = useState(false);
   const [finished, setFinished] = useState(false);
   const focused = useIsFocused();
-  const pulse = useLoadingProgress(!finished && nativeHidden && focused);
-  const logoPulse = useAnimatedStyle(() => ({ opacity: 0.8 + pulse.value * 0.2 }));
+  const pulse = useLoadingProgress(!finished && nativeHidden && focused, 700);
+  const logoPulse = useAnimatedStyle(() => ({ opacity: 0.4 + pulse.value * 0.6 }));
   const hiding = useRef(false);
   const markReady = useCallback(() => setPageReady(true), []);
   useEffect(() => {
@@ -118,5 +118,5 @@ const styles = StyleSheet.create({
     zIndex: 100,
   },
   // Match native imageWidth; each supplied logo keeps its own aspect ratio.
-  logo: { width: 160, maxWidth: "100%" },
+  logo: { width: 180, maxWidth: "100%" },
 });

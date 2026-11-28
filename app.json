@@ -30,11 +30,12 @@
     },
     "plugins": [
       "expo-router",
+      "./plugins/withNativeSplashPulse",
       [
         "expo-splash-screen",
         {
           "image": "./assets/images/branding/splash-logo.png",
-          "imageWidth": 160,
+          "imageWidth": 180,
           "resizeMode": "contain",
           "backgroundColor": "#FFFFFF",
           "dark": {
