@@ -5,6 +5,7 @@ import DataRegion from "@/components/ui/DataRegion";
 import { HomeRecentExpensesEmpty } from "@/components/Home/HomeRecentExpensesEmpty";
 import ExpenseCategoryIcon from "@/components/Transactions/ExpenseCategoryIcon";
 import ScalePressable from "@/components/ui/ScalePressable";
+import HomeSectionHeader from "./HomeSectionHeader";
 import { useExpensePreview } from "@/hooks/useExpensePreview";
 import { parseDateOnly } from "@/utils/date";
 import { formatLocalMoney } from "@/utils/budget";
@@ -32,8 +33,14 @@ export default function HomeRecentExpenses() {
   if (loading || fetching || (!recentExpenses.length && error))
     return (
       <View className="gap-2">
-        <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">Recent Expenses</Text>
-        <DataRegion loading={loading || fetching} error={error} retry={refetch} />
+        <Text className="font-PlusJakartaSans-SemiBold text-[16px] leading-[22px] text-primaryBlack">
+          Recent Expenses
+        </Text>
+        <DataRegion
+          loading={loading || fetching}
+          error={error}
+          retry={refetch}
+        />
       </View>
     );
   if (!recentExpenses.length) {
@@ -51,25 +58,11 @@ export default function HomeRecentExpenses() {
 
   return (
     <View className="gap-2">
-      <View className="flex-row items-center justify-between">
-        <View className="min-w-0 flex-1 flex-row items-center gap-2">
-          <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
-            Recent Expenses
-          </Text>
-        </View>
-
-        <ScalePressable
-          accessibilityRole="button"
-          accessibilityLabel="See all expenses"
-          hitSlop={8}
-          onPress={() => router.navigate("/expense")}
-          className="min-h-11 justify-center web:cursor-pointer"
-        >
-          <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray underline">
-            See all
-          </Text>
-        </ScalePressable>
-      </View>
+      <HomeSectionHeader
+        title="Recent Expenses"
+        seeAllAccessibilityLabel="See all expenses"
+        onSeeAll={() => router.navigate("/expense")}
+      />
       {!!error && (
         <InlineRetry
           message="Could not refresh recent expenses."
@@ -93,11 +86,11 @@ export default function HomeRecentExpenses() {
           <ExpenseCategoryIcon category={entry.category} />
 
           <View className="min-w-0 flex-1 gap-1">
-            <Text className="font-PlusJakartaSans-medium-500 text-xs text-primaryBlack">
+            <Text className="font-PlusJakartaSans-medium-500 text-[14px] text-primaryBlack">
               {entry.name}
             </Text>
 
-            <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray">
+            <Text className="font-PlusJakartaSans-Regular text-[12px] text-primaryGray">
               {parseDateOnly(entry.date)?.toLocaleDateString("en-US", {
                 month: "short",
                 day: "2-digit",

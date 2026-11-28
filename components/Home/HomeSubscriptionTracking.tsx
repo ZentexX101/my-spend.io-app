@@ -6,13 +6,21 @@ import FinanceIcon from "@/assets/icons/transactions/subscription-category-finan
 import GamingIcon from "@/assets/icons/transactions/subscription-category-gaming.svg";
 import ProductivityIcon from "@/assets/icons/transactions/subscription-category-productivity.svg";
 import FitnessIcon from "@/assets/icons/transactions/product-category-fitness.svg";
-import SubscriptionCategoryIcon from "@/components/Transactions/SubscriptionCategoryIcon";
+import ExpenseCategoryIcon from "@/components/Transactions/ExpenseCategoryIcon";
 import InlineRetry from "@/components/ui/InlineRetry";
 import LoadingPulse from "@/components/ui/LoadingPulse";
 import ScalePressable from "@/components/ui/ScalePressable";
+import HomeSectionHeader from "./HomeSectionHeader";
 import type { HomeSubscription } from "@/types/Home";
 import { Image } from "expo-image";
-import { ScrollView, Text, View } from "react-native";
+import { useState } from "react";
+import { ScrollView, Text, View, useWindowDimensions } from "react-native";
+
+const CARD_WIDTH = 260;
+// Background size for every logo type; standalone icons/images use ICON_SIZE.
+const ICON_FRAME_SIZE = 44;
+const ICON_SIZE = 30;
+const COMPLETE_ARTWORK_SIZE = 32;
 
 interface HomeSubscriptionTrackingProps {
   subscriptions: HomeSubscription[];
@@ -93,14 +101,19 @@ function SubscriptionLogo({
 
   return (
     <View
-      className={`h-[30px] w-[30px] shrink-0 items-center justify-center overflow-hidden rounded-[6px] ${
+      className={`shrink-0 items-center justify-center overflow-hidden rounded-[6px] ${
         completeArtwork
           ? "bg-transparent"
           : hasImage || !artwork
             ? "bg-inputField"
             : artwork.background
       }`}
-      style={isInitial ? { backgroundColor: initialBackground } : undefined}
+      style={{
+        width: ICON_FRAME_SIZE,
+        height: ICON_FRAME_SIZE,
+        // Do not overwrite NativeWind's category surface with an undefined inline color.
+        ...(isInitial ? { backgroundColor: initialBackground } : {}),
+      }}
     >
       {tint && !isInitial && !completeArtwork && (hasImage || !artwork) && (
         <View
@@ -114,22 +127,34 @@ function SubscriptionLogo({
         <Image
           source={{ uri: category!.imageUrl }}
           contentFit="contain"
-          style={{ width: 16, height: 16 }}
+          style={{ width: ICON_SIZE, height: ICON_SIZE }}
         />
       ) : Icon ? (
         <View
           style={{
             width: size,
             height: size,
-            transform: [{ scale: 16 / size }],
+            transform: [{ scale: ICON_SIZE / size }],
           }}
         >
           <Icon />
         </View>
       ) : completeArtwork ? (
-        <SubscriptionCategoryIcon category={category!} />
+        // These assets include the background, so scale the whole badge to the frame.
+        <View
+          style={{
+            width: COMPLETE_ARTWORK_SIZE,
+            height: COMPLETE_ARTWORK_SIZE,
+            transform: [{ scale: ICON_FRAME_SIZE / COMPLETE_ARTWORK_SIZE }],
+          }}
+        >
+          <ExpenseCategoryIcon
+            size={COMPLETE_ARTWORK_SIZE}
+            category={{ id: category!.id, name: category!.name, iconKey: key }}
+          />
+        </View>
       ) : (
-        <Text className="font-PlusJakartaSans-medium-500 text-xs text-white">
+        <Text className="font-PlusJakartaSans-medium-500 text-[14px] leading-[20px] text-white">
           {(category?.name || subscription.name).charAt(0).toUpperCase()}
         </Text>
       )}
@@ -145,28 +170,25 @@ export const HomeSubscriptionTracking = ({
   error,
   retry,
 }: HomeSubscriptionTrackingProps) => {
+  const { width } = useWindowDimensions();
+  const [measuredWidth, setMeasuredWidth] = useState(0);
+  // Fit one readable card on narrow phones while retaining horizontal previews.
+  const cardWidth = Math.min(
+    CARD_WIDTH,
+    measuredWidth || Math.max(1, width - 40),
+  );
   if (!loading && !error && subscriptions.length === 0) return null;
 
   return (
-    <View className="gap-2">
-      <View className="flex-row items-center justify-between">
-        <View className="min-w-0 flex-1 flex-row items-center gap-2">
-          <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
-            Subscription Tracking
-          </Text>
-        </View>
-
-        <ScalePressable
-          accessibilityRole="button"
-          accessibilityLabel="See all subscriptions"
-          onPress={onSeeAll}
-          className="min-h-11 min-w-11 items-end justify-center"
-        >
-          <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray underline">
-            See all
-          </Text>
-        </ScalePressable>
-      </View>
+    <View
+      className="gap-2"
+      onLayout={(event) => setMeasuredWidth(event.nativeEvent.layout.width)}
+    >
+      <HomeSectionHeader
+        title="Subscription Tracking"
+        seeAllAccessibilityLabel="See all subscriptions"
+        onSeeAll={onSeeAll}
+      />
 
       {loading ? (
         <LoadingPulse
@@ -177,7 +199,8 @@ export const HomeSubscriptionTracking = ({
           {[0, 1].map((item) => (
             <View
               key={item}
-              className="h-[54px] w-[186px] rounded-lg bg-inputField"
+              className="h-[88px] rounded-lg bg-inputField"
+              style={{ width: cardWidth }}
             />
           ))}
         </LoadingPulse>
@@ -203,24 +226,23 @@ export const HomeSubscriptionTracking = ({
                   accessibilityRole="button"
                   accessibilityLabel={`${subscription.name}, next payment date: ${subscription.nextPaymentDate}`}
                   onPress={() => onSubscriptionPress(subscription)}
-                  wrapperStyle={{ width: 186 }}
-                  className="min-h-[54px] flex-row items-center gap-2 rounded-lg border bg-white p-[11px]"
+                  wrapperStyle={{ width: cardWidth }}
+                  className="min-h-[88px] flex-row items-center gap-[10px] rounded-lg border bg-white p-[12px]"
                   style={{ borderColor: "#F0F0F0" }}
                 >
                   <SubscriptionLogo subscription={subscription} />
 
                   <View className="min-w-0 flex-1 gap-1">
                     <Text
-                      numberOfLines={1}
-                      className="font-PlusJakartaSans-medium-500 text-xs leading-[15px] text-primaryBlack"
+                      numberOfLines={2}
+                      className="font-PlusJakartaSans-medium-500 text-[14px] leading-[20px] text-primaryBlack"
                       style={{ includeFontPadding: false }}
                     >
                       {subscription.name}
                     </Text>
 
                     <Text
-                      numberOfLines={1}
-                      className="font-PlusJakartaSans-Regular text-[8px] leading-[10px]"
+                      className="font-PlusJakartaSans-Regular text-[12px] leading-[18px]"
                       style={{
                         color: "#888888",
                         includeFontPadding: false,

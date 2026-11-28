@@ -22,8 +22,8 @@ export const HOME_FEATURES: HomeFeature[] = [
   { id: "report", label: "Report", icon: ReportIcon },
   { id: "alert", label: "Alert", icon: AlertIcon },
   { id: "budget", label: "Budget", icon: BudgetIcon, iconColor: "#00A46B" },
-  { id: "notes", label: "Notes", icon: NotesIcon, iconColor: "#7319A7" },
-  { id: "add", label: "Add", icon: AddIcon },
+  { id: "notes", label: "Shopping Notes", icon: NotesIcon, iconColor: "#7319A7" },
+  { id: "add", label: "Add Category", icon: AddIcon },
 ];
 
 export const HOME_PREVIEW = {

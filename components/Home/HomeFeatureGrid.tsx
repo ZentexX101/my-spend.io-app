@@ -68,7 +68,7 @@ function FeatureCard({ feature, onPress }: FeatureCardProps) {
 
         <Text
           numberOfLines={1}
-          className="mt-1 text-center font-PlusJakartaSans-medium-500 text-[10px] text-primaryBlack"
+          className="mt-1 text-center font-PlusJakartaSans-medium-500 text-[12px] text-primaryBlack"
         >
           {feature.label}
         </Text>
@@ -91,7 +91,7 @@ export default function HomeFeatureGrid({
 
   return (
     <View>
-      <Text className="mb-2 font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
+      <Text className="mb-2 font-PlusJakartaSans-SemiBold text-[16px] leading-[22px] text-primaryBlack">
         Features
       </Text>
 

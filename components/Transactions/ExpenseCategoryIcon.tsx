@@ -36,10 +36,10 @@ const LOCAL_ICONS = {
 
 export default function ExpenseCategoryIcon({
   category,
-  size = 32,
+  size = 35,
 }: {
   category: ExpenseCategoryOption;
-  size?: 20 | 32;
+  size?: 20 | 32 | 35;
 }) {
   const initialBackground = useCustomInitialBackground(
     "Expense",

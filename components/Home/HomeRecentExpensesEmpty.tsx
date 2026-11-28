@@ -17,7 +17,7 @@ export const HomeRecentExpensesEmpty = ({
   return (
     <View className="gap-2">
       <View className="flex-row items-center gap-2">
-        <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
+        <Text className="font-PlusJakartaSans-SemiBold text-[16px] leading-[22px] text-primaryBlack">
           Recent Expenses
         </Text>
       </View>

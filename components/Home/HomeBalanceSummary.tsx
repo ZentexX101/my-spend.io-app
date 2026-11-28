@@ -43,8 +43,8 @@ const SummaryCard = ({ label, amount, variant, loading }: SummaryCardProps) => {
   const chartPosition = "absolute bottom-0 right-0";
 
   return (
-    <View className="relative h-[73px] flex-1 overflow-hidden rounded-lg border border-inputFieldBorder bg-white px-3 py-3">
-      <Text className="font-PlusJakartaSans-Regular text-[10px] text-[#3A3F3F]">
+    <View className="relative min-h-[92px] flex-1 overflow-hidden rounded-lg border border-inputFieldBorder bg-white px-[12px] py-[12px]">
+      <Text className="z-10 font-PlusJakartaSans-Regular text-[12px] leading-[22px] text-[#3A3F3F]">
         {label}
       </Text>
 
@@ -54,7 +54,7 @@ const SummaryCard = ({ label, amount, variant, loading }: SummaryCardProps) => {
         </View>
       ) : (
         <Text
-          className={`mt-[6px] font-PlusJakartaSans-SemiBold text-base tracking-[-0.8px] ${amountColor}`}
+          className={`z-10 mt-[6px] font-PlusJakartaSans-SemiBold text-[16px] leading-[24px] tracking-[-0.8px] ${amountColor}`}
         >
           {amount}
         </Text>

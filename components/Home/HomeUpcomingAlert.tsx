@@ -2,6 +2,7 @@ import LoadingPulse from "@/components/ui/LoadingPulse";
 // Home reads the nearest future configured reminder; default Email has no invented date.
 import UpcomingAlertSection from "@/components/Transactions/UpcomingAlertSection";
 import ScalePressable from "@/components/ui/ScalePressable";
+import HomeSectionHeader from "./HomeSectionHeader";
 import { useLatestAlarm } from "@/hooks/useLatestAlarm";
 import {
   NOTIFICATION_DETAIL_ROUTES,
@@ -17,23 +18,11 @@ export const HomeUpcomingAlert = () => {
   if (query.data === null && !query.isError && !query.isFetching) return null;
   return (
     <View className="gap-2">
-      <View className="flex-row items-center justify-between">
-        <View className="min-w-0 flex-1 flex-row items-center gap-2">
-          <Text className="font-PlusJakartaSans-SemiBold text-sm text-primaryBlack">
-            Upcoming Alert
-          </Text>
-        </View>
-        <ScalePressable
-          accessibilityRole="button"
-          accessibilityLabel="See all reminders"
-          className="min-h-11 min-w-11 items-end justify-center web:cursor-pointer"
-          onPress={() => router.navigate("/notification")}
-        >
-          <Text className="font-PlusJakartaSans-Regular text-[10px] text-primaryGray underline">
-            See all
-          </Text>
-        </ScalePressable>
-      </View>
+      <HomeSectionHeader
+        title="Upcoming Alert"
+        seeAllAccessibilityLabel="See all reminders"
+        onSeeAll={() => router.navigate("/notification")}
+      />
       {query.isError && (
         <ScalePressable
           accessibilityRole="button"

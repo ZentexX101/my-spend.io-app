@@ -173,7 +173,7 @@ const HomeDashboard = () => {
           }
         />
 
-        <View className="-mt-9 px-4">
+        <View className="-mt-9 px-[20px]">
           <HomeBalanceSummary
             incomeLoading={homeStats.isPending || homeStats.isFetching}
             income={
@@ -190,7 +190,7 @@ const HomeDashboard = () => {
           />
         </View>
 
-        <View className="px-4 pt-4">
+        <View className="px-[20px] pt-4">
           {homeStats.error && (
             <CommonButton
               variant="secondary"
@@ -206,13 +206,13 @@ const HomeDashboard = () => {
           />
         </View>
 
-        <View className="gap-4 px-4 pt-5">
+        <View className="gap-4 px-[20px] pt-5">
           <HomeUpcomingAlert />
 
           <HomeSubscriptionTrackingSection />
           <HomePromoBanner />
-          <HomeRecentExpenses />
           <HomePlanningSummary />
+          <HomeRecentExpenses />
         </View>
       </ScrollView>
     </View>

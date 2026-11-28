@@ -41,7 +41,7 @@ export default function HomeHeader({
   };
 
   return (
-    <View className="overflow-hidden bg-[#003023] px-4 pb-16 pt-3">
+    <View className="overflow-hidden bg-[#003023] px-[20px] pb-16 pt-3">
       <View
         pointerEvents="none"
         className="absolute -right-40 -top-40 opacity-80"
@@ -67,7 +67,7 @@ export default function HomeHeader({
 
       <View className="z-10 mt-7">
         <View className="flex-row items-center gap-2">
-          <Text className="font-PlusJakartaSans-Regular text-xs text-white">
+          <Text className="font-PlusJakartaSans-Regular text-[16px] leading-[22px] text-white">
             Balance
           </Text>
         </View>
@@ -94,7 +94,7 @@ export default function HomeHeader({
               />
             </View>
           ) : (
-            <Text className="ml-1 font-PlusJakartaSans-Regular text-[10px] text-white">
+            <Text className="ml-1 font-PlusJakartaSans-Regular text-[12px] text-white">
               {dateRange}
             </Text>
           )}
