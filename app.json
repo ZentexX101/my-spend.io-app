@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "MySpend",
-    "slug": "spend-tracker",
+    "slug": "myspend",
     "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/branding/app-icon.png",
@@ -11,7 +11,6 @@
       "supportsTablet": true,
       "icon": "./assets/images/branding/app-icon.png"
     },
-
     "android": {
       "versionCode": 4,
       "adaptiveIcon": {
@@ -21,7 +20,11 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.anonymous.spendtracker",
-      "softwareKeyboardLayoutMode": "resize"
+      "softwareKeyboardLayoutMode": "resize",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ]
     },
     "web": {
       "output": "static",
@@ -73,7 +76,12 @@
       "reactCompiler": true
     },
     "extra": {
-      "appUpdateChannel": "github"
-    }
+      "appUpdateChannel": "github",
+      "router": {},
+      "eas": {
+        "projectId": "d947cc75-b4a8-400f-a856-4666a48dd8d4"
+      }
+    },
+    "owner": "zentexxx"
   }
 }
