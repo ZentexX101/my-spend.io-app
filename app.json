@@ -12,14 +12,14 @@
       "icon": "./assets/images/branding/app-icon.png"
     },
     "android": {
-      "versionCode": 4,
+      "versionCode": 13,
       "adaptiveIcon": {
         "backgroundColor": "#0A3A3C",
         "foregroundImage": "./assets/images/branding/android-adaptive-icon.png",
         "monochromeImage": "./assets/images/branding/android-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.spendtracker",
+      "package": "io.MySpend.app",
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "android.permission.RECORD_AUDIO",
@@ -69,6 +69,15 @@
           "enableBackgroundRecording": false,
           "enableBackgroundPlayback": false
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
       ]
     ],
     "experiments": {
@@ -76,7 +85,7 @@
       "reactCompiler": true
     },
     "extra": {
-      "appUpdateChannel": "github",
+      "appUpdateChannel": "play",
       "router": {},
       "eas": {
         "projectId": "d947cc75-b4a8-400f-a856-4666a48dd8d4"

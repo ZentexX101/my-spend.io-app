@@ -6,6 +6,9 @@ module.exports = (() => {
   const config = getDefaultConfig(__dirname);
   const { transformer, resolver } = config;
 
+  // Limit Metro workers to reduce memory pressure
+  config.maxWorkers = 2;
+
   // 2. Enable CSS for NativeWind
   config.transformer.css = true;
 

@@ -46,3 +46,11 @@ app-example
 
 # Local planning, handoff, workflow, learning and audit documents
 /local-notes/
+
+# Android build artifacts
+*.apk
+*.aab
+
+# Signing credentials
+*.keystore
+credentials.json
