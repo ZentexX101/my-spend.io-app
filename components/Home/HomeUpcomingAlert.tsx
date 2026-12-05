@@ -3,41 +3,40 @@ import LoadingPulse from "@/components/ui/LoadingPulse";
 import UpcomingAlertSection from "@/components/Transactions/UpcomingAlertSection";
 import ScalePressable from "@/components/ui/ScalePressable";
 import HomeSectionHeader from "./HomeSectionHeader";
+import HomeSectionRetry from "./HomeSectionRetry";
 import { useLatestAlarm } from "@/hooks/useLatestAlarm";
 import {
   NOTIFICATION_DETAIL_ROUTES,
   NOTIFICATION_GROUPS,
 } from "@/utils/notification";
 import { useRouter } from "expo-router";
-import { Text, View } from "react-native";
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
+
+const ALERT_REVEAL = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 
 export const HomeUpcomingAlert = () => {
   const query = useLatestAlarm();
   const nearest = query.data;
   const router = useRouter();
-  if (query.data === null && !query.isError && !query.isFetching) return null;
+  // Cached null is a confirmed empty result for this account's query key.
+  // Keep it hidden during refetch; an error must remain distinct from empty.
+  if (nearest === null && (!query.isError || query.isFetching)) return null;
   return (
-    <View className="gap-2">
+    <Animated.View entering={ALERT_REVEAL} className="gap-2">
       <HomeSectionHeader
         title="Upcoming Alert"
         seeAllAccessibilityLabel="See all reminders"
         onSeeAll={() => router.navigate("/notification")}
       />
-      {query.isError && (
-        <ScalePressable
-          accessibilityRole="button"
-          onPress={() => void query.refetch()}
-          className="min-h-11 justify-center"
-        >
-          <Text className="text-xs text-validationError">
-            Could not refresh upcoming alert. Tap to retry.
-          </Text>
-        </ScalePressable>
-      )}
-      {(query.isFetching || (query.data === undefined && !query.isError)) ? (
+      {query.isFetching || (query.data === undefined && !query.isError) ? (
         <LoadingPulse
           accessibilityLabel="Loading upcoming alert"
           className="h-20 rounded-lg bg-inputField"
+        />
+      ) : query.isError ? (
+        <HomeSectionRetry
+          label="Retry loading upcoming alert"
+          onRetry={() => void query.refetch()}
         />
       ) : nearest ? (
         <ScalePressable
@@ -69,6 +68,6 @@ export const HomeUpcomingAlert = () => {
           />
         </ScalePressable>
       ) : null}
-    </View>
+    </Animated.View>
   );
 };

@@ -41,7 +41,7 @@ export default function HomeHeader({
   };
 
   return (
-    <View className="overflow-hidden bg-[#003023] px-[20px] pb-16 pt-3">
+    <View className="overflow-hidden bg-homeHeader px-[20px] pb-16 pt-3">
       <View
         pointerEvents="none"
         className="absolute -right-40 -top-40 opacity-80"

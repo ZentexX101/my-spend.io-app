@@ -7,7 +7,7 @@ import GamingIcon from "@/assets/icons/transactions/subscription-category-gaming
 import ProductivityIcon from "@/assets/icons/transactions/subscription-category-productivity.svg";
 import FitnessIcon from "@/assets/icons/transactions/product-category-fitness.svg";
 import ExpenseCategoryIcon from "@/components/Transactions/ExpenseCategoryIcon";
-import InlineRetry from "@/components/ui/InlineRetry";
+import HomeSectionRetry from "./HomeSectionRetry";
 import LoadingPulse from "@/components/ui/LoadingPulse";
 import ScalePressable from "@/components/ui/ScalePressable";
 import HomeSectionHeader from "./HomeSectionHeader";
@@ -204,15 +204,10 @@ export const HomeSubscriptionTracking = ({
             />
           ))}
         </LoadingPulse>
+      ) : error ? (
+        <HomeSectionRetry label="Retry loading subscriptions" onRetry={retry} />
       ) : (
         <>
-          {!!error && (
-            <InlineRetry
-              message="Could not refresh subscriptions."
-              onRetry={retry}
-            />
-          )}
-
           {subscriptions.length > 0 && (
             <ScrollView
               horizontal

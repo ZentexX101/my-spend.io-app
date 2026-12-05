@@ -24,7 +24,7 @@ import {
   loadProductReportModule,
   loadSubscriptionReportModule,
 } from "@/utils/reportModules";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { Platform, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const TAB_BAR_OVERLAY_HEIGHT = 72;
@@ -138,9 +138,16 @@ const HomeDashboard = () => {
   };
 
   return (
-    <View className="flex-1 bg-white">
+    <View className="flex-1 bg-homeHeader">
       <ScrollView
+        className="flex-1 bg-homeHeader"
         alwaysBounceVertical
+        // HomeScreen owns safe-area padding. Avoid a second native top inset.
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustContentInsets={false}
+        automaticallyAdjustsScrollIndicatorInsets={false}
+        // Suppress Android edge stretch; keep the separate pull-to-refresh control.
+        overScrollMode={Platform.OS === "android" ? "never" : undefined}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -150,16 +157,17 @@ const HomeDashboard = () => {
           />
         }
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingBottom: bottom + TAB_BAR_OVERLAY_HEIGHT + 16,
-        }}
+        contentContainerStyle={{ flexGrow: 1 }}
       >
         <HomeHeader
           balanceLoading={homeStats.isPending || homeStats.isFetching}
           user={user}
           balance={
             homeStats.data
-              ? formatLocalMoney(homeStats.data.remainingBalance, user?.currency)
+              ? formatLocalMoney(
+                  homeStats.data.remainingBalance,
+                  user?.currency,
+                )
               : homeStats.isPending
                 ? "Loading..."
                 : "Unavailable"
@@ -173,46 +181,55 @@ const HomeDashboard = () => {
           }
         />
 
-        <View className="-mt-9 px-[20px]">
-          <HomeBalanceSummary
-            incomeLoading={homeStats.isPending || homeStats.isFetching}
-            income={
-              homeStats.data
-                ? formatLocalMoney(homeStats.data.totalIncome, user?.currency)
-                : "Unavailable"
-            }
-            expenseLoading={homeStats.isPending || homeStats.isFetching}
-            expense={
-              homeStats.data
-                ? formatLocalMoney(homeStats.data.totalExpense, user?.currency)
-                : "Unavailable"
-            }
-          />
-        </View>
-
-        <View className="px-[20px] pt-4">
-          {homeStats.error && (
-            <CommonButton
-              variant="secondary"
-              buttonText="Unable to refresh totals. Retry"
-              onPressFunc={() => {
-                void homeStats.refetch();
-              }}
+        {/* Only exposed top backing is green; lower content/bottom spacing stay white. */}
+        <View
+          className="grow bg-white"
+          style={{ paddingBottom: bottom + TAB_BAR_OVERLAY_HEIGHT + 16 }}
+        >
+          <View className="-mt-9 px-[20px]">
+            <HomeBalanceSummary
+              incomeLoading={homeStats.isPending || homeStats.isFetching}
+              income={
+                homeStats.data
+                  ? formatLocalMoney(homeStats.data.totalIncome, user?.currency)
+                  : "Unavailable"
+              }
+              expenseLoading={homeStats.isPending || homeStats.isFetching}
+              expense={
+                homeStats.data
+                  ? formatLocalMoney(
+                      homeStats.data.totalExpense,
+                      user?.currency,
+                    )
+                  : "Unavailable"
+              }
             />
-          )}
-          <HomeFeatureGrid
-            features={HOME_FEATURES}
-            onFeaturePress={handleFeaturePress}
-          />
-        </View>
+          </View>
 
-        <View className="gap-4 px-[20px] pt-5">
-          <HomeUpcomingAlert />
+          <View className="px-[20px] pt-4">
+            {homeStats.error && (
+              <CommonButton
+                variant="secondary"
+                buttonText="Unable to refresh totals. Retry"
+                onPressFunc={() => {
+                  void homeStats.refetch();
+                }}
+              />
+            )}
+            <HomeFeatureGrid
+              features={HOME_FEATURES}
+              onFeaturePress={handleFeaturePress}
+            />
+          </View>
 
-          <HomeSubscriptionTrackingSection />
-          <HomePromoBanner />
-          <HomePlanningSummary />
-          <HomeRecentExpenses />
+          <View className="gap-4 px-[20px] pt-5">
+            <HomeUpcomingAlert />
+
+            <HomeSubscriptionTrackingSection />
+            <HomePromoBanner />
+            <HomePlanningSummary />
+            <HomeRecentExpenses />
+          </View>
         </View>
       </ScrollView>
     </View>

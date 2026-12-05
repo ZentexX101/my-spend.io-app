@@ -7,6 +7,7 @@ module.exports = {
     extend: {
       colors: {
         primaryGreen: "#00A46B",
+        homeHeader: "#003023",
         primaryBlack: "#212121",
         primaryGray: "#545454",
         inputFieldLabel: "#363636",

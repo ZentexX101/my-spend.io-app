@@ -15,7 +15,7 @@ export default function HomeScreen() {
 
   return (
     <View
-      className="flex-1 bg-[#003023]"
+      className="flex-1 bg-homeHeader"
       style={{
         paddingTop: top,
         paddingLeft: left,
